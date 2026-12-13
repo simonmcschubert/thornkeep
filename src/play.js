@@ -183,10 +183,7 @@
       '</div>';
     const sell =
       run.phase === 'plan'
-        ? '<button class="sell" data-sell>' +
-          (t.committed ? 'Sell tower' : 'Uproot for full refund') +
-          coin(run.refund(id)) +
-          '</button>'
+        ? '<button class="sell" data-sell>Sell tower' + coin(run.refund(id)) + '</button>'
         : '';
     let body;
     if (t.type === 0) {
@@ -569,7 +566,7 @@
       '<p><strong>Shape the trail.</strong> Enemies take the shortest gold route. Hover over an outlined square to see the route a new bud would create. Click to plant for 10 gold.</p>' +
         '<p><strong>Grow your defenses.</strong> Click a bud to choose a permanent form. Levels 3 and 5 strengthen its special skill. Towers can shoot across other towers.</p>' +
         '<p><strong>Commit when ready.</strong> Undo freely during planning. Starting the wave locks the lanes. Defeats pay immediately. Survivors hurt the nest and pay at wave end.</p>' +
-        '<p><strong>Pause to upgrade.</strong> You can specialize or strengthen towers even during combat. Sell between waves for 70% of committed gold, rounded down, plus everything spent in the current planning phase.</p>' +
+        '<p><strong>Pause to upgrade.</strong> You can specialize or strengthen towers even during combat. Sell a tower between waves to recover 100% of its cost, including upgrades.</p>' +
         '<p>Finish 20 waves to unlock the next map. Losing all nest health ends the run. There are no wave retries.</p><hr>' +
         '<p><kbd>Space</kbd> Start / pause &nbsp; <kbd>1</kbd> <kbd>2</kbd> <kbd>4</kbd> Speed &nbsp; <kbd>Z</kbd> Undo</p>' +
         '<p><kbd>W</kbd> Waves &nbsp; <kbd>M</kbd> Sound &nbsp; <kbd>F</kbd> Fullscreen &nbsp; <kbd>Esc</kbd> Close</p>'

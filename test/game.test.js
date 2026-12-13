@@ -70,7 +70,7 @@ test('preview agrees with four-way routing, including shared paths and blocked e
   }
 });
 
-test('planning is reversible, including sales, and crossing a wave commits gold', () => {
+test('sales are reversible and refund the full cost including upgrades bought during a wave', () => {
   const g = new Run(),
     id = cell(10, 4);
   assert.ok(g.plant(id));
@@ -93,7 +93,7 @@ test('planning is reversible, including sales, and crossing a wave commits gold'
   assert.equal(g.sell(id), false);
   assert.ok(g.upgrade(id, 1));
   assert.equal(g.gold, 0);
-  assert.equal(g.refund(id), 35);
+  assert.equal(g.refund(id), 50);
   g.pause();
   finish(g);
   assert.equal(g.gold, 26);
@@ -101,7 +101,7 @@ test('planning is reversible, including sales, and crossing a wave commits gold'
   assert.equal(g.undo(), false);
   assert.ok(g.plant(cell(5, 2)));
   assert.ok(g.sell(id));
-  assert.equal(g.gold, 51);
+  assert.equal(g.gold, 66);
   assert.ok(g.undo());
   assert.equal(g.plants.get(id).level, 1);
   assert.ok(g.undo());

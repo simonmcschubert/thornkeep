@@ -126,7 +126,6 @@ const Thornkeep = ((data) => {
         Object.assign(position(id), stats(0), {
           id,
           spent: cost,
-          committed: 0,
           type: 0,
           level: 0,
           cd: 0,
@@ -151,15 +150,13 @@ const Thornkeep = ((data) => {
       const t = this.plants.get(id);
       this.gold -= cost;
       t.spent += cost;
-      if (this.active) t.committed = t.spent;
       if (t.type) t.level++;
       t.type = kind;
       Object.assign(t, stats(kind, t.level));
       return true;
     }
     refund(id) {
-      const { spent, committed } = this.plants.get(id);
-      return spent - committed + Math.floor((committed * 7) / 10);
+      return this.plants.get(id).spent;
     }
     sell(id) {
       if (this.phase !== 'plan' || !this.plants.has(id)) return false;
@@ -179,7 +176,6 @@ const Thornkeep = ((data) => {
         t.lock = null;
         t.charge = 0;
         t.cd = 0;
-        t.committed = t.spent;
       }
       this.phase = 'fight';
       return true;

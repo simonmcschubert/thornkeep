@@ -439,7 +439,7 @@
         y + 578,
         492,
         57,
-        (t.committed ? 'Sell' : 'Uproot') + '   ·   +' + run.refund(t.id) + ' gold',
+        'Sell   ·   +' + run.refund(t.id) + ' gold',
         () => {
           run.sell(t.id);
           select(-1);
@@ -669,7 +669,7 @@
         ],
         [
           'Plan ahead',
-          'Undo freely until the next wave. Selling returns 70% of committed gold plus everything spent this turn.',
+          'Undo freely until the next wave. Sell a tower between waves to recover 100% of its cost, including upgrades.',
         ],
       ];
       entries.forEach(([name, desc], i) => {
