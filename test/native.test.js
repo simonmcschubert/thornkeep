@@ -37,7 +37,14 @@ function game(height = 1115, prefs = new Map()) {
       return true;
     },
   };
-  const code = ['src/campaign.js', 'src/game.js', 'src/custom.js', 'src/forest.js', 'native/desktop.js']
+  const code = [
+    'src/campaign.js',
+    'src/garden.js',
+    'src/game.js',
+    'src/custom.js',
+    'src/forest.js',
+    'native/desktop.js',
+  ]
     .map((name) => fs.readFileSync(path.resolve(__dirname, '..', name), 'utf8'))
     .join('\n');
   // Keep the random nest reproducible for recorded custom-game placements.
@@ -451,4 +458,40 @@ test('a custom run survives a declined replacement and carries its settings acro
   next.tile(10, 4);
   next.tile(10, 4);
   next.label('+7 gold');
+});
+
+test('Wild Garden offers level-three grafts, a required draft and an in-game list of rules', () => {
+  const { press, key, label, tile, paint } = game(941);
+  press('Custom Game');
+  press('Garden');
+  press('Wild Garden');
+  press('Every 2');
+  press('Maze Builder');
+  press('Start game');
+  label('Garden');
+  label('Bud · 10 gold');
+  tile(15, 2);
+  tile(15, 2);
+  press('Guard');
+  press('Upgrade');
+  press('Upgrade');
+  label('CHOOSE ONE FREE GRAFT');
+  press('Venom');
+  label('GRAFTED WITH VENOM');
+  key('escape');
+  key(' ');
+  paint(60);
+  label('Choose a mutation');
+  key('escape');
+  label('Pick mutation');
+  key(' ');
+  label('Choose a mutation');
+  key('1');
+  label('Wave 02');
+  press('Garden');
+  label('Your garden');
+  label('Nectar speeds nearby attacks');
+  key('escape');
+  key(' ');
+  label('Pause');
 });

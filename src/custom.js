@@ -1,6 +1,7 @@
 // One set of choices, map generator and wave schedule for both clients.
 const Custom = ((game) => {
   const {
+    Garden,
     field,
     neighbors,
     x,
@@ -49,7 +50,7 @@ const Custom = ((game) => {
   const allTowers = towers.slice(1).map((t) => t.id);
   const randomSeed = () => Math.floor(Math.random() * 0x100000000);
   function defaults(seed = randomSeed()) {
-    return {
+    return Object.assign({}, Garden.defaults, {
       difficulty: 'Normal',
       waves: 20,
       obstacles: 'Normal',
@@ -64,7 +65,7 @@ const Custom = ((game) => {
       selling: 100,
       towers: allTowers.slice(),
       seed,
-    };
+    });
   }
 
   // Draw terrain and enemy groups from independent streams. Editing combat rules
@@ -136,6 +137,7 @@ const Custom = ((game) => {
   function build(s) {
     const map = layout(s);
     map.custom = s;
+    if (Garden.active(s).length) map.name = Garden.name(s);
     const mode = game.difficultyNamed(s.difficulty);
     const pick = picker(s.seed ^ 0x9e3779b9);
     const order = orders[s.composition];
@@ -173,12 +175,20 @@ const Custom = ((game) => {
     }
     preset(name) {
       this.presetName = name;
-      this.settings = Object.assign(defaults(this.settings.seed), presets[name]);
+      const next = Object.assign(defaults(this.settings.seed), presets[name]);
+      if (name) for (const [key] of Garden.options) next[key] = this.settings[key];
+      this.settings = next;
       this.preview = layout(this.settings);
+    }
+    mode(name) {
+      for (const [key, label] of Garden.rules) {
+        const on = name === label || name === 'Wild Garden';
+        this.settings[key] = on ? (key === 'mutations' ? 'Every 3' : 'On') : 'Off';
+      }
     }
     set(key, value) {
       if (this.settings[key] === value) return;
-      if (key !== 'seed') this.presetName = undefined;
+      if (key !== 'seed' && !Garden.options.some((row) => row[0] === key)) this.presetName = undefined;
       this.settings[key] = value;
       if (['obstacles', 'entrances', 'terrain', 'seed'].includes(key)) this.preview = layout(this.settings);
     }
@@ -211,10 +221,11 @@ const Custom = ((game) => {
 
   // Accept only known choices when resuming a new run across an update.
   function restore(s) {
+    if (s) s = Object.assign({}, Garden.defaults, s);
     if (
       !Number.isSafeInteger(s?.seed) ||
       s.seed < 0 ||
-      !basic.concat(advanced).every(([key, , values]) => values.includes(s[key])) ||
+      !basic.concat(advanced, Garden.options).every(([key, , values]) => values.includes(s[key])) ||
       !Array.isArray(s.towers) ||
       !s.towers.length ||
       new Set(s.towers).size !== s.towers.length ||

@@ -47,7 +47,7 @@
     destination = 0,
     difficulty = normal;
   let setup,
-    advanced = false,
+    setupTab = 0,
     focus = -1;
   let mouseX = -1,
     mouseY = -1,
@@ -149,7 +149,7 @@
     select(-1);
     if (name === 'custom') {
       setup = new Custom.Setup(run?.custom);
-      advanced = false;
+      setupTab = 0;
       focus = -1;
     }
     if (name === 'forecast') forecast = run.waveIndex;
@@ -181,6 +181,7 @@
     }
   }
   function advance() {
+    if (run.garden?.choices.length) return show('garden');
     if (run.active) run.pause();
     else if (!run.start()) {
       show('results');
@@ -202,6 +203,8 @@
           (run.paidLater ? '   ·   ' + run.paidLater + ' delayed gold' : '')
       );
       tone(659);
+      if (run.garden?.choices.length) show('garden');
+      else if (run.garden?.lastPick) notify('New mutation   ·   ' + run.garden.lastPick.title);
     } else {
       if (run.phase === 'won') {
         if (!run.custom) {
@@ -246,6 +249,11 @@
     if (k === 'escape') return back();
     if (k === 'f') desktop.fullscreen();
     if (k === 'm') mute();
+    if (panel === 'garden' && ['1', '2', '3'].includes(k)) {
+      const choice = run.garden.choices[Number(k) - 1];
+      if (choice) pickMutation(choice);
+      return;
+    }
     if (panel === 'custom') {
       if (k === ' ' || k === 'enter') {
         if (k === ' ' || focus < 0) requestMap(setup.build());
@@ -334,7 +342,7 @@
   function planningBar() {
     const roster = run.wave.roster;
     const canUndo = run.history.length > 0;
-    const width = roster.length * 82 + 258 + (canUndo ? 130 : 0);
+    const width = roster.length * 82 + 258 + (canUndo ? 130 : 0) + (run.garden ? 184 : 0);
     const left = 836 - width / 2;
     const split = left + roster.length * 82 + 10;
     area(left, 14, width, 60, null);
@@ -348,6 +356,17 @@
     screen.sprite(0, split + 36, 44, 50);
     text(split + 64, 44, 'Bud · ' + towers[0].cost + ' gold', 21, gold, 'left', true);
     if (canUndo) button(split + 248, 21, 120, 46, 'Undo  Z', undo, 'normal', 21);
+    if (run.garden)
+      button(
+        split + 248 + (canUndo ? 130 : 0),
+        21,
+        174,
+        46,
+        run.garden.choices.length ? 'Pick mutation' : 'Garden',
+        () => show('garden'),
+        'active',
+        19
+      );
   }
   function hud() {
     const planning = run.phase === 'plan',
@@ -475,11 +494,33 @@
       wrap(l, y + 446, 492, towers[previewForm].info);
       details(stats(previewForm), 520);
     } else {
-      wrap(l, y + 130, 490, kind.info, 21);
+      const partners = run.garden?.partners(t) || [];
+      if (partners.length) {
+        caption(l, y + 122, 'Choose one free graft');
+        partners.forEach((id, i) => {
+          const top = y + 143 + i * 49;
+          button(
+            l,
+            top,
+            135,
+            44,
+            towers[id].name,
+            () => {
+              if (run.graft(t.id, id)) grow(t.id);
+            },
+            'active',
+            18
+          );
+          wrap(l + 147, top, 343, Garden.traits[id], 16);
+        });
+      } else if (t.graft) {
+        caption(l, y + 129, 'Grafted with ' + towers[t.graft].name);
+        wrap(l, y + 154, 490, Garden.traits[t.graft], 19);
+      } else wrap(l, y + 130, 490, kind.info, 21);
       caption(l, y + 254, 'Current');
       details(t, 286);
       const bonus = run.haste(t);
-      if (bonus) text(l, y + 342, 'Beacon bonus   +' + percent(bonus), 18, gold);
+      if (bonus) text(l, y + 342, 'Attack speed   +' + percent(bonus), 18, gold);
       const cost = run.price(t.id, t.type);
       if (isFinite(cost)) {
         caption(l, y + 384, upgradeLabel(t));
@@ -645,7 +686,7 @@
     const right = r - 500;
     const width = right - l - 42;
     const tab = (value) => {
-      advanced = value;
+      setupTab = value;
       focus = -1;
     };
     button(r - 252, y + 28, 186, 48, 'Reset defaults', () => setup.preset());
@@ -663,35 +704,61 @@
         21
       )
     );
-    button(l, y + 203, width / 2 - 5, 50, 'Basic', () => tab(false), advanced ? 'normal' : 'active', 21);
-    button(
-      l + width / 2 + 5,
-      y + 203,
-      width / 2 - 5,
-      50,
-      'Advanced',
-      () => tab(true),
-      advanced ? 'active' : 'normal',
-      21
+    const garden = setupTab === 2,
+      advanced = setupTab === 1;
+    const tabs = ['Basic', 'Advanced', 'Garden'];
+    tabs.forEach((label, i) =>
+      button(
+        l + (i * (width + 9)) / 3,
+        y + 203,
+        (width - 18) / 3,
+        50,
+        label,
+        () => tab(i),
+        setupTab === i ? 'active' : 'normal',
+        21
+      )
     );
-    (advanced ? Custom.advanced : Custom.basic).forEach(([key, name, values], row) => {
-      const top = y + 270 + row * (advanced ? 47 : 107);
-      const left = l + (advanced ? 232 : 0);
+    if (garden) {
+      const size = (width + 10) / 3;
+      Garden.modes.forEach((name, i) =>
+        button(
+          l + (i % 3) * size,
+          y + 271 + Math.floor(i / 3) * 53,
+          size - 10,
+          46,
+          name,
+          () => setup.mode(name),
+          Garden.name(s) === name ? 'active' : 'normal',
+          19
+        )
+      );
+    }
+    const rows = garden ? Garden.options : advanced ? Custom.advanced : Custom.basic;
+    rows.forEach(([key, name, values], row) => {
+      const top = garden ? y + 391 + row * 55 : y + 270 + row * (advanced ? 47 : 107);
+      const left = l + (setupTab ? 232 : 0);
       const step = (l + width - left + 6) / values.length;
-      text(l, top + (advanced ? 20 : 14), name, 19, pale, 'left', true);
+      text(l, top + (setupTab ? 20 : 14), name, 19, pale, 'left', true);
       values.forEach((value, i) =>
         button(
           left + step * i,
-          top + (advanced ? 0 : 37),
+          top + (setupTab ? 0 : 37),
           step - 6,
-          advanced ? 40 : 55,
+          setupTab ? 40 : 55,
           Custom.label(key, value),
           () => setup.set(key, value),
           s[key] === value ? 'active' : 'normal',
-          advanced ? 18 : 20
+          setupTab ? 18 : 20
         )
       );
     });
+    if (garden) {
+      const lines = Garden.rules.filter(([key]) => s[key] !== 'Off').map(([key]) => Garden.descriptions[key]);
+      if (!lines.length)
+        lines.push('Pick a garden mode or combine individual rules. Classic turns them all off.');
+      lines.forEach((line, i) => text(l, y + 690 + i * 34, line, 16, pale, 'left', false, width));
+    }
     if (advanced) {
       text(l, y + 618, 'Available towers', 19, pale, 'left', true);
       text(l + width, y + 618, 'Keep at least one form', 18, pale, 'right');
@@ -714,16 +781,60 @@
     const [rules, start] = setup.summary;
     text(right + 250, y + 627, rules.join('   ·   '), 22, cream, 'center', true);
     text(right + 250, y + 665, start.join('   ·   '), 20, pale, 'center');
-    text(right + 250, y + 704, 'Campaign scores and unlocks stay separate.', 18, pale, 'center');
+    text(right + 250, y + 704, 'Garden   ·   ' + Garden.name(s), 18, gold, 'center', true);
     button(right, y + 738, 500, 71, 'Start game', () => requestMap(setup.build()), 'primary', 25);
     const current = targets[focus];
     if (current) screen.outline(current.x + 4, current.y + 4, current.w - 8, current.h - 8, cream, 2);
   }
+  function pickMutation(card) {
+    if (run.garden.choose(card.id)) {
+      show('');
+      notify('New mutation   ·   ' + card.title);
+      tone(659);
+    }
+  }
+  function gardenPanel(l, y, r) {
+    const choices = run.garden.choices;
+    if (choices.length) {
+      text(l, y + 141, 'Choose one for the rest of this run. Press 1, 2 or 3 to pick.', 21, pale);
+      choices.forEach((card, i) => {
+        const top = y + 181 + i * 113;
+        const over = area(l, top, r - l, 99, () => pickMutation(card));
+        box(l, top, r - l, 99, over ? moss : dark, over ? gold : edge);
+        screen.sprite(card.form || [7, 5, 6][i], l + 55, top + 49, 88);
+        text(l + 111, top + 30, i + 1 + '   ' + card.title, 23, gold, 'left', true);
+        text(l + 111, top + 67, card.info, 19, cream, 'left', false, r - l - 125);
+      });
+    } else {
+      run.garden.notes.forEach(({ title, info }, i) => {
+        const a = l + (i % 2) * 650,
+          b = y + 133 + Math.floor(i / 2) * 87;
+        text(a, b, title, 19, gold, 'left', true);
+        wrap(a, b + 17, 615, info, 17);
+      });
+    }
+  }
   function modal() {
-    const w = panel === 'custom' ? 1440 : panel === 'maps' ? 1152 : panel === 'forecast' ? 1200 : 790;
-    const h = { custom: 844, maps: 764, forecast: 720, settings: 544, help: 612, confirm: 318, results: 388 }[
-      panel
-    ];
+    const w =
+      panel === 'garden'
+        ? 1380
+        : panel === 'custom'
+          ? 1440
+          : panel === 'maps'
+            ? 1152
+            : panel === 'forecast'
+              ? 1200
+              : 790;
+    const h = {
+      garden: run?.garden?.choices.length ? 544 : 158 + 87 * Math.ceil((run?.garden?.notes.length || 0) / 2),
+      custom: 844,
+      maps: 764,
+      forecast: 720,
+      settings: 544,
+      help: 612,
+      confirm: 318,
+      results: 388,
+    }[panel];
     const x = (1672 - w) / 2,
       y = (height - h) / 2,
       l = x + 36,
@@ -735,6 +846,7 @@
     const heading = {
       maps: 'Campaign',
       custom: 'Custom Game',
+      garden: run?.garden?.choices.length ? 'Choose a mutation' : 'Your garden',
       forecast: 'Wave forecast',
       settings: 'Settings',
       help: 'Protect the eggs',
@@ -761,6 +873,7 @@
     button(r - 48, y + 28, 48, 48, '×', back, 'normal', 27);
     if (panel === 'maps') campaign(l, y);
     else if (panel === 'custom') custom(l, y, r);
+    else if (panel === 'garden') gardenPanel(l, y, r);
     else if (panel === 'forecast') {
       const first = Math.floor(forecast / 20) * 20;
       const total = run.map.waves.length;

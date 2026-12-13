@@ -47,11 +47,27 @@ Choose **Custom Game** for a random clearing. The preview shows the routes enemi
 - **Last Stand** gives you one nest health on Expert.
 - **Marathon** runs for 200 waves with a boss every 10 waves.
 
-Each preset replaces the current settings. In **Basic**, choose a difficulty, 5, 10, 15, 20, 30, 50, 100 or 200 waves, one to four entrances, obstacle density and terrain (rocks, water or both). The first 20 waves follow campaign health and gold growth. After that, enemy health keeps climbing while the base payout stays at 64 gold per wave.
+Each preset replaces the Basic and Advanced settings and keeps your Garden rules. In **Basic**, choose a difficulty, 5, 10, 15, 20, 30, 50, 100 or 200 waves, one to four entrances, obstacle density and terrain (rocks, water or both). The first 20 waves follow campaign health and gold growth. After that, enemy health keeps climbing while the base payout stays at 64 gold per wave.
 
 In **Advanced**, set starting gold, nest health, gold income, enemy composition and resistances. Choose whether the Crown eater appears every 5 or 10 waves, only in the final wave or never. All twelve tower forms are available by default. Keep at least one enabled. Tower selling can be disabled or refund 100% (default), 70%, 50% or 25% of the total spent, rounded down to whole gold. Undo still reverses the full planning action.
 
 **Restart** and **Play again** repeat the same layout and enemies. Choose **Menu** → **Custom Game** to edit the rules. After a run, **New map** previews a fresh layout.
+
+### Garden modes
+
+Open **Custom Game → Garden**. Each mode works with any preset. Mix the switches yourself or choose **Wild Garden** for all four. **Classic** disables garden rules. Open **Garden** between waves to review the active effects.
+
+- **Mutations** offers three cards before every third wave by default. Change the interval to 2 or 5 waves, or use **Random** for automatic picks. Choices last until the run ends. Replaying a clearing with the same choices repeats the offers.
+- **Crossbreeding** gives a level 3 plant one optional, free graft. Click the plant and choose an enabled partner. The plant keeps its own skill and gains the partner’s trait. You can undo the graft during the same planning phase.
+- **Living Ecosystem** grows a temporary seedling on the first death on a tile. Water next to a planting grows twins. Deaths next to rocks scatter damaging shards.
+- **Enemy Carriers** marks the first three enemies at each entrance. Seeds plant at bends, Nectar speeds nearby attacks by 60%, and Frost chills nearby enemies on death.
+- **Wild Garden** combines all of these. Try grafting Bloom onto Venom. A hit from the hybrid passes Bloom pollen to the enemy. With **Seed Trail**, poisoned enemies grow little Blooms as they turn, so a long route beside water can set up a chain reaction.
+
+Seedlings grow once per tile per wave, leave routes open and disappear between waves. A seedling planted by a moving enemy spares its carrier. Without pollen, seedlings are Buds.
+
+The eight pairs work in either direction. Choose Guard with Venom or Beam, Focus with Beacon, Frost with Mortar or Thunder, Bloom with Venom or Flytrap, or Reaper with Hawkeye.
+
+The twelve mutations are Seed Trail, Crystal Skin, Spring Fever, Briar Bends, Spore Cloud, First Snow, Ice Flowers, Tangled Roots, Afterglow, Golden Pollen, Thorn Rain and Second Spring. When fewer than three new cards remain, Tangled Roots, Golden Pollen and Second Spring can stack.
 
 ## First wave
 
@@ -113,6 +129,7 @@ Run `bash test/linux.sh build/Thornkeep` from the repository root to test deskto
 Run `node --test` from the repository root with Node.js 22 for gameplay, interface, update and balance tests. The campaign tests include complete solutions.
 
 - [Campaign](src/campaign.js) defines the maps, wave schedules and tower stats.
+- [Garden](src/garden.js) defines the optional rules, graft partners, carriers, seedlings and mutation draws.
 - [Custom Game](src/custom.js) defines the presets, random clearings and custom wave schedules.
 - [Simulation](src/game.js) steps at 30 ticks per game second. Reverse flood fill supplies the same routes for planning and combat. Upgrades can change damage and reach while the active paths stay fixed.
 - [Forest](src/forest.js) draws the clearing, grid and moving units. The WebP backgrounds and sprites in [assets](assets) are original images generated for Thornkeep with OpenAI ImageGen.
