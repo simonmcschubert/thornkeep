@@ -141,6 +141,13 @@ const Campaign = (() => {
     k: { name: 'Crown eater', sprite: 15, hp: 29, speed: 0.67, harm: 55 },
   };
 
+  function openTiles(build, entrances, gate) {
+    const trails = [...entrances, gate]
+      .filter((id) => x(id) === left || x(id) === right)
+      .map((id) => neighbors[id][0]);
+    return [...build, ...entrances, gate, ...trails];
+  }
+
   // A line of water or fallen stones is a natural anchor for a turn.
   function map(name, title, forms, doors, nest, rocks, pools, order, finale, tint) {
     const line = (groups) =>
@@ -149,9 +156,6 @@ const Campaign = (() => {
       );
     const entrances = doors.map(([c, r]) => cell(c, r));
     const gate = cell(...nest);
-    const trails = [...entrances, gate]
-      .filter((id) => x(id) === left || x(id) === right)
-      .map((id) => neighbors[id][0]);
     const stone = line(rocks),
       water = line(pools);
     const build = field.filter((i) => !stone.includes(i) && !water.includes(i));
@@ -163,7 +167,7 @@ const Campaign = (() => {
       stone,
       water,
       gate,
-      open: [...build, ...entrances, gate, ...trails],
+      open: openTiles(build, entrances, gate),
       build,
       order: order.split(' '),
       finale,
@@ -359,35 +363,48 @@ const Campaign = (() => {
   const normal = difficulties[1];
   const difficultyNamed = (name) => difficulties.find((d) => d.name === name) || normal;
 
+  const baseHealth = (i) => 22 + 4.4 * i + 1.04 * i * i;
+
   function makeWave(m, i, difficulty) {
     const map = maps[m],
       last = i === 19;
     const packs = last
       ? map.finale.split(' ').map((g) => [parseInt(g), g.slice(-1), g.endsWith('r') ? 0.46 : 0.91])
       : groups[map.order[i]](i);
+    const scale = (1 + m * 0.085) * (last && m === 0 ? 0.85 : 1);
+    return expandWave(
+      map,
+      i,
+      difficulty,
+      packs,
+      26 + 2 * i,
+      baseHealth(i) * scale,
+      m,
+      last ? map.title : undefined
+    );
+  }
+
+  // Both modes expand a wave once so the forecast, combat and payouts agree.
+  function expandWave(map, i, difficulty, packs, budget, health, tier, title = 'Wave ' + (i + 1)) {
     const count = packs.reduce((n, [size]) => n + size, 0);
-    const budget = 26 + 2 * i;
     const wave = [],
       roster = [];
     let time = 0.4;
     for (const [size, key, spacing] of packs) {
       const kind = species[key];
       const resist = {};
-      if (i >= 4 || m >= 2) {
+      if (tier >= 0 && (i >= 4 || tier >= 2)) {
         if (key === 's') resist[1] = 0.28;
         if (key === 'r') resist[6] = 0.4;
         if (key === 'b' || key === 'k') {
           resist[3] = 0.45;
           resist[7] = 0.35;
         }
-        if (key === 'a' && m >= 1) resist[2] = 0.35;
-        if ((key === 's' || key === 'k') && m >= 2) resist[5] = 0.45;
-        if (key === 'r' && m >= 3 && i >= 8) resist[4] = 0.3;
+        if (key === 'a' && tier >= 1) resist[2] = 0.35;
+        if ((key === 's' || key === 'k') && tier >= 2) resist[5] = 0.45;
+        if (key === 'r' && tier >= 3 && i >= 8) resist[4] = 0.3;
       }
-      const openingFinale = last && m === 0;
-      const base = Math.round(
-        (22 + 4.4 * i + 1.04 * i * i) * kind.hp * (1 + m * 0.085) * (openingFinale ? 0.85 : 1)
-      );
+      const base = Math.round(health * kind.hp);
       const hp = Math.round((base * difficulty.health) / 100);
       const pack = Object.assign({}, kind, { hp, key, resist, size });
       roster.push(pack);
@@ -400,7 +417,7 @@ const Campaign = (() => {
       }
       time += 1.2;
     }
-    return { wave, roster, budget, title: last ? map.title : 'Wave ' + (i + 1) };
+    return { wave, roster, budget, title };
   }
   const waves = (id, difficulty) => Array.from({ length: 20 }, (_, w) => makeWave(id, w, difficulty));
   for (const [i, mapData] of maps.entries()) mapData.waves = waves(i, normal);
@@ -416,6 +433,13 @@ const Campaign = (() => {
     x,
     y,
     neighbors,
+    field,
+    left,
+    right,
+    openTiles,
+    groups,
+    baseHealth,
+    expandWave,
     surrounding,
     maps,
     towers,

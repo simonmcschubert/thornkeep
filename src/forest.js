@@ -308,7 +308,7 @@ function createForest(tiles, ctx, pathInk) {
   }
   function ambience(now, g) {
     ctx.clear();
-    if (g) ctx.glow(...center(g.map.gate), 107 + 15 * Math.cos(now), g.hp < 35 ? '#ff351757' : '#ffb03926');
+    if (g) ctx.glow(...center(g.map.gate), 107 + 15 * Math.cos(now), g.hp < 0.35 * g.maxHp ? '#ff351757' : '#ffb03926');
     for (const [u, v, z] of motes) {
       const k = 0.48 + 0.45 * Math.sin(z + now * 1.4);
       ctx.oval(

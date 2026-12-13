@@ -1,0 +1,149 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { Run, routes, edgeTile, field, maps } = require('../src/game.js');
+const { Setup, restore } = require('../src/custom.js');
+
+test('custom previews always have the requested terrain and open paths to the nest', () => {
+  const counts = { None: 0, Sparse: 9, Normal: 18, Dense: 30, 'Very dense': 44 };
+  const draft = new Setup();
+  for (const [density, count] of Object.entries(counts)) {
+    draft.set('obstacles', density);
+    for (const terrain of ['Mixed', 'Water', 'Rocks']) {
+      draft.set('terrain', terrain);
+      for (let n = 1; n <= 4; n++) {
+        draft.set('entrances', n);
+        for (let i = 0; i < 10; i++) {
+          draft.set('seed', (i * 1234567 + n) >>> 0);
+          const map = draft.preview;
+          const { stone, water, build, entrances } = map;
+          assert.equal(stone.length + water.length, count);
+          if (terrain === 'Water') assert.equal(stone.length, 0);
+          if (terrain === 'Rocks') assert.equal(water.length, 0);
+          if (terrain === 'Mixed' && count) assert.ok(stone.length && water.length);
+          assert.equal(entrances.length, n);
+          for (const id of [map.gate, ...entrances]) {
+            assert.ok(!field.includes(id));
+            assert.ok(build.includes(edgeTile(id)));
+            assert.equal(routes(map, new Set([edgeTile(id)])), null);
+          }
+          const cells = [...stone, ...water, ...build];
+          assert.equal(cells.length, field.length);
+          assert.deepEqual(new Set(cells), new Set(field));
+          assert.equal(routes(map, new Set()).length, n);
+        }
+      }
+    }
+  }
+});
+
+test('each preset replaces the previous rules, and randomizing and editing preserve the original run', () => {
+  const draft = new Setup();
+  draft.preset('Last Stand');
+  assert.equal(draft.settings.difficulty, 'Expert');
+  assert.equal(draft.settings.health, 1);
+  draft.preset('Overgrown');
+  assert.equal(draft.preview.entrances.length, 3);
+  assert.equal(draft.settings.obstacles, 'Dense');
+  assert.equal(draft.settings.health, 100);
+  draft.preset('Quick Play');
+  assert.equal(draft.build().waves.length, 10);
+  draft.preset('Maze Builder');
+  assert.equal(draft.preview.water.length + draft.preview.stone.length, 0);
+  assert.equal(draft.settings.gold, 200);
+  draft.set('composition', 'Random');
+  const g = new Run(draft.build());
+  assert.deepEqual(g.paths, routes(draft.preview, new Set()));
+  draft.toggle(1);
+  draft.reroll();
+  assert.notEqual(draft.preview.gate, g.map.gate);
+  assert.equal(g.forms.length, 8);
+  assert.deepEqual(new Run(g.source).map, g.map);
+  assert.deepEqual(restore(JSON.parse(JSON.stringify(g.custom))), g.map);
+  assert.equal(restore({ ...g.custom, waves: 500 }), null);
+  assert.equal(restore({ ...g.custom, towers: [] }), null);
+  assert.equal(restore(null), null);
+});
+
+test('Marathon keeps campaign pacing through 20, then increases health through 200 with bounded packs', () => {
+  const draft = new Setup();
+  draft.preset('Marathon');
+  const { waves } = draft.build();
+  assert.equal(waves.length, 200);
+  for (let i = 0; i < 20; i++) {
+    assert.equal(waves[i].budget, maps[0].waves[i].budget);
+    if (i < 19) assert.equal(waves[i].wave[0].hp, maps[0].waves[i].wave[0].hp);
+  }
+  for (let i = 20; i < 200; i++) {
+    assert.ok(waves[i].wave.length <= 30);
+    assert.ok(waves[i].wave[0].hp > waves[i - 20].wave[0].hp);
+  }
+  const bosses = waves.filter((w) => w.wave.some((e) => e.key === 'k'));
+  assert.equal(bosses.length, 20);
+  assert.equal(bosses.at(-1), waves.at(-1));
+});
+
+test('boss intervals, composition, difficulty, resistances and income apply to the actual spawns', () => {
+  const draft = new Setup();
+  draft.set('entrances', 4);
+  draft.set('waves', 15);
+  draft.set('income', 75);
+  draft.set('difficulty', 'Hard');
+  draft.set('resistances', 'Off');
+  for (const [name, first] of [
+    ['Fast', 'r'],
+    ['Heavy', 's'],
+    ['Swarms', 'a'],
+  ]) {
+    draft.set('composition', name);
+    assert.equal(draft.build().waves[0].wave[0].key, first);
+  }
+  for (const [setting, expected] of [
+    ['Off', []],
+    ['Every 5', [5, 10, 15]],
+    ['Every 10', [10]],
+    ['Final only', [15]],
+  ]) {
+    draft.set('boss', setting);
+    const g = new Run(draft.build());
+    const bosses = [];
+    assert.equal(g.wave.wave[0].hp, 26);
+    for (const [i, { wave, budget }] of g.map.waves.entries()) {
+      if (wave.some((e) => e.key === 'k')) bosses.push(i + 1);
+      assert.equal(budget, Math.round((26 + 2 * i) * 0.75));
+      assert.equal(
+        wave.reduce((sum, e) => sum + e.bounty, 0),
+        budget
+      );
+      assert.ok(wave.every((e) => !Object.keys(e.resist).length && g.paths[e.door]));
+    }
+    assert.deepEqual(bosses, expected);
+  }
+  draft.set('resistances', 'On');
+  assert.ok(draft.build().waves.some((w) => w.wave.some((e) => Object.keys(e.resist).length)));
+});
+
+test('allowed forms and selling limits apply in the simulation, with upgrades included and undo intact', () => {
+  const draft = new Setup();
+  draft.set('health', 25);
+  draft.set('gold', 100);
+  for (let i = 1; i <= 8; i++) if (i !== 5) draft.toggle(i);
+  draft.toggle(5);
+  for (const rate of [100, 70, 50, 25, 0]) {
+    draft.set('selling', rate);
+    const g = new Run(draft.build());
+    assert.equal(g.hp, 25);
+    assert.deepEqual(g.forms, [5]);
+    const id = g.map.build.find((id) => g.previews.get(id));
+    assert.ok(g.plant(id));
+    assert.equal(g.upgrade(id, 1), false);
+    assert.ok(g.upgrade(id, 5));
+    assert.ok(g.upgrade(id, 5));
+    const refund = Math.floor((45 * rate) / 100);
+    assert.equal(g.refund(id), refund);
+    assert.equal(g.sell(id), rate > 0);
+    assert.equal(g.gold, 55 + refund);
+    if (rate) assert.ok(g.undo());
+    assert.equal(g.gold, 55);
+    assert.ok(g.plants.has(id));
+  }
+});

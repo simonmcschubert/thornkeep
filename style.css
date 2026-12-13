@@ -915,3 +915,76 @@ kbd {
     display: none;
   }
 }
+.presets,
+.tower-options {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(116px, 1fr));
+  margin-block: 14px;
+}
+.presets button,
+.tower-options button {
+  padding: 8px 4px;
+  font-size: 14px;
+}
+.custom .row button {
+  flex: 1;
+}
+.custom label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 10px;
+}
+.custom select {
+  color: var(--gold);
+  background: #152b25;
+  border: 1px solid var(--line);
+  padding: 8px;
+  font: inherit;
+  border-radius: 6px;
+  width: 48%;
+}
+.custom .setup {
+  align-content: start;
+  gap: 12px;
+}
+.custom .token {
+  width: 28px;
+}
+.custom #preview {
+  display: block;
+}
+.custom #summary {
+  line-height: 1.65;
+}
+.custom em {
+  font-size: 13px;
+}
+@media (max-height: 580px) {
+  #menu {
+    gap: 1.3dvh;
+  }
+  #menu small {
+    margin-bottom: 1dvh;
+  }
+  #menu button {
+    height: 8dvh;
+    font-size: 4dvh;
+  }
+}
+.presets [aria-pressed='true'],
+.custom button[aria-pressed='true'] {
+  background: #3b3625;
+  border-color: var(--gold);
+  color: var(--gold);
+}
+@media (min-width: 880px) {
+  .tower-options {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .tower-options button {
+    gap: 3px;
+  }
+}

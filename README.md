@@ -1,6 +1,6 @@
 # Thornkeep
 
-Grow a living fortress around the last moon moth. Shape the lanes, specialize the plants and keep the eggs alive through twenty waves.
+Grow a living fortress around the last moon moth. Shape the lanes, specialize the plants and keep the eggs alive through a campaign or a custom game.
 
 ## Play on Omarchy or Arch Linux
 
@@ -14,7 +14,7 @@ chmod +x ~/Downloads/Thornkeep-linux-x86_64
 ~/Downloads/Thornkeep-linux-x86_64 --install
 ```
 
-Open **Thornkeep** from the app launcher or run the executable directly. The main menu offers **Campaign**, **Settings**, **Help** and **Quit game**. Settings includes sound, fullscreen and updates. The game pauses when its window loses focus.
+Open **Thornkeep** from the app launcher or run the executable directly. The main menu offers **Campaign**, **Custom Game**, **Settings**, **Help** and **Quit game**. Settings includes sound, fullscreen and updates. The game pauses when its window loses focus.
 
 The launcher uses `~/.local/share/thornkeep/Thornkeep`. Scores, unlocks, sound and the update channel live in `~/.config/Thornkeep/Thornkeep.conf`. Both respect your XDG directories. A live run ends when you close the game. The Linux app starts with its own records, separate from the earlier browser version.
 
@@ -35,14 +35,30 @@ Any win unlocks the next clearing on every difficulty. Each map records your bes
 
 Open **Menu** during a wave to pause. **Back to game** returns to the board. Restarting begins at wave one and keeps the selected difficulty.
 
+## Start a custom game
+
+Choose **Custom Game** for a random clearing. The preview shows the routes enemies will follow. **Randomize map** generates another layout with the same rules. **Start game** uses the map shown. Custom games leave campaign scores and unlocks unchanged.
+
+- **Quick Play** lasts 10 waves.
+- **Maze Builder** opens with 200 gold and no obstacles.
+- **Overgrown** has dense terrain and three entrances.
+- **Last Stand** gives you one nest health on Expert.
+- **Marathon** runs for 200 waves with a boss every 10 waves.
+
+Each preset replaces the current settings. In **Basic**, choose a difficulty, 5, 10, 15, 20, 30, 50, 100 or 200 waves, one to four entrances, obstacle density and terrain (rocks, water or both). The first 20 waves follow campaign health and gold growth. After that, enemy health keeps climbing while the base payout stays at 64 gold per wave.
+
+In **Advanced**, set starting gold, nest health, gold income, enemy composition and resistances. Choose whether the Crown eater appears every 5 or 10 waves, only in the final wave or never. All eight tower forms are available by default. Keep at least one enabled. Tower selling can be disabled or refund 100% (default), 70%, 50% or 25% of the total spent, rounded down to whole gold. Undo still reverses the full planning action.
+
+**Restart** and **Play again** repeat the same layout and enemies. Click **Custom Game** above the board to edit the rules. After a run, **New map** previews a fresh layout.
+
 ## First wave
 
 - Each clearing has an 18 × 11 grid. The burrows and nest sit outside it in different places on each map. Follow the gold arrows and keep the gold-outlined edge squares open.
 - Hover over a square to preview the new route. A red cross means you cannot plant there.
 - Click to plant a bud for 10 gold. Click the bud and hover over a form to preview its reach. The choice is permanent once you start the wave.
 - Undo as often as you like until you start the wave. During combat you can pause and buy upgrades. Kills pay immediately. Survivors deal full nest damage and pay at wave end.
-- Sell a tower between waves to recover 100% of its cost, including upgrades.
-- Click the wave number to inspect every wave, including resistances. Hover over an entrance to isolate its route. Click the map name to view the campaign.
+- In Campaign, sell a tower between waves to recover 100% of its cost, including upgrades.
+- Click the wave number to inspect every wave, including resistances. Hover over an entrance to isolate its route. Click the map name to view the campaign or custom settings.
 
 ## Choosing a defense
 
@@ -62,7 +78,8 @@ Specializing a bud gives it a level 1 skill. Levels 2 and 4 focus on basic stats
 | Key | Action |
 | --- | --- |
 | ↑, ↓, Enter | Choose a menu item or map and confirm |
-| ←, → | Change difficulty on the campaign screen |
+| ←, → | Change campaign difficulty or browse the wave forecast |
+| Arrow keys, Enter | Select and apply a custom option. Space starts the custom game. |
 | Space | Start, pause or resume |
 | 1, 2, 4 | Change game speed |
 | Z | Undo a planning change |
@@ -90,6 +107,7 @@ Run `bash test/linux.sh build/Thornkeep` from the repository root to test deskto
 Run `node --test` from the repository root with Node.js 22 for gameplay, interface, update and balance tests. The campaign tests include complete solutions.
 
 - [Campaign](src/campaign.js) defines the maps, wave schedules and tower stats.
+- [Custom Game](src/custom.js) defines the presets, random clearings and custom wave schedules.
 - [Simulation](src/game.js) steps at 30 ticks per game second. Reverse flood fill supplies the same routes for planning and combat. Upgrades can change damage and reach while the active paths stay fixed.
 - [Forest](src/forest.js) draws the clearing, grid and moving units. The WebP backgrounds and sprites in [assets](assets) are original images generated for Thornkeep with OpenAI ImageGen.
 - [Linux](native/main.cpp) handles window events, storage, sound, installation and [updates](native/update.sh). The Qt scripting engine runs the [interface](native/desktop.js) and shared game logic. [QPainter](native/brush.h) renders the scene directly.

@@ -155,9 +155,11 @@ public:
                                   "thornkeep", channel, REVISION, installedPath(),
                                   QCoreApplication::applicationFilePath()});
     }
-    Q_INVOKABLE bool restart(int map, QString difficulty) {
+    Q_INVOKABLE bool restart(int map, QString difficulty, QString custom = {}) {
         QStringList args;
-        if (map >= 0)
+        if (!custom.isEmpty())
+            args = {"--custom", custom};
+        else if (map >= 0)
             args = {"--map", QString::number(map), difficulty};
         if (pending && QProcess::startDetached(installedPath(), args)) {
             QCoreApplication::quit();
@@ -209,11 +211,13 @@ public:
         global.setProperty("trail", engine.newQObject(&trail));
         global.setProperty("screen", engine.newQObject(&screen));
         QString program;
-        for (auto file : {":/campaign.js", ":/game.js", ":/forest.js", ":/desktop.js"})
+        for (auto file : {":/campaign.js", ":/game.js", ":/custom.js", ":/forest.js", ":/desktop.js"})
             program += QString::fromUtf8(readFile(file)) + "\n";
         ui = checked(engine.evaluate(program, "Thornkeep"));
         if (args.size() >= 3 && args[1] == "--map")
             call("load", {args[2].toInt(), args.value(3)});
+        if (args.size() == 3 && args[1] == "--custom")
+            call("loadCustom", {args[2]});
         connect(&timer, &QTimer::timeout, this, [this] {
             if (isVisible() && !isMinimized())
                 update();
