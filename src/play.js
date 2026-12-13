@@ -8,6 +8,7 @@
     stats,
     describe,
     upgradeLabel,
+    upgradeChange,
     step,
     x,
     y,
@@ -150,101 +151,82 @@
       icon(run.phase === 'fight' ? 'stop' : 'go') + '<strong>' + run.waveAction + '</strong>';
     wallet();
   }
-  function inspect(id) {
+  function choices(t) {
+    const graft = !!t.type;
+    const ids = graft ? run.garden.partners(t) : run.forms;
+    card.innerHTML =
+      '<div class="choices">' +
+      ids
+        .map((id) => {
+          const k = towers[id];
+          return `<button data-${graft ? 'graft' : 'buy'}="${id}">${token(k.sprite)}
+          <span>${k.name}${graft ? '<em>Free</em>' : coin(k.cost)}</span></button>`;
+        })
+        .join('') +
+      '<button data-back>Back</button></div><div class="preview"></div>';
+    const preview = card.querySelector('.preview');
+    preview.textContent = graft ? 'Choose one free graft.' : 'Hover to see reach. Your choice is permanent.';
+    for (const b of card.querySelectorAll('[data-buy], [data-graft]')) {
+      const type = Number(b.dataset.buy || b.dataset.graft);
+      b.onpointerenter = b.onfocus = () => {
+        preview.textContent = graft
+          ? Garden.traits[type]
+          : towers[type].info + '   ' + describe(stats(type)).join(' · ');
+        if (!graft) Forest.paint(run, -1, selected, type);
+      };
+    }
+  }
+  function inspect(id, picking = false) {
     if (selected !== id) clearHover();
     selected = id;
     const t = run.plants.get(id);
     card.hidden = !t;
+    card.classList.toggle('picking', picking);
+    paint();
     if (!t) {
       card.innerHTML = '';
-      paint();
       return;
     }
-    card.className = t.x < 9 ? 'right' : 'left';
-    const kind = towers[t.type];
-    const heading =
-      '<div class="row">' +
-      token(kind.sprite) +
-      '<div><small>' +
-      (t.type ? 'Level ' + (t.level + 1) + ' / 5' : 'Basic tower') +
-      '</small><h2>' +
-      kind.name +
-      '</h2></div>' +
-      '<button class="close" aria-label="Close tower" title="Close tower (Esc or right-click)" data-close>Esc' +
-      icon('close') +
-      '</button></div>';
-    const info = '<div class="info">' + describe(t).join('<br>') + '<span data-bonus></span></div>';
-    const sell = run.selling
-      ? '<button class="sell" data-sell>Sell tower' + coin(run.refund(id)) + '</button>'
-      : '';
-    let body;
-    if (t.type === 0) {
-      body =
-        '<p>Hover to see reach. Your choice is permanent.</p><div class="choices">' +
-        towers
-          .filter((t) => run.forms.includes(t.id))
-          .map(
-            (k) =>
-              '<button data-buy="' +
-              k.id +
-              '">' +
-              token(k.sprite) +
-              '<span>' +
-              k.name +
-              coin(k.cost) +
-              '</span></button>'
-          )
-          .join('') +
-        '</div><div class="description">' +
-        kind.info +
-        '</div>' +
-        info;
-    } else {
-      const partners = run.garden?.partners(t) || [];
-      const graft = partners.length
-        ? '<small>Choose one free graft</small>' +
-          partners
-            .map(
-              (i) =>
-                `<button class="graft" data-graft="${i}">${token(towers[i].sprite)}<span><strong>${towers[i].name}</strong><br>${Garden.traits[i]}</span></button>`
-            )
-            .join('')
-        : t.graft
-          ? `<p><strong>Grafted with ${towers[t.graft].name}</strong><br>${Garden.traits[t.graft]}</p>`
-          : '';
-      const cost = run.price(id, t.type);
-      body =
-        '<p>' +
-        kind.info +
-        '</p>' +
-        graft +
-        info +
-        (Number.isFinite(cost)
-          ? '<small>' +
-            upgradeLabel(t) +
-            '</small><p>' +
-            describe(stats(t.type, t.level + 1)).join('<br>') +
-            '</p>' +
-            '<button class="primary buy" data-buy="' +
-            t.type +
-            '">Upgrade' +
-            coin(cost) +
-            '</button>'
-          : '<small>Fully grown</small>');
+    if (picking) {
+      choices(t);
+      wallet();
+      return;
     }
-    card.innerHTML = heading + body + sell;
-    const description = card.querySelector('.description');
-    if (description)
-      for (const button of card.querySelectorAll('[data-buy]')) {
-        const type = Number(button.dataset.buy);
-        button.onpointerenter = button.onfocus = () => {
-          description.textContent = towers[type].info;
-          card.querySelector('.info').innerHTML = describe(stats(type)).join('<br>');
-          Forest.paint(run, -1, selected, type);
-        };
-      }
+    const kind = towers[t.type];
+    const cost = run.price(id, t.type);
+    const next = t.type && Number.isFinite(cost);
+    const action = !t.type
+      ? '<button class="primary buy" data-choose>Choose form</button>'
+      : next
+        ? `<button class="primary buy" data-buy="${t.type}">Upgrade ${coin(cost)} <kbd>U</kbd></button>`
+        : '';
+    const partners = run.garden?.partners(t);
+    const heading = t.type ? 'Level ' + (t.level + 1) + ' / 5' : 'Basic tower';
+    const change = next
+      ? `<small>${upgradeLabel(t)}</small>${upgradeChange(t)}`
+      : t.type
+        ? 'Fully grown'
+        : 'Pick a permanent form';
+    const about = t.graft
+      ? `<small>Grafted with ${towers[t.graft].name}</small>${Garden.traits[t.graft]}`
+      : `<small>${kind.name}</small>${kind.info}`;
+    card.innerHTML = `
+      <div class="strip">
+        ${token(kind.sprite)}
+        <strong><small>${heading}</small>${kind.name}</strong>
+        <button data-details aria-expanded="false">Details</button>
+        <span class="change">${change}</span>
+        ${partners?.length ? '<button data-choose>Graft</button>' : ''}
+        ${action}
+        <button class="close" aria-label="Close tower" title="Close tower (Esc or right-click)" data-close>Esc ${icon('close')}</button>
+        ${run.selling ? `<button class="sell" data-sell>Sell +${coin(run.refund(id))}</button>` : ''}
+      </div>
+      <div class="info" hidden>
+        <div>${about}</div>
+        <div><small>Current</small>${describe(t).join('<br>')}<span data-bonus></span></div>
+        ${next ? `<div><small>${upgradeLabel(t)}</small>${describe(stats(t.type, t.level + 1)).join('<br>')}</div>` : ''}
+      </div>`;
     wallet();
-    paint();
   }
   function clearHover() {
     hover = -1;
@@ -261,7 +243,13 @@
     const button = e.target.closest('button');
     if (!button || button.disabled) return;
     if (button.hasAttribute('data-close')) inspect(-1);
-    else if (button.hasAttribute('data-sell')) {
+    else if (button.hasAttribute('data-back')) inspect(selected);
+    else if (button.hasAttribute('data-choose')) inspect(selected, true);
+    else if (button.hasAttribute('data-details')) {
+      const info = card.querySelector('.info');
+      info.hidden = !info.hidden;
+      button.setAttribute('aria-expanded', String(!info.hidden));
+    } else if (button.hasAttribute('data-sell')) {
       if (run.sell(selected)) {
         chime(247);
         inspect(-1);
@@ -282,9 +270,21 @@
       door = run.map.entrances.indexOf(id);
     const placement = selected === -1 ? run.placement(id) : null;
     let tip = '';
-    if (t)
-      tip = towers[t.type].name + (t.type ? ' · Level ' + (t.level + 1) : '') + '\n' + describe(t).join('\n');
-    else if (door !== -1)
+    if (t && id !== selected) {
+      const cost = run.price(id, t.type);
+      const action = !t.type
+        ? 'U · Choose form'
+        : Number.isFinite(cost)
+          ? 'U · Upgrade for ' + cost + ' gold'
+          : 'Fully grown';
+      tip =
+        towers[t.type].name +
+        (t.type ? ' · Level ' + (t.level + 1) : '') +
+        '\n' +
+        describe(t).join('\n') +
+        '\n' +
+        action;
+    } else if (door !== -1)
       tip = 'Entrance ' + String.fromCharCode(65 + door) + ' · ' + (run.paths[door].length - 1) + ' steps';
     else if (id === run.map.gate) tip = 'The nest · ' + run.healthLabel + ' health';
     else if (placement) {
@@ -340,6 +340,7 @@
     if (placement.error) return notify(placement.error);
     if (!run.plant(id)) return;
     clearHover();
+    hover = id;
     grow(id);
     paint();
   };
@@ -414,7 +415,7 @@
       return;
     }
     if (run.start()) {
-      clearHover();
+      if (!run.plants.has(hover)) clearHover();
       notify('');
       chime(330, 0.55);
       chime(494, 0.7, 0.021);
@@ -713,7 +714,7 @@
       'Thornkeep',
       'Protect the eggs',
       '<p><strong>Shape the trail.</strong> Enemies take the shortest gold route. Hover over an outlined square to see the route a new bud would create. Click to plant for 10 gold.</p>' +
-        '<p><strong>Grow your defenses.</strong> Click a bud to choose a permanent form. Levels 3 and 5 strengthen its special skill. Towers can shoot across other towers. Right-click or press Esc to close tower details.</p>' +
+        '<p><strong>Grow your defenses.</strong> Hover a tower and press U to upgrade or choose a permanent form. Levels 3 and 5 strengthen its special skill. Towers can shoot across other towers. Right-click or press Esc to close tower details.</p>' +
         '<p><strong>Plant anytime.</strong> Build and upgrade during combat or pause. Enemies reroute immediately. Leave every enemy and entrance a path to the nest.</p>' +
         '<p><strong>Plan ahead.</strong> Auto starts the next wave after five seconds. Undo freely between waves. ' +
         (run?.selling === 0
@@ -869,7 +870,12 @@
       if (selected === -1) showMenu(true);
       else inspect(-1);
     } else if (['1', '2', '4'].includes(key)) setSpeed(Number(key));
-    else if (key === 'z') $('undo').click();
+    else if (key === 'u') {
+      const t = run.plants.get(hover) || run.plants.get(selected);
+      if (!t) return;
+      if (t.type && run.upgrade(t.id, t.type)) grow(t.id);
+      inspect(t.id, !t.type);
+    } else if (key === 'z') $('undo').click();
     else if (key === 'w') $('forecast').click();
   });
   document.addEventListener('visibilitychange', () => {
@@ -878,7 +884,7 @@
   });
 
   function endWave() {
-    clearHover();
+    if (!run.plants.has(hover)) clearHover();
     if (run.phase === 'plan') paint();
     else inspect(-1);
     hud();

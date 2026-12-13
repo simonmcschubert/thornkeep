@@ -11,6 +11,7 @@
     stats,
     describe,
     upgradeLabel,
+    upgradeChange,
     step,
     cell,
     difficulties,
@@ -37,6 +38,7 @@
     time = 0,
     lastSound = 0;
   let selected = -1,
+    inspectorView = '',
     hover = -1,
     hoverError,
     previewForm = 0,
@@ -118,6 +120,7 @@
   }
   function select(id) {
     selected = id;
+    inspectorView = '';
     clearHover();
   }
   function restart(source, mode) {
@@ -163,7 +166,7 @@
     }
   }
   function menu() {
-    selected = -1;
+    select(-1);
     show('');
     home = true;
     menuIndex = 0;
@@ -194,7 +197,7 @@
     }
     elapsed = 0;
     dirty = true;
-    hover = -1;
+    if (!run.plants.has(hover)) hover = -1;
     tone(330);
   }
   function changeWave() {
@@ -211,7 +214,7 @@
       if (run.garden?.choices.length) show('garden');
       else if (run.garden?.lastPick) notify('New mutation   ·   ' + run.garden.lastPick.title);
     } else {
-      selected = -1;
+      select(-1);
       if (run.phase === 'won') {
         if (!run.custom) {
           const best = Math.max(run.hp, score(run.mapId, run.difficulty));
@@ -232,6 +235,10 @@
     if (run.phase !== 'fight') changeWave();
   }
   function grow(id) {
+    if (inspectorView === 'choices') {
+      inspectorView = '';
+      previewForm = 0;
+    }
     forest.effect('grow', { x: x(id), y: y(id) });
     tone(440 + run.plants.get(id).level * 66);
     dirty = true;
@@ -293,6 +300,13 @@
     }
     if (k === ' ') advance();
     if (['1', '2', '4'].includes(k)) speed = Number(k);
+    if (k === 'u') {
+      const t = run.plants.get(hover) || run.plants.get(selected);
+      if (!t) return;
+      select(t.id);
+      if (t.type) buy(t.type);
+      else inspectorView = 'choices';
+    }
     if (k === 'z') undo();
     if (k === 'w') show('forecast');
   }
@@ -325,7 +339,10 @@
       else {
         clearHover();
         if (placement?.error) notify(placement.error);
-        else if (placement && run.plant(at)) grow(at);
+        else if (placement && run.plant(at)) {
+          hover = at;
+          grow(at);
+        }
       }
     }
     return tower || !!placement;
@@ -346,8 +363,9 @@
   function planningBar() {
     const roster = run.wave.roster;
     const canUndo = run.history.length > 0;
-    const width = roster.length * 82 + 258 + (canUndo ? 130 : 0) + (run.garden ? 184 : 0);
-    const left = 836 - width / 2;
+    const hint = selected === -1 ? 248 : 0;
+    const width = roster.length * 82 + hint + 10 + (canUndo ? 130 : 0) + (run.garden ? 184 : 0);
+    const left = selected === -1 ? 836 - width / 2 : 12;
     const split = left + roster.length * 82 + 10;
     area(left, 14, width, 60, null);
     box(left, 14, width, 60, '#0b211df5', '#90794d', 12);
@@ -356,13 +374,15 @@
       screen.sprite(unit.sprite, cx, 44, 49);
       text(cx + 24, 44, unit.size, 21, cream, 'left', true);
     });
-    screen.rect(split, 27, 1, 34, edge);
-    screen.sprite(0, split + 36, 44, 50);
-    text(split + 64, 44, 'Bud · ' + towers[0].cost + ' gold', 21, gold, 'left', true);
-    if (canUndo) button(split + 248, 21, 120, 46, 'Undo  Z', undo, 'normal', 21);
+    if (hint) {
+      screen.rect(split, 27, 1, 34, edge);
+      screen.sprite(0, split + 36, 44, 50);
+      text(split + 64, 44, 'Bud · ' + towers[0].cost + ' gold', 21, gold, 'left', true);
+    }
+    if (canUndo) button(split + hint, 21, 120, 46, 'Undo  Z', undo, 'normal', 21);
     if (run.garden)
       button(
-        split + 248 + (canUndo ? 130 : 0),
+        split + hint + (canUndo ? 130 : 0),
         21,
         174,
         46,
@@ -375,10 +395,13 @@
   function hud() {
     const planning = run.phase === 'plan',
       fighting = run.phase === 'fight';
-    if (planning) planningBar();
-    else if (run.phase === 'pause') {
-      box(752, 19, 168, 48, '#071712ed', '#90794d');
-      text(836, 43, 'PAUSED', 21, gold, 'center', true);
+    if (inspectorView !== 'choices') {
+      if (planning) planningBar();
+      else if (run.phase === 'pause') {
+        const cx = selected === -1 ? 836 : 106;
+        box(cx - 84, 19, 168, 48, '#071712ed', '#90794d');
+        text(cx, 43, 'PAUSED', 21, gold, 'center', true);
+      }
     }
 
     // Keep the dock below the southern burrows, with fixed targets as the wave changes.
@@ -471,95 +494,122 @@
     }
     text(1356, cy, run.waveAction, 24, dark, 'center', true);
   }
-  function inspector(t) {
-    // Grow upward for a third graft so Upgrade and Sell stay under the pointer.
-    const partners = run.garden?.partners(t) || [];
-    const graftStep = 49;
-    const extra = Math.max(0, partners.length - 2) * graftStep;
-    const left = t.x < 9 ? 1110 : 26,
-      y = (height - 658) / 2,
-      header = y - extra,
-      kind = towers[t.type],
-      basic = !t.type;
-    const w = 536;
-    area(left, header, w, 658 + extra, null);
-    box(left, header, w, 658 + extra, '#081813fb', edge, 18);
-    const l = left + 22;
-    function details(plant, top) {
-      const [attack, skill] = describe(plant);
-      text(l, y + top, attack, 18, cream, 'left', true, 492);
-      if (skill) text(l, y + top + 28, skill, 18, gold, 'left', false, 492);
-    }
-    screen.sprite(kind.sprite, l + 34, header + 57, 88);
-    caption(l + 86, header + 35, basic ? 'Basic tower' : 'Level ' + (t.level + 1) + ' / 5');
-    title(l + 86, header + 72, kind.name, 35);
-    button(l + 392, header + 23, 100, 46, 'Esc   ×', () => select(-1), 'normal', 21);
-    if (basic) {
-      text(l, y + 122, 'Hover to see reach. Your choice is permanent.', 19, pale);
-      const step = Math.min(70, Math.floor(284 / Math.ceil(run.forms.length / 2)));
-      const row = step - 6;
-      run.forms.forEach((i, index) => {
-        const k = towers[i],
-          a = l + (index % 2) * 252,
-          b = y + 150 + Math.floor(index / 2) * step;
-        const enabled = run.gold >= k.cost;
-        const over = area(a, b, 240, row, enabled ? () => buy(i) : null, i);
-        box(a, b, 240, row, over ? moss : '#10241f', over ? gold : edge);
-        screen.sprite(k.sprite, a + 32, b + row / 2, row);
-        text(a + 65, b + row / 2, k.name, 19, enabled ? cream : dim, 'left', true);
-        text(a + 223, b + row / 2, k.cost, 20, enabled ? gold : dim, 'right', true);
-      });
-      wrap(l, y + 446, 492, towers[previewForm].info);
-      details(stats(previewForm), 520);
+  function choices(t) {
+    const graft = !!t.type;
+    const ids = graft ? run.garden.partners(t) : run.forms;
+    const stride = Math.min(224, Math.floor(1536 / ids.length));
+    const width = ids.length * stride + 116;
+    const left = 836 - width / 2;
+    area(left, 9, width, 70, null);
+    box(left, 9, width, 70, '#0b211df7', '#b69a62', 12);
+    ids.forEach((id, i) => {
+      const k = towers[id],
+        a = left + 8 + i * stride;
+      const enabled = graft || run.gold >= k.cost;
+      const choose = () => {
+        if (!graft) buy(id);
+        else if (run.graft(t.id, id)) grow(t.id);
+      };
+      const over = area(a, 16, stride - 6, 56, enabled ? choose : null, id);
+      box(a, 16, stride - 6, 56, over ? moss : '#10241f', over ? gold : edge, 8);
+      screen.sprite(k.sprite, a + 21, 44, 40);
+      text(a + 39, 33, k.name, 15, enabled ? cream : dim, 'left', true, stride - 48);
+      text(a + 39, 56, graft ? 'Free' : k.cost + ' g', 17, enabled ? gold : dim);
+    });
+    button(left + width - 104, 16, 96, 56, 'Back', () => select(t.id));
+    const preview = towers[previewForm];
+    if (graft) {
+      box(436, 87, 800, 62, '#07130ff5', edge);
+      caption(454, 105, 'Choose one free graft');
+      text(454, 131, previewForm ? Garden.traits[previewForm] : 'Hover to see the trait.', 19);
     } else {
-      if (partners.length) {
-        caption(l, header + 122, 'Choose one free graft');
-        partners.forEach((id, i) => {
-          const top = header + 143 + i * graftStep;
-          button(
-            l,
-            top,
-            135,
-            44,
-            towers[id].name,
-            () => {
-              if (run.graft(t.id, id)) grow(t.id);
-            },
-            'active',
-            18
-          );
-          wrap(l + 147, top, 343, Garden.traits[id], 16);
-        });
-      } else if (t.graft) {
-        caption(l, y + 129, 'Grafted with ' + towers[t.graft].name);
-        wrap(l, y + 154, 490, Garden.traits[t.graft], 19);
-      } else wrap(l, y + 130, 490, kind.info, 21);
-      caption(l, y + 254, 'Current');
-      details(t, 286);
-      const bonus = run.haste(t);
-      if (bonus) text(l, y + 342, 'Attack speed   +' + percent(bonus), 18, gold);
-      const cost = run.price(t.id, t.type);
-      if (isFinite(cost)) {
-        caption(l, y + 384, upgradeLabel(t));
-        details(stats(t.type, t.level + 1), 416);
-        button(
-          l,
-          y + 480,
-          492,
-          64,
-          'Upgrade   ·   ' + cost + ' gold',
-          cost <= run.gold ? () => buy(t.type) : null,
-          'primary',
-          22
-        );
-      } else caption(l, y + 422, 'Fully grown');
+      box(36, 87, 1600, 62, '#07130ff5', edge);
+      text(
+        836,
+        105,
+        previewForm ? preview.info : 'Hover to see reach. Your choice is permanent.',
+        19,
+        pale,
+        'center'
+      );
+      text(836, 131, describe(stats(previewForm)).join('  ·  '), 19, gold, 'center');
     }
-    if (run.phase === 'plan' && run.selling)
-      button(l, y + 578, 492, 57, 'Sell   ·   +' + run.refund(t.id) + ' gold', () => {
-        run.sell(t.id);
-        select(-1);
-        tone(247);
-      });
+  }
+  function inspector(t) {
+    if (inspectorView === 'choices') return choices(t);
+    const kind = towers[t.type];
+    const sell = run.phase === 'plan' && run.selling;
+    const graft = run.garden?.partners(t).length;
+    const cost = run.price(t.id, t.type);
+    const next = t.type && isFinite(cost);
+    const details = inspectorView === 'details';
+
+    // Sell extends the strip on the right so Upgrade never moves between waves.
+    const width = sell ? 1056 : 910;
+    area(600, 9, width, 70, null);
+    box(600, 9, width, 70, '#0b211df7', '#b69a62', 12);
+    screen.sprite(kind.sprite, 636, 44, 62);
+    caption(673, 30, t.type ? 'Level ' + (t.level + 1) + ' / 5' : 'Basic tower');
+    title(673, 55, kind.name, 24);
+    button(
+      809,
+      18,
+      93,
+      52,
+      'Details',
+      () => {
+        inspectorView = details ? '' : 'details';
+      },
+      details ? 'active' : 'normal'
+    );
+    if (next) {
+      caption(916, 30, graft && t.level === 3 ? 'Level 5 · Skill' : upgradeLabel(t));
+      text(916, 55, upgradeChange(t), graft ? 17 : 20, cream, 'left', true, graft ? 196 : 286);
+    } else if (!t.type) text(916, 44, 'Pick a permanent form', 20, gold);
+    else text(916, 44, 'Fully grown', 20, gold);
+    const pick = () => {
+      inspectorView = 'choices';
+    };
+    if (graft) button(1118, 18, 88, 52, 'Graft', pick, 'active');
+    if (!t.type) button(1216, 18, 198, 52, 'Choose form', pick, 'primary', 21);
+    else if (next)
+      button(
+        1216,
+        18,
+        198,
+        52,
+        'Upgrade ' + cost + 'g (U)',
+        cost <= run.gold ? () => buy(t.type) : null,
+        'primary',
+        18
+      );
+    button(1424, 18, 78, 52, 'Esc  ×', () => select(-1));
+    if (sell)
+      button(
+        1512,
+        18,
+        136,
+        52,
+        'Sell +' + run.refund(t.id) + ' gold',
+        () => {
+          run.sell(t.id);
+          select(-1);
+          tone(247);
+        },
+        'normal',
+        15
+      );
+    if (!details) return;
+    box(16, 85, 1640, 68, '#07130ff5', edge);
+    const bonus = run.haste(t);
+    caption(32, 99, t.graft ? 'Grafted with ' + towers[t.graft].name : kind.name);
+    wrap(32, 111, 616, t.graft ? Garden.traits[t.graft] : kind.info, 16);
+    function column(a, name, plant) {
+      caption(a, 99, name);
+      describe(plant).forEach((line, i) => text(a, 120 + i * 21, line, 17, i ? gold : cream));
+    }
+    column(670, bonus ? 'Current   ·   Attack speed +' + percent(bonus) : 'Current', t);
+    if (next) column(1165, upgradeLabel(t), stats(t.type, t.level + 1));
   }
   function menuItems() {
     const items = [
@@ -943,7 +993,7 @@
         ],
         [
           'Grow your towers',
-          'Click a bud to choose a permanent form. Levels 3 and 5 boost its skill. Right-click or press Esc to close tower details.',
+          'Hover a tower and press U to upgrade or choose a form. Levels 3 and 5 boost its skill. Right-click or Esc closes the strip.',
         ],
         [
           'Protect the nest',
@@ -1100,14 +1150,23 @@
           .join('     ');
     }
     const t = run.plants.get(hover);
-    if (t)
+    if (t && t.id !== selected) {
+      const cost = run.price(t.id, t.type);
+      const action = !t.type
+        ? 'U   Choose form'
+        : isFinite(cost)
+          ? 'U   Upgrade ' + cost + ' gold'
+          : 'Fully grown';
       message =
         towers[t.type].name +
         (t.type ? '   ·   Level ' + (t.level + 1) : '') +
         '     ' +
-        describe(t).join(' · ');
+        describe(t).join(' · ') +
+        '     ' +
+        action;
+    }
     if (message) {
-      const w = Math.min(900, message.length * 11 + 60);
+      const w = Math.min(1300, message.length * 11 + 60);
       box((1672 - w) / 2, 103, w, 44, '#07130ff5', edge);
       text(836, 125, message, 18, cream, 'center', false, w - 24);
     }
@@ -1140,7 +1199,7 @@
     hud();
     if (run.plants.has(selected)) inspector(run.plants.get(selected));
     if (panel) modal();
-    else tooltip();
+    else if (!inspectorView) tooltip();
     return run.phase === 'fight';
   }
   function check() {

@@ -225,6 +225,7 @@ test('native controls keep placement aligned, pause on blur and upgrade during c
     press('Start map');
     tile(10, 4);
     tile(10, 4);
+    press('Choose form');
     press('Guard');
     key('escape');
     key('z');
@@ -232,6 +233,7 @@ test('native controls keep placement aligned, pause on blur and upgrade during c
     label('50');
     tile(10, 4);
     tile(10, 4);
+    press('Choose form');
     press('Guard');
     press('Start wave');
     app.blur();
@@ -240,6 +242,7 @@ test('native controls keep placement aligned, pause on blur and upgrade during c
     press('Upgrade');
     label('LEVEL 2');
     label('LEVEL 3 · SKILL UPGRADE');
+    press('Details');
     label('Up to 2 follow-up shots');
     key('escape');
     key('4');
@@ -258,6 +261,53 @@ test('native controls keep placement aligned, pause on blur and upgrade during c
   }
 });
 
+test('the top strip upgrades the hovered tower first and never picks a form on U', () => {
+  for (const height of [941, 1115]) {
+    const { app, tile, press, key, label, visible, paint } = game(height);
+    press('Custom Game');
+    press('Maze Builder');
+    press('Start game');
+    for (const col of [8, 10]) {
+      tile(col, 4);
+      tile(col, 4);
+      press('Choose form');
+      press('Guard');
+      key('escape');
+    }
+    tile(8, 4);
+    const upgrade = label('Upgrade');
+    assert.ok(upgrade.y < 80);
+    label('23 → 38 damage');
+    assert.equal(visible('CURRENT'), false);
+    press('Details');
+    assert.ok(label('CURRENT').y < 156);
+    label('Up to 1 follow-up shot');
+    press('Details');
+    app.pointer(941, 413 + (height - 941) / 2, false);
+    paint();
+    key(' ');
+    key('u');
+    label('LEVEL 2 / 5');
+    label('120');
+    tile(8, 4);
+    label('LEVEL 1 / 5');
+    key(' ');
+    key('u');
+    label('LEVEL 2 / 5');
+    label('100');
+    key('escape');
+    tile(11, 4);
+    key('u');
+    assert.ok(label('Guard').y < 80);
+    label('90');
+    press('Back');
+    label('BASIC TOWER');
+    key('escape');
+    key('u');
+    assert.equal(visible('Upgrade'), false);
+  }
+});
+
 test('a tower stays ready to upgrade across combat, planning and automatic wave starts', () => {
   const { tile, press, key, label, visible, paint } = game();
   press('Campaign');
@@ -265,6 +315,7 @@ test('a tower stays ready to upgrade across combat, planning and automatic wave 
   press('Auto off');
   tile(10, 4);
   tile(10, 4);
+  press('Choose form');
   press('Guard');
   const upgrade = label('Upgrade');
   press('Start wave');
@@ -293,6 +344,7 @@ test('one board click dismisses details without previewing or buying a bud', () 
   press('Start map');
   tile(10, 4);
   tile(10, 4);
+  press('Choose form');
   press('Guard');
   app.pointer(241 + 70 * 11, 185 + 57 * 4, false);
   paint();
@@ -435,6 +487,7 @@ test('later maps preview specialization reach before purchase and show the next 
   press('Start map');
   tile(15, 3);
   tile(15, 3);
+  press('Choose form');
   hover('Beacon');
   label('fire rate on all 8 surrounding tiles');
   hover('Frost');
@@ -447,6 +500,7 @@ test('later maps preview specialization reach before purchase and show the next 
   hover('Focus');
   assert.deepEqual(rings, [[4.5 * 70, 4.5 * 57]]);
   press('Focus');
+  press('Details');
   label('4.5 reach');
   label('· 5 reach');
 });
@@ -472,6 +526,7 @@ test('all four new forms can be toggled, previewed, planted and upgraded in Cust
   ]) {
     tile(col, 4);
     tile(col, 4);
+    press('Choose form');
     hover(name);
     label(skill);
     press(name);
@@ -518,6 +573,7 @@ test('a custom win uses the chosen health, offers a retry and never writes a cam
   ]) {
     tile(col, 2);
     tile(col, 2);
+    press('Choose form');
     press(form);
     for (let i = 0; i < 4; i++) press('Upgrade');
     key('escape');
@@ -548,6 +604,7 @@ test('a custom run survives a declined replacement and carries its settings acro
   press('Start game');
   tile(10, 4);
   tile(10, 4);
+  press('Choose form');
   assert.throws(() => label('Guard'), /Expected label/);
   press('Focus');
   label('+28 gold');
@@ -591,14 +648,17 @@ test('Wild Garden offers level-three grafts, a required draft and an in-game lis
   label('Bud · 10 gold');
   tile(15, 2);
   tile(15, 2);
+  press('Choose form');
   press('Focus');
   press('Upgrade');
   press('Upgrade');
+  press('Graft');
   label('CHOOSE ONE FREE GRAFT');
   label('Frost');
   label('Beacon');
-  assert.ok(label('Hawkeye').y + 22 < label('CURRENT').y);
+  assert.ok(label('Hawkeye').y < 80);
   press('Hawkeye');
+  press('Details');
   label('GRAFTED WITH HAWKEYE');
   press('Auto off');
   key(' ');

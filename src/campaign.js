@@ -169,6 +169,26 @@ const Campaign = (() => {
     return 'Level ' + next + (next === 3 || next === 5 ? ' · Skill upgrade' : '');
   }
 
+  // Highlight the skill when it improves. Details still shows both full stat lines.
+  function upgradeChange(t) {
+    const next = stats(t.type, t.level + 1);
+    const change = (key, unit, format = (n) => +n.toFixed(2)) =>
+      format(t[key]) + ' → ' + format(next[key]) + ' ' + unit;
+    const pct = (n) => Math.round(n * 100) + '%';
+    if (t.haste) return change('haste', 'speed', pct);
+    if (t.slow) return change('slow', 'slow', pct);
+    if (t.digest) return t.digest === next.digest ? change('range', 'reach') : change('digest', 's digest');
+    if (t.followUps !== next.followUps) return change('followUps', 'follow-ups');
+    if (t.max !== next.max) return change('max', '× charge');
+    if (t.blast !== next.blast) return change('blast', 'radius');
+    if (t.beamWidth !== next.beamWidth) return change('beamWidth', 'width');
+    if (t.duration !== next.duration) return change('duration', 's poison');
+    if (t.finisher !== next.finisher) return change('finisher', 'bonus', pct);
+    if (t.jumps !== next.jumps) return change('jumps', 'jumps');
+    if (t.perTile !== next.perTile) return change('perTile', 'per tile', pct);
+    return change('damage', 'damage');
+  }
+
   const species = {
     a: { name: 'Cinder mite', sprite: 12, hp: 1, speed: 1.32, harm: 5 },
     r: { name: 'Pale runner', sprite: 13, hp: 0.72, speed: 2.36, harm: 6 },
@@ -483,6 +503,7 @@ const Campaign = (() => {
     stats,
     describe,
     upgradeLabel,
+    upgradeChange,
     difficulties,
     normal,
     difficultyNamed,
