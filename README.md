@@ -14,7 +14,7 @@ chmod +x ~/Downloads/Thornkeep-linux-x86_64
 ~/Downloads/Thornkeep-linux-x86_64 --install
 ```
 
-Open **Thornkeep** from the app launcher or run the executable directly. The main menu offers **Campaign**, **Settings** and **Help**. Settings includes sound, fullscreen and updates. The game pauses when its window loses focus.
+Open **Thornkeep** from the app launcher or run the executable directly. The main menu offers **Campaign**, **Settings**, **Help** and **Quit game**. Settings includes sound, fullscreen and updates. The game pauses when its window loses focus.
 
 The launcher uses `~/.local/share/thornkeep/Thornkeep`. Scores, unlocks, sound and the update channel live in `~/.config/Thornkeep/Thornkeep.conf`. Both respect your XDG directories. A live run ends when you close the game. The Linux app starts with its own records, separate from the earlier browser version.
 

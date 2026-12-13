@@ -108,6 +108,20 @@ test('launch waits for a map and difficulty, with settings and help available be
   label('31 health');
 });
 
+test('Quit game works by mouse at launch and by keyboard after returning to the menu', () => {
+  const { desktop, press, key } = game(941);
+  let quits = 0;
+  desktop.quit = () => quits++;
+  press('Quit game');
+  assert.equal(quits, 1);
+  press('Campaign');
+  press('Start map');
+  press('Menu');
+  key('up');
+  key('enter');
+  assert.equal(quits, 2);
+});
+
 test('native controls keep placement aligned, pause on blur and upgrade during combat', () => {
   for (const height of [941, 1115]) {
     const { app, tile, press, key, label, paint } = game(height);
