@@ -40,7 +40,7 @@ Open **Menu** during a wave to pause. **Back to game** returns to the board. Res
 - Follow the gold arrows from the burrow to the eggs. Hover over a square to preview the new route. A red cross means you cannot plant there.
 - Click to plant a bud for 10 gold. Click the bud and hover over a form to preview its reach. The choice is permanent once you start the wave.
 - Undo as often as you like until you start the wave. During combat you can pause and buy upgrades. Kills pay immediately. Survivors deal full nest damage and pay at wave end.
-- Sell between waves for 70% of committed gold, rounded down, plus everything spent on that plant since the last wave.
+- Sell a tower between waves to recover 100% of its cost, including upgrades.
 - Click the wave number to inspect every wave, including resistances. Hover over an entrance to isolate its route. Click the map name to view the campaign.
 
 ## Choosing a defense

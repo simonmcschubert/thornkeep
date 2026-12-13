@@ -138,6 +138,9 @@ test('native controls keep placement aligned, pause on blur and upgrade during c
     label('Wave 02');
     label('100%');
     label('26');
+    tile(10, 4);
+    press('+50 gold');
+    label('76');
     key('w');
     press('20');
     label('The iron procession');
