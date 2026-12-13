@@ -258,6 +258,80 @@ test('native controls keep placement aligned, pause on blur and upgrade during c
   }
 });
 
+test('a tower stays ready to upgrade across combat, planning and automatic wave starts', () => {
+  const { tile, press, key, label, visible, paint } = game();
+  press('Campaign');
+  press('Start map');
+  press('Auto off');
+  tile(10, 4);
+  tile(10, 4);
+  press('Guard');
+  const upgrade = label('Upgrade');
+  press('Start wave');
+  assert.deepEqual(label('Upgrade'), upgrade);
+  assert.equal(visible('Sell'), false);
+  paint(60);
+  label('Wave 02');
+  assert.deepEqual(label('Upgrade'), upgrade);
+  label('Sell');
+  press('Upgrade');
+  label('LEVEL 2 / 5');
+  label('Start in 5s');
+  paint(5);
+  label('LEVEL 2 / 5');
+  assert.equal(visible('Sell'), false);
+  key('escape');
+  assert.equal(visible('Upgrade'), false);
+  assert.equal(paint(), true);
+  key('escape');
+  label('Back to game');
+});
+
+test('one board click dismisses details without previewing or buying a bud', () => {
+  const { app, tile, press, label, visible, paint, rings } = game(941);
+  press('Campaign');
+  press('Start map');
+  tile(10, 4);
+  tile(10, 4);
+  press('Guard');
+  app.pointer(241 + 70 * 11, 185 + 57 * 4, false);
+  paint();
+  assert.deepEqual(rings, [[2.7 * 70, 2.7 * 57]]);
+  tile(11, 4);
+  assert.equal(visible('Upgrade'), false);
+  assert.equal(label('20').label, '20');
+  tile(11, 4);
+  assert.equal(label('10').label, '10');
+  tile(11, 4);
+  label('BASIC TOWER');
+  tile(10, 4);
+  label('LEVEL 1 / 5');
+  tile(10, 4);
+  assert.equal(visible('Upgrade'), false);
+  assert.equal(label('10').label, '10');
+  for (const action of ['Start wave', 'Pause']) {
+    press(action);
+    tile(10, 4);
+    tile(12, 4);
+    assert.equal(visible('Upgrade'), false);
+    assert.equal(label('10').label, '10');
+  }
+});
+
+test('right-click can dismiss details repeatedly without opening the menu', () => {
+  const { app, tile, press, visible, paint } = game();
+  press('Campaign');
+  press('Start map');
+  tile(10, 4);
+  tile(10, 4);
+  press('Start wave');
+  app.back();
+  assert.equal(paint(), true);
+  assert.equal(visible('BASIC TOWER'), false);
+  app.back();
+  assert.equal(paint(), true);
+});
+
 test('updating from Menu keeps the selected clearing before the first placement', () => {
   const { press, desktop, paint, restarts } = game();
   press('Campaign');
@@ -526,7 +600,6 @@ test('Wild Garden offers level-three grafts, a required draft and an in-game lis
   assert.ok(label('Hawkeye').y + 22 < label('CURRENT').y);
   press('Hawkeye');
   label('GRAFTED WITH HAWKEYE');
-  key('escape');
   press('Auto off');
   key(' ');
   paint(60);
@@ -534,15 +607,18 @@ test('Wild Garden offers level-three grafts, a required draft and an in-game lis
   key('escape');
   paint(10);
   label('Pick mutation');
+  label('GRAFTED WITH HAWKEYE');
   key(' ');
   label('Choose a mutation');
   key('1');
   label('Wave 02');
   label('Start in 5s');
+  label('GRAFTED WITH HAWKEYE');
   press('Garden');
   label('Your garden');
   label('Nectar speeds nearby attacks');
   key('escape');
   paint(5);
   label('Pause');
+  label('GRAFTED WITH HAWKEYE');
 });

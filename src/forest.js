@@ -137,6 +137,8 @@ function createForest(tiles, ctx, pathInk) {
     pathInk.clear();
     tiles.rect(0, 0, W, H, g.map.tint + '20');
     const planning = g.phase === 'plan';
+    // With tower details open, clicking an empty square only dismisses the card.
+    if (selected !== -1 && g.previews.has(hover)) hover = -1;
     const placement = g.placement(hover);
     const preview = placement && !placement.error && g.previews.get(hover);
     const paths = preview || g.paths;

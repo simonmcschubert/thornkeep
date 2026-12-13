@@ -89,6 +89,7 @@ The twelve mutations are Seed Trail, Crystal Skin, Spring Fever, Briar Bends, Sp
 - Each clearing has an 18 × 11 grid. The burrows and nest sit outside it in different places on each map. Follow the gold arrows and keep the gold-outlined edge squares open.
 - Hover over a square to preview the new route. A red cross means you cannot plant there.
 - Click to plant a bud for 10 gold. Click the bud and hover over a form to preview its reach. You can plant, specialize and upgrade during combat, even while paused. Enemies reroute immediately. Keep the squares they are crossing clear and leave every enemy and entrance a path to the nest.
+- Tower details stay open across waves. Click another tower to switch. Right-click or press **Esc** to close the card. On an empty square, the first click closes the card and the next click plants a bud.
 - The planning strip shows incoming enemies and the bud price. **Undo** appears after your first change. Undo as often as you like until you start the wave. Changes made during combat are permanent. Kills pay immediately. Survivors deal full nest damage and pay at wave end.
 - In Campaign, sell a tower between waves to recover 100% of its cost, including upgrades.
 - Click the wave number to inspect every wave, including resistances. Hover over an entrance to isolate its route. Choose **Menu** → **Campaign** to view the campaign.
@@ -123,7 +124,7 @@ Specializing a bud gives it a level 1 skill. Levels 2 and 4 focus on basic stats
 | W | Inspect waves |
 | M, F | Toggle sound or fullscreen |
 | ? | Open help |
-| Esc | Close a panel or toggle the main menu |
+| Esc | Close the top panel or tower card. With neither open, toggle the main menu. |
 
 ## Development
 
