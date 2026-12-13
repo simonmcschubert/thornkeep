@@ -78,8 +78,46 @@ function game(height = 1115, prefs = new Map()) {
     paint();
   }
   paint();
-  return { app, paint, press, hover, tile, key, label, rings, desktop, updates, restarts };
+  const visible = (name) => commands.some((c) => c.label.includes(name));
+  return { app, paint, press, hover, tile, key, label, visible, rings, desktop, updates, restarts };
 }
+
+test('the dock keeps wave controls in place and only offers Undo for planning changes', () => {
+  for (const height of [941, 1115]) {
+    const { press, label, visible, key, tile } = game(height);
+    press('Campaign');
+    press('Start map');
+    const { x, y } = label('Start wave');
+    assert.ok(y > height - 90);
+    assert.equal(visible('Undo'), false);
+    tile(10, 4);
+    press('Undo');
+    label('50');
+    assert.equal(visible('Undo'), false);
+    tile(10, 4);
+    press('1×');
+    press('2×');
+    press('4×');
+    label('1×');
+    key('2');
+    press('Start wave');
+    for (const name of ['Undo', 'Bud', 'Restart', 'Sound', 'Fullscreen', 'Settings', 'Help', '1×', '4×'])
+      assert.equal(visible(name), false, name);
+    for (const name of ['Menu', 'Wave 01 / 20', '100%', '40', '2×', 'Pause'])
+      assert.ok(label(name).y > height - 90, name);
+    assert.deepEqual(label('Pause'), { x, y, label: 'Pause' });
+    press('Wave 01');
+    label('Wave forecast');
+    key('escape');
+    assert.deepEqual(label('Resume'), { x, y, label: 'Resume' });
+    press('Resume');
+    press('Menu');
+    press('Restart');
+    press('Keep playing');
+    label('Resume');
+    label('40');
+  }
+});
 
 test('launch waits for a map and difficulty, with settings and help available before play', () => {
   const { press, key, label, tile, paint } = game();
@@ -100,17 +138,17 @@ test('launch waits for a map and difficulty, with settings and help available be
   label('140% enemy health');
   press('Start map');
   label('50');
-  label('Expert');
   press('Start wave');
   press('Menu');
+  label('Expert');
   paint(60);
   press('Campaign');
   press('Easy');
   press('Start map');
   press('Keep playing');
   label('PAUSED');
-  label('Expert');
   key('w');
+  label('EXPERT');
   label('31 health');
 });
 
@@ -168,6 +206,19 @@ test('native controls keep placement aligned, pause on blur and upgrade during c
   }
 });
 
+test('updating from Menu keeps the selected clearing before the first placement', () => {
+  const { press, desktop, paint, restarts } = game();
+  press('Campaign');
+  press('Hard');
+  press('Start map');
+  press('Menu');
+  press('Settings');
+  press('Update now');
+  desktop.ready = () => true;
+  paint();
+  assert.deepEqual(restarts, [[0, 'Hard']]);
+});
+
 test('native preferences survive a relaunch and pending updates wait for a new run', () => {
   const prefs = new Map();
   const g = game(1115, prefs);
@@ -175,14 +226,17 @@ test('native preferences survive a relaunch and pending updates wait for a new r
   g.press('Hard');
   g.press('Start map');
   g.tile(10, 4);
+  g.press('Menu');
   g.press('Settings');
   g.press('Experimental');
   g.press('Update now');
   assert.deepEqual(g.updates, ['experimental']);
   g.desktop.ready = () => true;
   g.key('escape');
+  g.press('Back to game');
   g.key(' ');
   assert.deepEqual(g.restarts, []);
+  g.press('Menu');
   g.press('Restart');
   g.press('Restart');
   assert.deepEqual(g.restarts, [[0, 'Hard']]);
@@ -212,13 +266,17 @@ test('scores are separate but unlocks are shared, including keyboard navigation 
   key('down');
   label('Split Root   ·   Easy');
   key('enter');
+  press('Menu');
   label('Split Root');
+  press('Back to game');
   for (let i = 0; i < 3; i++) {
     key(' ');
     paint(60);
   }
   press('Play again');
+  press('Menu');
   label('Easy');
+  press('Back to game');
   label('Wave 01');
 });
 
@@ -308,6 +366,7 @@ test('Custom Game offers a 200-wave Marathon with a paged forecast and a separat
   press('200');
   label('Crown eater');
   key('escape');
+  press('Menu');
   press('Restart');
   label('Wave 01 / 200');
   press('Menu');
@@ -371,7 +430,9 @@ test('a custom run survives a declined replacement and carries its settings acro
   press('Last Stand');
   press('Start game');
   press('Keep playing');
+  press('Menu');
   label('Normal');
+  press('Back to game');
   label('160');
   let saved;
   desktop.ready = () => true;
@@ -379,6 +440,7 @@ test('a custom run survives a declined replacement and carries its settings acro
     saved = raw;
     return true;
   };
+  press('Menu');
   press('Restart');
   press('Restart');
   assert.equal(JSON.parse(saved).selling, 70);

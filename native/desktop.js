@@ -318,109 +318,126 @@
     }
     return tower || plan;
   }
+  function diamond(cx, cy, rx, ry) {
+    screen.line(
+      [
+        [cx - rx, cy],
+        [cx, cy - ry],
+        [cx + rx, cy],
+        [cx, cy + ry],
+        [cx - rx, cy],
+      ],
+      gold,
+      2
+    );
+  }
+  function planningBar() {
+    const roster = run.wave.roster;
+    const canUndo = run.history.length > 0;
+    const width = roster.length * 82 + 258 + (canUndo ? 130 : 0);
+    const left = 836 - width / 2;
+    const split = left + roster.length * 82 + 10;
+    area(left, 14, width, 60, null);
+    box(left, 14, width, 60, '#0b211df5', '#90794d', 12);
+    roster.forEach((unit, i) => {
+      const cx = left + 36 + i * 82;
+      screen.sprite(unit.sprite, cx, 44, 49);
+      text(cx + 24, 44, unit.size, 21, cream, 'left', true);
+    });
+    screen.rect(split, 27, 1, 34, edge);
+    screen.sprite(0, split + 36, 44, 50);
+    text(split + 64, 44, 'Bud · ' + towers[0].cost + ' gold', 21, gold, 'left', true);
+    if (canUndo) button(split + 248, 21, 120, 46, 'Undo  Z', undo, 'normal', 21);
+  }
   function hud() {
     const planning = run.phase === 'plan',
-      fighting = run.phase === 'fight',
-      active = run.active;
-    const bottom = height - 96;
-    area(0, 0, 1672, 94, null);
-    area(0, bottom, 1672, 96, null);
-    screen.rect(0, 0, 1672, 94, '#061512ee');
-    screen.rect(0, 93, 1672, 1, '#b495565c');
-    screen.rect(0, bottom, 1672, 96, '#061512f5');
-    screen.rect(0, bottom, 1672, 1, '#b495565c');
-    screen.sprite(0, 48, 45, 73);
-    title(91, 34, 'Thornkeep', 34);
-    text(93, 68, run.difficulty.name, 18, gold, 'left', true);
-    button(
-      315,
-      20,
-      274,
-      54,
-      (run.custom ? '' : pad(run.mapId + 1) + '   ') + run.map.name + '   ▾',
-      () => show(run.custom ? 'custom' : 'maps'),
-      'normal',
-      21
-    );
-    caption(634, 32, 'Nest');
+      fighting = run.phase === 'fight';
+    if (planning) planningBar();
+    else if (run.phase === 'pause') {
+      box(752, 19, 168, 48, '#071712ed', '#90794d');
+      text(836, 43, 'PAUSED', 21, gold, 'center', true);
+    }
+
+    // Keep the dock below the southern burrows, with fixed targets as the wave changes.
+    const cy = height - 46;
+    area(294, cy - 38, 1084, 76, null);
+    box(294, cy - 38, 1084, 76, '#0b211df7', '#b69a62', 14);
+    for (const x of [294, 1378]) {
+      diamond(x, cy, 7, 7);
+      screen.oval(x, cy, 3, 3, gold);
+    }
+    for (const x of [461, 723]) screen.rect(x, cy - 19, 1.5, 38, edge);
+
+    const overMenu = area(306, cy - 28, 147, 56, menu);
+    if (overMenu) box(306, cy - 28, 147, 56, moss, gold);
+    for (const dy of [-8, 0, 8]) screen.rect(326, cy + dy - 1.5, 23, 3, gold);
+    text(362, cy, 'Menu', 25, overMenu ? gold : cream);
+
+    const overWave = area(469, cy - 28, 246, 56, () => show('forecast'));
+    if (overWave) box(469, cy - 28, 246, 56, moss, gold);
+    const wave = 'Wave ' + pad(run.waveIndex + 1) + ' / ' + run.map.waves.length;
     text(
-      634,
-      62,
-      run.healthLabel,
-      run.custom ? 22 : 26,
-      run.hp <= run.maxHp * 0.35 ? red : cream,
-      'left',
+      578,
+      cy,
+      wave,
+      run.map.waves.length >= 100 ? 24 : 28,
+      overWave ? gold : cream,
+      'center',
+      false,
+      210,
       true
     );
-    caption(757, 32, 'Gold');
-    text(757, 62, run.gold, 26, gold, 'left', true);
-    button(896, 22, 108, 50, 'Menu', menu);
-    button(1014, 22, 121, 50, 'Restart', () => requestMap(run.source, run.difficulty));
-    button(1145, 22, 116, 50, sound ? 'Sound on' : 'Muted', mute);
-    button(1271, 22, 136, 50, 'Fullscreen', () => desktop.fullscreen());
-    button(1417, 22, 130, 50, 'Settings', () => show('settings'));
-    button(1557, 22, 88, 50, 'Help', () => show('help'));
-    const over = area(27, bottom + 13, 530, 70, () => show('forecast'));
-    box(27, bottom + 13, 530, 70, over ? moss : '#0b1c18', over ? gold : edge);
-    caption(
-      47,
-      bottom + 32,
-      { plan: 'Planning', fight: 'In flight', pause: 'Paused', lost: 'Fallen', won: 'Safe' }[run.phase]
-    );
-    text(
-      47,
-      bottom + 59,
-      'Wave ' + pad(run.waveIndex + 1) + ' / ' + run.map.waves.length,
-      21,
-      cream,
-      'left',
-      true
-    );
-    const spacing = Math.min(82, 306 / run.wave.roster.length);
-    run.wave.roster.forEach((unit, i) => {
-      screen.sprite(unit.sprite, 250 + spacing * i, bottom + 48, 49);
-      text(273 + spacing * i, bottom + 48, unit.size, 19, cream, 'left', true);
-    });
-    screen.sprite(0, 615, bottom + 45, 61);
-    text(
-      655,
-      bottom + 33,
-      planning ? 'Plant a bud    ·    10 gold' : active ? 'Lanes fixed' : 'Run complete',
-      21,
+    screen.line(
+      [
+        [683, cy + 3],
+        [690, cy - 4],
+        [697, cy + 3],
+      ],
       gold,
-      'left',
-      true
+      2.5
     );
-    text(
-      655,
-      bottom + 62,
-      planning && !run.plants.size ? 'Click a square to grow' : 'Click a tower to improve',
-      18,
-      pale
-    );
-    button(986, bottom + 20, 111, 56, 'Undo  Z', planning && run.history.length ? undo : null);
-    [1, 2, 4].forEach((value, i) =>
-      button(
-        1123 + 64 * i,
-        bottom + 20,
-        58,
-        56,
-        value + '×',
-        () => (speed = value),
-        value === speed ? 'active' : 'normal',
-        21
-      )
-    );
-    button(
-      1340,
-      bottom + 16,
-      305,
-      64,
-      planning ? 'Start wave' : fighting ? 'Pause' : active ? 'Resume' : 'Results',
-      advance,
-      'primary',
-      25
-    );
+
+    text(758, cy, '♥', 31, red, 'center');
+    const danger = run.hp <= run.maxHp * 0.35;
+    text(782, cy, run.healthLabel, run.custom ? 24 : 27, danger ? red : cream, 'left', true);
+    screen.ring(928, cy, 12, 12, gold, 2.5, false);
+    diamond(928, cy, 4, 6);
+    text(952, cy, run.gold, 26, gold, 'left', true);
+
+    const overSpeed = area(1049, cy - 28, 103, 56, () => (speed = speed === 4 ? 1 : speed * 2));
+    box(1049, cy - 28, 103, 56, overSpeed ? '#394335' : moss, overSpeed ? gold : edge, 9);
+    for (const x of [1067, 1078])
+      screen.line(
+        [
+          [x, cy - 7],
+          [x + 7, cy],
+          [x, cy + 7],
+        ],
+        gold,
+        3
+      );
+    text(1116, cy, speed + '×', 25, gold, 'center', true);
+
+    const overStart = area(1164, cy - 28, 204, 56, advance);
+    box(1164, cy - 28, 204, 56, overStart ? '#fff1c1' : gold, '#ffeec5', 9);
+    const action = planning ? 'Start wave' : fighting ? 'Pause' : run.active ? 'Resume' : 'Results';
+    const mark = planning ? 1180 : fighting ? 1202 : 1192;
+    if (fighting) {
+      screen.rect(mark, cy - 9, 5, 18, dark);
+      screen.rect(mark + 10, cy - 9, 5, 18, dark);
+    } else {
+      screen.line(
+        [
+          [mark, cy - 9],
+          [mark + 14, cy],
+          [mark, cy + 9],
+          [mark, cy - 9],
+        ],
+        dark,
+        3
+      );
+    }
+    text(1280, cy, action, 24, dark, 'center', true);
   }
   function inspector(t) {
     const left = t.x < 9 ? 1110 : 26,
@@ -494,7 +511,7 @@
       ['Help', () => show('help')],
       ['Quit game', () => desktop.quit()],
     ];
-    if (run) items.unshift(['Back to game', back]);
+    if (run) items.unshift(['Back to game', back], ['Restart', () => requestMap(run.source, run.difficulty)]);
     return items;
   }
   function titleScreen() {
@@ -551,33 +568,26 @@
     }
     screen.oval(cx, crest + 5, 4, 18, cream);
     text(cx, cy - 190, 'T H O R N K E E P', 112, cream, 'center', false, 0, true);
-    text(cx, cy - 88, 'T H E   L A S T   M O T H', 22, gold, 'center', true);
+    const subtitle = run ? run.map.name + '   ·   ' + run.difficulty.name : 'T H E   L A S T   M O T H';
+    text(cx, cy - 88, subtitle, 22, gold, 'center', true);
     const items = menuItems();
-    const top = cy - 32;
-    const spacing = items.length > 5 ? 80 : 93;
+    const top = cy - (run ? 57 : 26);
+    const spacing = run ? 72 : 93;
+    const h = run ? 62 : 70;
     items.forEach(([label, action], i) => {
       const y = top + i * spacing;
-      area(cx - 226, y + 6, 452, 70, action);
+      area(cx - 226, y, 452, h, action);
       const focus = i === menuIndex;
-      if (focus) screen.glow(cx, y + 41, 280, '#ffbb382e');
-      box(cx - 226, y + 6, 452, 70, focus ? gold : '#081c19ed', focus ? cream : '#99845a', 5);
-      if (focus) screen.outline(cx - 220, y + 12, 440, 58, '#9d6b31', 1.5);
-      text(cx, y + 40, label, 36, focus ? dark : cream, 'center', false, 0, true);
+      const middle = y + h / 2;
+      if (focus) screen.glow(cx, middle, 280, '#ffbb382e');
+      box(cx - 226, y, 452, h, focus ? gold : '#081c19ed', focus ? cream : '#99845a', 5);
+      if (focus) screen.outline(cx - 220, y + 6, 440, h - 12, '#9d6b31', 1.5);
+      text(cx, middle, label, 36, focus ? dark : cream, 'center', false, 0, true);
       if (focus) {
         for (const sign of [-1, 1]) {
           const x = cx + sign * 254;
-          screen.line(
-            [
-              [x - 10, y + 41],
-              [x, y + 32],
-              [x + 10, y + 41],
-              [x, y + 50],
-              [x - 10, y + 41],
-            ],
-            gold,
-            2
-          );
-          screen.oval(x, y + 41, 3, 3, gold);
+          diamond(x, middle, 10, 9);
+          screen.oval(x, middle, 3, 3, gold);
         }
       }
     });
@@ -976,7 +986,7 @@
   function frame(dt, h) {
     time += dt;
     height = h;
-    if (desktop.ready() && fresh() && panel !== 'custom' && restart(home ? -1 : run.source, run?.difficulty))
+    if (desktop.ready() && fresh() && panel !== 'custom' && restart(run?.source ?? -1, run?.difficulty))
       return false;
     targets = [];
     if (home) {
