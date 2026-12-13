@@ -53,6 +53,8 @@
     speed = 1,
     selected = -1,
     hover = -1,
+    hoverError,
+    pointer,
     noticeTimer,
     accumulator = 0,
     sound = true,
@@ -135,11 +137,10 @@
       $('incoming').innerHTML = stacks(run.wave);
       $('hint').innerHTML = token(0) + 'Bud · ' + towers[0].cost + ' gold';
     }
+    $('auto').textContent = run.autoStart ? 'Auto on' : 'Auto off';
+    $('auto').setAttribute('aria-pressed', run.autoStart);
     $('start').innerHTML =
-      icon(run.phase === 'fight' ? 'stop' : 'go') +
-      '<strong>' +
-      (planning ? 'Start wave' : paused ? 'Resume' : run.active ? 'Pause' : 'Results') +
-      '</strong>';
+      icon(run.phase === 'fight' ? 'stop' : 'go') + '<strong>' + run.waveAction + '</strong>';
     wallet();
   }
   function inspect(id) {
@@ -245,6 +246,7 @@
   }
   function clearHover() {
     hover = -1;
+    pointer = null;
     tooltip('');
     ground.style.cursor = 'default';
   }
@@ -272,17 +274,18 @@
     }
   };
   ground.onpointermove = (e) => {
+    pointer = e;
     const id = Forest.pick(e, run.map);
     const t = run.plants.get(id),
       door = run.map.entrances.indexOf(id);
-    const plan = run.phase === 'plan';
+    const placement = run.placement(id);
     let tip = '';
     if (t)
       tip = towers[t.type].name + (t.type ? ' · Level ' + (t.level + 1) : '') + '\n' + describe(t).join('\n');
     else if (door !== -1)
       tip = 'Entrance ' + String.fromCharCode(65 + door) + ' · ' + (run.paths[door].length - 1) + ' steps';
     else if (id === run.map.gate) tip = 'The nest · ' + run.healthLabel + ' health';
-    else if (plan && run.previews.has(id)) {
+    else if (placement) {
       if (!run.previews.get(id)) {
         const letters = run.blocked
           .get(id)
@@ -291,7 +294,7 @@
           run.paths.length === 1
             ? 'Keep a route open to the nest.'
             : 'Blocked entrance · ' + letters.join(', ');
-      } else if (run.gold < towers[0].cost) tip = 'A bud costs 10 gold.';
+      } else if (placement.error) tip = placement.error;
       else if (run.previews.get(id) !== run.paths) {
         tip = run.previews
           .get(id)
@@ -306,14 +309,15 @@
       }
     }
     tooltip(tip, e);
-    if (hover === id) return;
+    if (hover === id && hoverError === placement?.error) return;
     hover = id;
+    hoverError = placement?.error;
     ground.style.cursor = t
       ? 'pointer'
-      : plan && run.previews.has(id)
-        ? run.previews.get(id) && run.gold >= towers[0].cost
-          ? 'crosshair'
-          : 'not-allowed'
+      : placement
+        ? placement.error
+          ? 'not-allowed'
+          : 'crosshair'
         : 'default';
     paint();
   };
@@ -329,15 +333,10 @@
       return;
     }
     if (selected !== -1) inspect(-1);
-    if (run.phase !== 'plan' || !run.previews.has(id)) return;
-    if (!run.previews.get(id)) {
-      notify('Blocked · every entrance needs an open route');
-      return;
-    }
-    if (!run.plant(id)) {
-      notify('You need 10 gold to plant');
-      return;
-    }
+    const placement = run.placement(id);
+    if (!placement) return;
+    if (placement.error) return notify(placement.error);
+    if (!run.plant(id)) return;
     clearHover();
     grow(id);
     paint();
@@ -425,6 +424,10 @@
     paint();
   }
   $('start').onclick = advance;
+  $('auto').onclick = () => {
+    run.toggleAutoStart();
+    hud();
+  };
   function setSpeed(n) {
     speed = n;
     $('rate').textContent = n + '×';
@@ -710,12 +713,12 @@
       'Protect the eggs',
       '<p><strong>Shape the trail.</strong> Enemies take the shortest gold route. Hover over an outlined square to see the route a new bud would create. Click to plant for 10 gold.</p>' +
         '<p><strong>Grow your defenses.</strong> Click a bud to choose a permanent form. Levels 3 and 5 strengthen its special skill. Towers can shoot across other towers.</p>' +
-        '<p><strong>Commit when ready.</strong> Undo freely during planning. Starting the wave locks the lanes. Defeats pay immediately. Survivors hurt the nest and pay at wave end.</p>' +
-        '<p><strong>Pause to upgrade.</strong> You can specialize or strengthen towers even during combat. ' +
+        '<p><strong>Plant anytime.</strong> Build and upgrade during combat or pause. Enemies reroute immediately. Leave every enemy and entrance a path to the nest.</p>' +
+        '<p><strong>Plan ahead.</strong> Auto starts the next wave after five seconds. Undo freely between waves. ' +
         (run?.selling === 0
           ? 'Tower selling is disabled.'
           : 'Selling between waves refunds ' + (run?.selling ?? 100) + '% of the tower and upgrade costs.') +
-        '</p><p>Finish 20 waves in Campaign to unlock the next map. Custom games have separate rules. Losing all nest health ends the run.</p><hr>' +
+        '</p><p>Defeats pay immediately. Survivors hurt the nest and pay at wave end. Finish 20 waves in Campaign to unlock the next map. Custom games have separate rules. Losing all nest health ends the run.</p><hr>' +
         '<p><kbd>Space</kbd> Start / pause &nbsp; <kbd>1</kbd> <kbd>2</kbd> <kbd>4</kbd> Speed &nbsp; <kbd>Z</kbd> Undo</p>' +
         '<p><kbd>W</kbd> Waves &nbsp; <kbd>M</kbd> Sound &nbsp; <kbd>F</kbd> Fullscreen &nbsp; <kbd>Esc</kbd> Close</p>'
     );
@@ -916,7 +919,14 @@
         accumulator -= step;
       }
       if (run.phase !== 'fight') endWave();
-      else if (gold !== run.gold || hp !== run.hp) wallet();
+      else {
+        if (gold !== run.gold || hp !== run.hp) wallet();
+        if (pointer && run.placement(hover)?.error !== hoverError) ground.onpointermove(pointer);
+      }
+    } else if (!panel.open && !document.hidden && document.hasFocus() && run.countdown) {
+      const before = run.countdown;
+      if (run.advanceCountdown(dt)) advance();
+      else if (run.countdown !== before) $('start').querySelector('strong').textContent = run.waveAction;
     }
     Forest.frame(run, now / 1000, animationTime);
   }

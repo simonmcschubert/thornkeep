@@ -35,6 +35,8 @@ Any win unlocks the next clearing on every difficulty. Each map records your bes
 
 The bottom dock shows the wave, nest health, gold and speed. Click the speed to cycle through 1×, 2× and 4×. **Start wave** becomes **Pause** during combat and **Resume** when paused.
 
+Click **Auto off** to turn on automatic waves for this run. Start the first wave yourself. After each wave and any required Garden choice, you have five seconds to build, sell or undo at any speed. Click **Auto on** to cancel the countdown or press Space to start early. The countdown pauses while a menu is open or the game is out of focus.
+
 Open **Menu** to pause and see your map and difficulty. **Back to game** returns to the board. **Restart** begins at wave one and keeps the selected difficulty.
 
 ## Start a custom game
@@ -86,8 +88,8 @@ The twelve mutations are Seed Trail, Crystal Skin, Spring Fever, Briar Bends, Sp
 
 - Each clearing has an 18 × 11 grid. The burrows and nest sit outside it in different places on each map. Follow the gold arrows and keep the gold-outlined edge squares open.
 - Hover over a square to preview the new route. A red cross means you cannot plant there.
-- Click to plant a bud for 10 gold. Click the bud and hover over a form to preview its reach. The choice is permanent once you start the wave.
-- The planning strip shows incoming enemies and the bud price. **Undo** appears after your first change. Undo as often as you like until you start the wave. During combat you can pause and buy upgrades. Kills pay immediately. Survivors deal full nest damage and pay at wave end.
+- Click to plant a bud for 10 gold. Click the bud and hover over a form to preview its reach. You can plant, specialize and upgrade during combat, even while paused. Enemies reroute immediately. Keep the squares they are crossing clear and leave every enemy and entrance a path to the nest.
+- The planning strip shows incoming enemies and the bud price. **Undo** appears after your first change. Undo as often as you like until you start the wave. Changes made during combat are permanent. Kills pay immediately. Survivors deal full nest damage and pay at wave end.
 - In Campaign, sell a tower between waves to recover 100% of its cost, including upgrades.
 - Click the wave number to inspect every wave, including resistances. Hover over an entrance to isolate its route. Choose **Menu** → **Campaign** to view the campaign.
 
@@ -144,7 +146,7 @@ Run `node --test` from the repository root with Node.js 22 for gameplay, interfa
 - [Campaign](src/campaign.js) defines the maps, wave schedules and tower stats.
 - [Garden](src/garden.js) defines the optional rules, graft partners, carriers, seedlings and mutation draws.
 - [Custom Game](src/custom.js) defines the presets, random clearings and custom wave schedules.
-- [Simulation](src/game.js) steps at 30 ticks per game second. Reverse flood fill supplies the same routes for planning and combat. Upgrades can change damage and reach while the active paths stay fixed.
+- [Simulation](src/game.js) steps at 30 ticks per game second. Reverse flood fill supplies routes for planning and combat. Building during a wave reroutes affected enemies from their current positions.
 - [Forest](src/forest.js) draws the clearing, grid and moving units. The WebP backgrounds and sprites in [assets](assets) are original images generated for Thornkeep with OpenAI ImageGen.
 - [Linux](native/main.cpp) handles window events, storage, sound, installation and [updates](native/update.sh). The Qt scripting engine runs the [interface](native/desktop.js) and shared game logic. [QPainter](native/brush.h) renders the scene directly.
 - The previous browser client remains buildable from source with `node build.mjs` for existing players.

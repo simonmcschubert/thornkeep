@@ -137,10 +137,11 @@ function createForest(tiles, ctx, pathInk) {
     pathInk.clear();
     tiles.rect(0, 0, W, H, g.map.tint + '20');
     const planning = g.phase === 'plan';
-    const preview = planning && g.gold >= Thornkeep.towers[0].cost && g.previews.get(hover);
+    const placement = g.placement(hover);
+    const preview = placement && !placement.error && g.previews.get(hover);
     const paths = preview || g.paths;
     const door = g.map.entrances.indexOf(hover);
-    if (planning) {
+    if (planning || g.phase === 'pause') {
       tiles.outline(X(-0.5), Y(-0.5), width * 70, height * 57, '#b8deb95e', 2);
       for (const [id, path] of g.previews) {
         if (!path) continue;
@@ -179,7 +180,7 @@ function createForest(tiles, ctx, pathInk) {
       const side = x(id) < 0 || x(id) >= width;
       tiles.sprite(11, a, b - (side ? 5 : 0), side ? 112 : 80);
       if (planning) edge(tiles, edgeTile(id), '#ffdc96ba', 2);
-      if (planning && g.blocked.get(hover)?.includes(id)) {
+      if (g.blocked.get(hover)?.includes(id)) {
         tiles.glow(a, b, 65, '#fe432bd9');
         edge(tiles, edgeTile(id), '#ffb9a2', 4);
       }
@@ -201,7 +202,7 @@ function createForest(tiles, ctx, pathInk) {
       for (const n of surrounding[t.id]) if (n > t.id && g.plants.has(n)) hedge(t, g.plants.get(n));
     }
     for (const t of g.plants.values()) tower(t, selected);
-    if (planning && g.previews.has(hover)) {
+    if (placement) {
       const [a, b] = center(hover);
       if (preview) {
         range({ id: hover, type: 0, range: stats(0).range });
