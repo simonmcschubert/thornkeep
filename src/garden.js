@@ -24,21 +24,31 @@ const Garden = ((data) => {
   const descriptions = {
     mutations:
       'Change the rules for the rest of the run. Pick one of three mutations or let the garden choose.',
-    crossbreeding: 'At level 3, add one free graft. Its pollen gives seedlings the same trait.',
+    crossbreeding: 'At level 3, pick one free graft from up to three partners. Pollen passes its trait to seedlings.',
     ecosystem:
       'The first death on a tile grows a seedling. Water grows twins. Deaths beside rocks scatter shards.',
     carriers: 'The first three enemies per entrance carry seeds, nectar and frost.',
   };
   // Each pair works in both directions. The original plant keeps its targeting and upgrades.
   const pairs = [
-    [1, 5],
     [1, 4],
+    [1, 5],
+    [1, 9],
+    [2, 6],
     [2, 8],
+    [2, 12],
     [3, 6],
+    [3, 7],
+    [3, 11],
+    [4, 5],
+    [4, 8],
     [5, 7],
     [6, 10],
     [7, 11],
+    [8, 11],
+    [9, 10],
     [9, 12],
+    [10, 12],
   ];
   const traits = [
     '',

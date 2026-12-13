@@ -472,12 +472,15 @@ test('Wild Garden offers level-three grafts, a required draft and an in-game lis
   label('Bud · 10 gold');
   tile(15, 2);
   tile(15, 2);
-  press('Guard');
+  press('Focus');
   press('Upgrade');
   press('Upgrade');
   label('CHOOSE ONE FREE GRAFT');
-  press('Venom');
-  label('GRAFTED WITH VENOM');
+  label('Frost');
+  label('Beacon');
+  assert.ok(label('Hawkeye').y + 22 < label('CURRENT').y);
+  press('Hawkeye');
+  label('GRAFTED WITH HAWKEYE');
   key('escape');
   key(' ');
   paint(60);

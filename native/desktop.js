@@ -459,23 +459,28 @@
     text(1280, cy, action, 24, dark, 'center', true);
   }
   function inspector(t) {
+    // Grow upward for a third graft so Upgrade and Sell stay under the pointer.
+    const partners = run.garden?.partners(t) || [];
+    const graftStep = 49;
+    const extra = Math.max(0, partners.length - 2) * graftStep;
     const left = t.x < 9 ? 1110 : 26,
       y = (height - 658) / 2,
+      header = y - extra,
       kind = towers[t.type],
       basic = !t.type;
     const w = 536;
-    area(left, y, w, 658, null);
-    box(left, y, w, 658, '#081813fb', edge, 18);
+    area(left, header, w, 658 + extra, null);
+    box(left, header, w, 658 + extra, '#081813fb', edge, 18);
     const l = left + 22;
     function details(plant, top) {
       const [attack, skill] = describe(plant);
       text(l, y + top, attack, 18, cream, 'left', true, 492);
       if (skill) text(l, y + top + 28, skill, 18, gold, 'left', false, 492);
     }
-    screen.sprite(kind.sprite, l + 34, y + 57, 88);
-    caption(l + 86, y + 35, basic ? 'Basic tower' : 'Level ' + (t.level + 1) + ' / 5');
-    title(l + 86, y + 72, kind.name, 35);
-    button(l + 444, y + 23, 48, 46, '×', () => select(-1), 'normal', 25);
+    screen.sprite(kind.sprite, l + 34, header + 57, 88);
+    caption(l + 86, header + 35, basic ? 'Basic tower' : 'Level ' + (t.level + 1) + ' / 5');
+    title(l + 86, header + 72, kind.name, 35);
+    button(l + 444, header + 23, 48, 46, '×', () => select(-1), 'normal', 25);
     if (basic) {
       text(l, y + 122, 'Hover to see reach. Your choice is permanent.', 19, pale);
       const step = Math.min(70, Math.floor(284 / Math.ceil(run.forms.length / 2)));
@@ -494,11 +499,10 @@
       wrap(l, y + 446, 492, towers[previewForm].info);
       details(stats(previewForm), 520);
     } else {
-      const partners = run.garden?.partners(t) || [];
       if (partners.length) {
-        caption(l, y + 122, 'Choose one free graft');
+        caption(l, header + 122, 'Choose one free graft');
         partners.forEach((id, i) => {
-          const top = y + 143 + i * 49;
+          const top = header + 143 + i * graftStep;
           button(
             l,
             top,
