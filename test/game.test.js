@@ -112,6 +112,67 @@ test('preview agrees with four-way routing, including shared paths and blocked e
   }
 });
 
+test('building mid-step reroutes live and future enemies without moving or resetting them', () => {
+  const g = new Run();
+  assert.ok(g.plant(cell(5, 10)));
+  g.start();
+  const spec = { ...g.wave.wave[0], speed: 1 };
+  g.spawn(spec);
+  const [e] = g.enemies;
+  g.move(e, 6.25);
+  assert.deepEqual([e.x, e.y], [4.25, 9]);
+  assert.equal(g.plant(cell(4, 9)), false);
+  assert.equal(g.plant(cell(5, 9)), false);
+  assert.equal(g.plant(edgeTile(g.map.gate)), false);
+  assert.equal(g.gold, 40);
+
+  // Water above (5, 9) and the bud below it force a turn back mid-step.
+  const at = cell(6, 9);
+  e.life = 11;
+  assert.ok(g.plant(at));
+  assert.equal(g.gold, 30);
+  assert.equal(g.undo(), false);
+  assert.deepEqual([e.x, e.y, e.life], [4.25, 9, 11]);
+  assert.ok(!e.path.includes(at));
+  assert.equal(e.left, e.path.length - 1 - e.walked);
+  const left = e.left;
+  g.move(e, 0.125);
+  assert.deepEqual([e.x, e.y, e.left], [4.125, 9, left - 0.125]);
+  g.spawn(spec);
+  assert.deepEqual(g.enemies[1].path, g.paths[0]);
+  assert.ok(!g.paths[0].includes(at));
+  g.pause();
+  assert.ok(g.plant(cell(10, 4)));
+  assert.equal(g.gold, 20);
+  assert.equal(g.phase, 'pause');
+  assert.equal(g.sell(at), false);
+  g.pause();
+  finish(g);
+  assert.equal(g.phase, 'plan');
+  assert.equal(g.undo(), false);
+});
+
+test('a bud cannot trap an enemy even if all entrances would still be connected', () => {
+  const g = new Run();
+  g.start();
+  g.spawn({ ...g.wave.wave[0], speed: 1 });
+  const [e] = g.enemies;
+  g.move(e, 7);
+  assert.deepEqual([e.x, e.y], [5, 9]);
+  assert.ok(g.plant(cell(4, 9)));
+  assert.ok(g.plant(cell(5, 10)));
+  g.pause();
+  const exit = cell(6, 9);
+  assert.ok(g.previews.get(exit));
+  const path = e.path;
+  assert.equal(g.plant(exit), false);
+  assert.equal(g.gold, 30);
+  assert.equal(e.path, path);
+  assert.ok(!g.plants.has(exit));
+  g.move(e, 2);
+  assert.ok(g.plant(exit));
+});
+
 test('sales are reversible and refund the full cost including upgrades bought during a wave', () => {
   const g = new Run(),
     id = cell(10, 4);
@@ -127,7 +188,6 @@ test('sales are reversible and refund the full cost including upgrades bought du
   assert.equal(g.plants.get(id).type, 1);
   assert.ok(g.start());
   assert.equal(g.undo(), false);
-  assert.equal(g.plant(cell(2, 7)), false);
   g.pause();
   const elapsed = g.elapsed;
   g.tick();

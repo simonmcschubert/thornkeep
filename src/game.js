@@ -2,6 +2,7 @@
 const Thornkeep = ((data, Garden) => {
   const { towers, upgradeCosts, stats, neighbors, surrounding, x, y, width, height, edgeTile } = data;
   const step = 1 / 30;
+  const planningSeconds = 5;
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const position = (id) => ({ x: x(id), y: y(id) });
   const leader = (a, b) => (a.left <= b.left ? a : b);
@@ -30,12 +31,9 @@ const Thornkeep = ((data, Garden) => {
     return ((direction > 0 ? size : 0) - 0.5 - pos) / direction;
   }
 
-  // Reverse flood fill gives every entrance the same shortest-path tree.
-  // Choose one deterministic successor per square, so merged routes stay merged.
-  function routes(map, plants, extra = -1, blocked = []) {
+  // One reverse flood fill serves all entrances and any enemies already in the lane.
+  function distances(map, plants, extra) {
     const { gate } = map;
-    const exit = edgeTile(gate);
-    const bend = Math.max(3, Math.min(height - 4, y(gate)));
     const dist = new Int16Array(neighbors.length).fill(-1);
     for (const id of map.open) if (id !== extra && !plants.has(id)) dist[id] = 0;
     const queue = [gate];
@@ -48,28 +46,56 @@ const Thornkeep = ((data, Garden) => {
           queue.push(to);
         }
     }
+    return dist;
+  }
+
+  // Choose one deterministic successor per square, so merged routes stay merged.
+  function pathFrom(map, dist, at) {
+    const { gate } = map;
+    const exit = edgeTile(gate);
+    const bend = Math.max(3, Math.min(height - 4, y(gate)));
+    const path = [at];
+    while (at !== gate) {
+      const choices = neighbors[at].filter((n) => dist[n] === dist[at] - 1);
+      // Prefer a bend towards the middle over hugging the edge of the clearing.
+      const dx = x(gate) - x(at);
+      const vertical = Math.abs(x(exit) - x(at)) <= width / 2 && y(at) !== bend;
+      const preferred = vertical
+        ? choices.find((n) => y(n) === y(at) + Math.sign(bend - y(at)))
+        : choices.find((n) => x(n) === x(at) + Math.sign(dx));
+      at = preferred ?? choices[0];
+      path.push(at);
+    }
+    return path;
+  }
+
+  function routes(map, plants, extra = -1, blocked = []) {
+    const dist = distances(map, plants, extra);
     const result = [];
     for (const door of map.entrances) {
-      if (dist[door] <= 0) {
-        blocked.push(door);
-        continue;
-      }
-      let at = door;
-      const path = [at];
-      while (at !== gate) {
-        const choices = neighbors[at].filter((n) => dist[n] === dist[at] - 1);
-        // Prefer a bend towards the middle over hugging the edge of the clearing.
-        const dx = x(gate) - x(at);
-        const vertical = Math.abs(x(exit) - x(at)) <= width / 2 && y(at) !== bend;
-        const preferred = vertical
-          ? choices.find((n) => y(n) === y(at) + Math.sign(bend - y(at)))
-          : choices.find((n) => x(n) === x(at) + Math.sign(dx));
-        at = preferred ?? choices[0];
-        path.push(at);
-      }
-      result.push(path);
+      if (dist[door] <= 0) blocked.push(door);
+      else result.push(pathFrom(map, dist, door));
     }
     return blocked.length ? null : result;
+  }
+
+  function reroute(map, dist, e) {
+    const i = Math.floor(e.walked);
+    const a = e.path[i],
+      b = e.path[i + 1],
+      progress = e.walked - i;
+    // Keep an unfinished step at its exact position, even when it must reverse.
+    if (!progress) {
+      e.path = pathFrom(map, dist, a);
+      e.walked = 0;
+    } else if (dist[a] < dist[b]) {
+      e.path = [b, ...pathFrom(map, dist, a)];
+      e.walked = 1 - progress;
+    } else {
+      e.path = [a, ...pathFrom(map, dist, b)];
+      e.walked = progress;
+    }
+    e.left = e.path.length - 1 - e.walked;
   }
 
   class Run {
@@ -85,6 +111,8 @@ const Thornkeep = ((data, Garden) => {
       this.emit = emit;
       this.phase = 'plan';
       this.waveIndex = 0;
+      this.autoStart = false;
+      this.waited = 0;
       this.gold = this.custom?.gold ?? 50;
       this.maxHp = this.custom?.health ?? 100;
       this.hp = this.maxHp;
@@ -103,6 +131,26 @@ const Thornkeep = ((data, Garden) => {
     }
     get active() {
       return this.phase === 'fight' || this.phase === 'pause';
+    }
+    toggleAutoStart() {
+      this.autoStart = !this.autoStart;
+      this.waited = 0;
+    }
+    get countdown() {
+      return this.autoStart && this.phase === 'plan' && this.waveIndex && !this.garden?.choices.length
+        ? Math.ceil(planningSeconds - this.waited)
+        : 0;
+    }
+    advanceCountdown(seconds) {
+      if (!this.countdown) return false;
+      this.waited += seconds;
+      return this.waited >= planningSeconds;
+    }
+    get waveAction() {
+      if (this.countdown) return 'Start in ' + this.countdown + 's';
+      if (this.phase === 'plan') return 'Start wave';
+      if (this.active) return this.phase === 'fight' ? 'Pause' : 'Resume';
+      return 'Results';
     }
 
     refreshPaths() {
@@ -133,9 +181,26 @@ const Thornkeep = ((data, Garden) => {
       this.refreshPaths();
       return true;
     }
+    placement(id) {
+      if (!(this.phase === 'plan' || this.active) || !this.previews.has(id)) return null;
+      if (!this.previews.get(id)) return { error: 'Keep a path open from every entrance' };
+      if (this.gold < towers[0].cost) return { error: 'A bud costs 10 gold' };
+      let dist;
+      for (const e of this.enemies) {
+        const i = Math.floor(e.walked);
+        if (e.path[i] === id || e.path[Math.ceil(e.walked)] === id)
+          return { error: 'An enemy is crossing this square' };
+        // A live enemy may be on a branch no longer used by any entrance.
+        if (!e.path.includes(id, i)) continue;
+        if (!dist) dist = distances(this.map, this.plants, id);
+        if (dist[e.path[i]] <= 0) return { error: 'Keep a path open for every enemy' };
+      }
+      return { dist };
+    }
     plant(id) {
+      const placement = this.placement(id);
+      if (!placement || placement.error) return false;
       const cost = towers[0].cost;
-      if (this.phase !== 'plan' || this.gold < cost || !this.previews.get(id)) return false;
       this.remember();
       this.gold -= cost;
       this.plants.set(
@@ -150,6 +215,9 @@ const Thornkeep = ((data, Garden) => {
           charge: 0,
         })
       );
+      if (placement.dist)
+        for (const e of this.enemies)
+          if (e.path.includes(id, Math.floor(e.walked))) reroute(this.map, placement.dist, e);
       this.refreshPaths();
       return true;
     }
@@ -209,6 +277,7 @@ const Thornkeep = ((data, Garden) => {
     start() {
       if (this.phase !== 'plan' || this.garden?.choices.length) return false;
       this.garden?.resetWave();
+      this.waited = 0;
       this.history.length = 0;
       this.elapsed = 0;
       this.paidLater = 0;

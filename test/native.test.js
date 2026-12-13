@@ -54,10 +54,10 @@ function game(height = 1115, prefs = new Map()) {
     trail: draw,
     board: draw,
   });
-  function paint(dt = 0) {
+  function paint(dt = 0, focused = true) {
     commands.length = 0;
     rings.length = 0;
-    return app.frame(dt, height);
+    return app.frame(dt, height, focused);
   }
   function label(name) {
     const c = commands.findLast((c) => c.label === name) || commands.findLast((c) => c.label.includes(name));
@@ -124,6 +124,51 @@ test('the dock keeps wave controls in place and only offers Undo for planning ch
     label('Resume');
     label('40');
   }
+});
+
+test('auto-start leaves five real seconds to plan and waits for the board to be active', () => {
+  const { press, key, tile, label, paint } = game();
+  press('Campaign');
+  press('Start map');
+  press('Auto off');
+  key('4');
+  paint(10);
+  press('Start wave');
+  tile(10, 4);
+  label('40');
+  press('Pause');
+  tile(6, 9);
+  label('30');
+  paint(10);
+  press('Resume');
+  paint(15);
+  label('Start in 5s');
+  tile(6, 9);
+  press('Sell');
+  press('Undo');
+  paint(2);
+  label('Start in 3s');
+  press('Menu');
+  paint(10);
+  press('Back to game');
+  key('w');
+  paint(10);
+  key('escape');
+  paint(10, false);
+  label('Start in 3s');
+  press('Auto on');
+  paint(10);
+  label('Start wave');
+  press('Auto off');
+  paint(4.9);
+  label('Start in 1s');
+  paint(0.1);
+  label('Pause');
+  label('Wave 02');
+  paint(15);
+  press('Start in 5s');
+  label('Pause');
+  label('Wave 03');
 });
 
 test('launch waits for a map and difficulty, with settings and help available before play', () => {
@@ -482,19 +527,22 @@ test('Wild Garden offers level-three grafts, a required draft and an in-game lis
   press('Hawkeye');
   label('GRAFTED WITH HAWKEYE');
   key('escape');
+  press('Auto off');
   key(' ');
   paint(60);
   label('Choose a mutation');
   key('escape');
+  paint(10);
   label('Pick mutation');
   key(' ');
   label('Choose a mutation');
   key('1');
   label('Wave 02');
+  label('Start in 5s');
   press('Garden');
   label('Your garden');
   label('Nectar speeds nearby attacks');
   key('escape');
-  key(' ');
+  paint(5);
   label('Pause');
 });

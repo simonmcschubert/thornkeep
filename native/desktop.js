@@ -38,6 +38,7 @@
     lastSound = 0;
   let selected = -1,
     hover = -1,
+    hoverError,
     previewForm = 0,
     dirty = true,
     home = true,
@@ -312,19 +313,16 @@
     }
     if (panel || home) return false;
     const tower = run.plants.has(at);
-    const plan = run.phase === 'plan' && run.previews.has(at);
+    const placement = run.placement(at);
     if (click) {
       if (tower) select(selected === at ? -1 : at);
       else {
         select(-1);
-        if (plan) {
-          if (!run.previews.get(at)) notify('Blocked  ·  All entrances need a path');
-          else if (run.plant(at)) grow(at);
-          else notify('A bud costs 10 gold');
-        }
+        if (placement?.error) notify(placement.error);
+        else if (placement && run.plant(at)) grow(at);
       }
     }
-    return tower || plan;
+    return tower || !!placement;
   }
   function diamond(cx, cy, rx, ry) {
     screen.line(
@@ -379,24 +377,24 @@
 
     // Keep the dock below the southern burrows, with fixed targets as the wave changes.
     const cy = height - 46;
-    area(294, cy - 38, 1084, 76, null);
-    box(294, cy - 38, 1084, 76, '#0b211df7', '#b69a62', 14);
-    for (const x of [294, 1378]) {
+    area(218, cy - 38, 1236, 76, null);
+    box(218, cy - 38, 1236, 76, '#0b211df7', '#b69a62', 14);
+    for (const x of [218, 1454]) {
       diamond(x, cy, 7, 7);
       screen.oval(x, cy, 3, 3, gold);
     }
-    for (const x of [461, 723]) screen.rect(x, cy - 19, 1.5, 38, edge);
+    for (const x of [385, 647]) screen.rect(x, cy - 19, 1.5, 38, edge);
 
-    const overMenu = area(306, cy - 28, 147, 56, menu);
-    if (overMenu) box(306, cy - 28, 147, 56, moss, gold);
-    for (const dy of [-8, 0, 8]) screen.rect(326, cy + dy - 1.5, 23, 3, gold);
-    text(362, cy, 'Menu', 25, overMenu ? gold : cream);
+    const overMenu = area(230, cy - 28, 147, 56, menu);
+    if (overMenu) box(230, cy - 28, 147, 56, moss, gold);
+    for (const dy of [-8, 0, 8]) screen.rect(250, cy + dy - 1.5, 23, 3, gold);
+    text(286, cy, 'Menu', 25, overMenu ? gold : cream);
 
-    const overWave = area(469, cy - 28, 246, 56, () => show('forecast'));
-    if (overWave) box(469, cy - 28, 246, 56, moss, gold);
+    const overWave = area(393, cy - 28, 246, 56, () => show('forecast'));
+    if (overWave) box(393, cy - 28, 246, 56, moss, gold);
     const wave = 'Wave ' + pad(run.waveIndex + 1) + ' / ' + run.map.waves.length;
     text(
-      578,
+      502,
       cy,
       wave,
       run.map.waves.length >= 100 ? 24 : 28,
@@ -408,24 +406,24 @@
     );
     screen.line(
       [
-        [683, cy + 3],
-        [690, cy - 4],
-        [697, cy + 3],
+        [607, cy + 3],
+        [614, cy - 4],
+        [621, cy + 3],
       ],
       gold,
       2.5
     );
 
-    text(758, cy, '♥', 31, red, 'center');
+    text(682, cy, '♥', 31, red, 'center');
     const danger = run.hp <= run.maxHp * 0.35;
-    text(782, cy, run.healthLabel, run.custom ? 24 : 27, danger ? red : cream, 'left', true);
-    screen.ring(928, cy, 12, 12, gold, 2.5, false);
-    diamond(928, cy, 4, 6);
-    text(952, cy, run.gold, 26, gold, 'left', true);
+    text(706, cy, run.healthLabel, run.custom ? 24 : 27, danger ? red : cream, 'left', true);
+    screen.ring(852, cy, 12, 12, gold, 2.5, false);
+    diamond(852, cy, 4, 6);
+    text(876, cy, run.gold, 26, gold, 'left', true);
 
-    const overSpeed = area(1049, cy - 28, 103, 56, () => (speed = speed === 4 ? 1 : speed * 2));
-    box(1049, cy - 28, 103, 56, overSpeed ? '#394335' : moss, overSpeed ? gold : edge, 9);
-    for (const x of [1067, 1078])
+    const overSpeed = area(973, cy - 28, 103, 56, () => (speed = speed === 4 ? 1 : speed * 2));
+    box(973, cy - 28, 103, 56, overSpeed ? '#394335' : moss, overSpeed ? gold : edge, 9);
+    for (const x of [991, 1002])
       screen.line(
         [
           [x, cy - 7],
@@ -435,12 +433,21 @@
         gold,
         3
       );
-    text(1116, cy, speed + '×', 25, gold, 'center', true);
+    text(1040, cy, speed + '×', 25, gold, 'center', true);
 
-    const overStart = area(1164, cy - 28, 204, 56, advance);
-    box(1164, cy - 28, 204, 56, overStart ? '#fff1c1' : gold, '#ffeec5', 9);
-    const action = planning ? 'Start wave' : fighting ? 'Pause' : run.active ? 'Resume' : 'Results';
-    const mark = planning ? 1180 : fighting ? 1202 : 1192;
+    button(
+      1088,
+      cy - 28,
+      140,
+      56,
+      run.autoStart ? 'Auto on' : 'Auto off',
+      () => run.toggleAutoStart(),
+      run.autoStart ? 'active' : 'normal',
+      23
+    );
+    const overStart = area(1240, cy - 28, 204, 56, advance);
+    box(1240, cy - 28, 204, 56, overStart ? '#fff1c1' : gold, '#ffeec5', 9);
+    const mark = planning ? 1256 : fighting ? 1278 : 1268;
     if (fighting) {
       screen.rect(mark, cy - 9, 5, 18, dark);
       screen.rect(mark + 10, cy - 9, 5, 18, dark);
@@ -456,7 +463,7 @@
         3
       );
     }
-    text(1280, cy, action, 24, dark, 'center', true);
+    text(1356, cy, run.waveAction, 24, dark, 'center', true);
   }
   function inspector(t) {
     // Grow upward for a third graft so Upgrade and Sell stay under the pointer.
@@ -926,7 +933,7 @@
       const entries = [
         [
           'Shape the lane',
-          'Hover over a square to preview the gold route. Click to plant. Keep every entrance connected to the eggs.',
+          'Plant even during combat or pause. Enemies reroute immediately. Leave every enemy and entrance a path to the eggs.',
         ],
         [
           'Grow your towers',
@@ -934,7 +941,7 @@
         ],
         [
           'Protect the nest',
-          'Kills pay gold immediately. Leaks deal full damage and pay at wave end. Pause to upgrade during combat.',
+          'Kills pay gold immediately. Leaks deal full damage and pay at wave end. Auto starts the next wave after five seconds.',
         ],
         [
           'Plan ahead',
@@ -1068,10 +1075,9 @@
       message =
         'Entrance ' + String.fromCharCode(65 + door) + '   ·   ' + (run.paths[door].length - 1) + ' steps';
     if (hover === run.map.gate) message = 'Nest   ·   ' + run.healthLabel + ' health';
-    if (run.phase === 'plan' && run.previews.has(hover)) {
+    if ((run.phase === 'plan' || run.active) && run.previews.has(hover)) {
       const paths = run.previews.get(hover);
-      if (!paths) message = 'Keep a path open from every entrance';
-      else if (run.gold < 10) message = 'A bud costs 10 gold';
+      if (hoverError) message = hoverError;
       else if (paths !== run.paths)
         message = paths
           .map((path, i) =>
@@ -1100,7 +1106,7 @@
       text(836, 125, message, 18, cream, 'center', false, w - 24);
     }
   }
-  function frame(dt, h) {
+  function frame(dt, h, focused = true) {
     time += dt;
     height = h;
     if (desktop.ready() && fresh() && panel !== 'custom' && restart(run?.source ?? -1, run?.difficulty))
@@ -1114,8 +1120,11 @@
       return false;
     }
     const motion = run.phase === 'pause' ? 0 : dt * (run.phase === 'fight' ? speed : 1);
-    simulate(motion);
-    if (dirty) {
+    if (focused && !panel && run.advanceCountdown(dt)) advance();
+    else simulate(motion);
+    const error = run.placement(hover)?.error;
+    if (dirty || error !== hoverError) {
+      hoverError = error;
       forest.paint(run, hover, selected, previewForm);
       dirty = false;
     }

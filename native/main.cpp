@@ -254,7 +254,8 @@ protected:
         const double offset = (stageHeight - 941) / 2;
         target.translate(0, offset);
         target.drawImage(QRectF(0, 0, 1672, 941), call("atMenu").toBool() ? menu : field);
-        const auto fighting = call("frame", {qMin(clock.restart() / 1000., 0.2), stageHeight}).toBool();
+        const auto fighting =
+            call("frame", {qMin(clock.restart() / 1000., 0.2), stageHeight, isActiveWindow()}).toBool();
         screen.bind(nullptr);
         const int interval = fighting ? 16 : isActiveWindow() ? 33 : 125;
         if (timer.interval() != interval)
