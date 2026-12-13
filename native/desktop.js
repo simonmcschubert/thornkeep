@@ -111,11 +111,14 @@
       lastSound = time;
     }
   }
-  function select(id) {
-    selected = id;
+  function clearHover() {
     hover = -1;
     previewForm = 0;
     dirty = true;
+  }
+  function select(id) {
+    selected = id;
+    clearHover();
   }
   function restart(source, mode) {
     return source?.custom
@@ -147,7 +150,7 @@
     blur();
     targets = [];
     panel = name;
-    select(-1);
+    clearHover();
     if (name === 'custom') {
       setup = new Custom.Setup(run?.custom);
       setupTab = 0;
@@ -160,18 +163,19 @@
     }
   }
   function menu() {
+    selected = -1;
     show('');
     home = true;
     menuIndex = 0;
   }
-  function back() {
+  function back(openMenu = false) {
     if (panel === 'confirm') home = false;
     if (panel) show('');
     else if (home && run) {
       home = false;
       targets = [];
     } else if (!home && selected !== -1) select(-1);
-    else if (!home) menu();
+    else if (!home && openMenu) menu();
   }
   function requestMap(id, mode) {
     if (fresh() || run.phase === 'won' || run.phase === 'lost') load(id, mode);
@@ -194,7 +198,7 @@
     tone(330);
   }
   function changeWave() {
-    select(-1);
+    dirty = true;
     forest.clear();
     if (run.phase === 'plan') {
       notify(
@@ -207,6 +211,7 @@
       if (run.garden?.choices.length) show('garden');
       else if (run.garden?.lastPick) notify('New mutation   ·   ' + run.garden.lastPick.title);
     } else {
+      selected = -1;
       if (run.phase === 'won') {
         if (!run.custom) {
           const best = Math.max(run.hp, score(run.mapId, run.difficulty));
@@ -247,7 +252,7 @@
     tone(490);
   }
   function key(k) {
-    if (k === 'escape') return back();
+    if (k === 'escape') return back(true);
     if (k === 'f') desktop.fullscreen();
     if (k === 'm') mute();
     if (panel === 'garden' && ['1', '2', '3'].includes(k)) {
@@ -313,11 +318,12 @@
     }
     if (panel || home) return false;
     const tower = run.plants.has(at);
-    const placement = run.placement(at);
+    const placement = selected === -1 ? run.placement(at) : null;
     if (click) {
       if (tower) select(selected === at ? -1 : at);
+      else if (selected !== -1) select(-1);
       else {
-        select(-1);
+        clearHover();
         if (placement?.error) notify(placement.error);
         else if (placement && run.plant(at)) grow(at);
       }
@@ -487,7 +493,7 @@
     screen.sprite(kind.sprite, l + 34, header + 57, 88);
     caption(l + 86, header + 35, basic ? 'Basic tower' : 'Level ' + (t.level + 1) + ' / 5');
     title(l + 86, header + 72, kind.name, 35);
-    button(l + 444, header + 23, 48, 46, '×', () => select(-1), 'normal', 25);
+    button(l + 392, header + 23, 100, 46, 'Esc   ×', () => select(-1), 'normal', 21);
     if (basic) {
       text(l, y + 122, 'Hover to see reach. Your choice is permanent.', 19, pale);
       const step = Math.min(70, Math.floor(284 / Math.ceil(run.forms.length / 2)));
@@ -937,7 +943,7 @@
         ],
         [
           'Grow your towers',
-          'Click a bud to choose a permanent form. Levels 3 and 5 strengthen its special skill.',
+          'Click a bud to choose a permanent form. Levels 3 and 5 boost its skill. Right-click or press Esc to close tower details.',
         ],
         [
           'Protect the nest',
@@ -1075,7 +1081,7 @@
       message =
         'Entrance ' + String.fromCharCode(65 + door) + '   ·   ' + (run.paths[door].length - 1) + ' steps';
     if (hover === run.map.gate) message = 'Nest   ·   ' + run.healthLabel + ' health';
-    if ((run.phase === 'plan' || run.active) && run.previews.has(hover)) {
+    if (selected === -1 && (run.phase === 'plan' || run.active) && run.previews.has(hover)) {
       const paths = run.previews.get(hover);
       if (hoverError) message = hoverError;
       else if (paths !== run.paths)
@@ -1122,7 +1128,7 @@
     const motion = run.phase === 'pause' ? 0 : dt * (run.phase === 'fight' ? speed : 1);
     if (focused && !panel && run.advanceCountdown(dt)) advance();
     else simulate(motion);
-    const error = run.placement(hover)?.error;
+    const error = selected === -1 ? run.placement(hover)?.error : undefined;
     if (dirty || error !== hoverError) {
       hoverError = error;
       forest.paint(run, hover, selected, previewForm);
@@ -1168,6 +1174,7 @@
     },
     frame,
     key,
+    back,
     pointer,
     blur,
     check,

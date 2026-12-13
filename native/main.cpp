@@ -266,7 +266,7 @@ protected:
         if (e->button() == Qt::LeftButton)
             pointer(e, true);
         else if (e->button() == Qt::RightButton)
-            call("key", {"escape"});
+            call("back");
         update();
     }
     void leaveEvent(QEvent *) override { call("pointer", {-1, -1, false}); }

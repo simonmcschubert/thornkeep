@@ -386,12 +386,19 @@ footer svg,
 }
 #panel .close,
 #inspector .close {
-  border-color: transparent;
   background: none;
-  width: 36px;
   height: 36px;
   padding: 0;
+}
+#panel .close {
+  border-color: transparent;
+  width: 36px;
   border-radius: 50%;
+}
+#inspector .close {
+  width: 68px;
+  gap: 4px;
+  font-size: 13px;
 }
 #panel .close:hover,
 #inspector .close:hover {
@@ -558,6 +565,10 @@ dialog h2 {
   width: 100%;
   margin-top: 10px;
   font-size: 14px;
+}
+/* Keep Upgrade under the pointer when the wave starts or ends. */
+#inspector .sell:disabled {
+  visibility: hidden;
 }
 #inspector .description {
   font-size: 13px;

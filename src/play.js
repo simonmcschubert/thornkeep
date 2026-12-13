@@ -122,6 +122,13 @@
     for (const b of card.querySelectorAll('[data-buy]')) {
       b.disabled = run.price(selected, Number(b.dataset.buy)) > run.gold;
     }
+    const sell = card.querySelector('[data-sell]');
+    if (sell) sell.disabled = run.phase !== 'plan';
+    const bonus = card.querySelector('[data-bonus]');
+    if (bonus) {
+      const haste = run.haste(run.plants.get(selected));
+      bonus.innerHTML = haste ? '<br>Attack speed +' + percent(haste) : '';
+    }
   }
   function hud() {
     const planning = run.phase === 'plan',
@@ -144,6 +151,7 @@
     wallet();
   }
   function inspect(id) {
+    if (selected !== id) clearHover();
     selected = id;
     const t = run.plants.get(id);
     card.hidden = !t;
@@ -153,8 +161,7 @@
       return;
     }
     card.className = t.x < 9 ? 'right' : 'left';
-    const kind = towers[t.type],
-      bonus = run.haste(t);
+    const kind = towers[t.type];
     const heading =
       '<div class="row">' +
       token(kind.sprite) +
@@ -163,18 +170,13 @@
       '</small><h2>' +
       kind.name +
       '</h2></div>' +
-      '<button class="close" aria-label="Close tower" data-close>' +
+      '<button class="close" aria-label="Close tower" title="Close tower (Esc or right-click)" data-close>Esc' +
       icon('close') +
       '</button></div>';
-    const info =
-      '<div class="info">' +
-      describe(t).join('<br>') +
-      (bonus ? '<br>Attack speed +' + percent(bonus) : '') +
-      '</div>';
-    const sell =
-      run.phase === 'plan' && run.selling
-        ? '<button class="sell" data-sell>Sell tower' + coin(run.refund(id)) + '</button>'
-        : '';
+    const info = '<div class="info">' + describe(t).join('<br>') + '<span data-bonus></span></div>';
+    const sell = run.selling
+      ? '<button class="sell" data-sell>Sell tower' + coin(run.refund(id)) + '</button>'
+      : '';
     let body;
     if (t.type === 0) {
       body =
@@ -278,7 +280,7 @@
     const id = Forest.pick(e, run.map);
     const t = run.plants.get(id),
       door = run.map.entrances.indexOf(id);
-    const placement = run.placement(id);
+    const placement = selected === -1 ? run.placement(id) : null;
     let tip = '';
     if (t)
       tip = towers[t.type].name + (t.type ? ' · Level ' + (t.level + 1) : '') + '\n' + describe(t).join('\n');
@@ -332,7 +334,7 @@
       inspect(selected === id ? -1 : id);
       return;
     }
-    if (selected !== -1) inspect(-1);
+    if (selected !== -1) return inspect(-1);
     const placement = run.placement(id);
     if (!placement) return;
     if (placement.error) return notify(placement.error);
@@ -341,9 +343,9 @@
     grow(id);
     paint();
   };
-  ground.oncontextmenu = (e) => {
+  ground.oncontextmenu = card.oncontextmenu = (e) => {
     e.preventDefault();
-    inspect(-1);
+    if (selected !== -1) inspect(-1);
   };
   $('undo').onclick = () => {
     if (run.undo()) {
@@ -413,7 +415,6 @@
     }
     if (run.start()) {
       clearHover();
-      inspect(-1);
       notify('');
       chime(330, 0.55);
       chime(494, 0.7, 0.021);
@@ -712,7 +713,7 @@
       'Thornkeep',
       'Protect the eggs',
       '<p><strong>Shape the trail.</strong> Enemies take the shortest gold route. Hover over an outlined square to see the route a new bud would create. Click to plant for 10 gold.</p>' +
-        '<p><strong>Grow your defenses.</strong> Click a bud to choose a permanent form. Levels 3 and 5 strengthen its special skill. Towers can shoot across other towers.</p>' +
+        '<p><strong>Grow your defenses.</strong> Click a bud to choose a permanent form. Levels 3 and 5 strengthen its special skill. Towers can shoot across other towers. Right-click or press Esc to close tower details.</p>' +
         '<p><strong>Plant anytime.</strong> Build and upgrade during combat or pause. Enemies reroute immediately. Leave every enemy and entrance a path to the nest.</p>' +
         '<p><strong>Plan ahead.</strong> Auto starts the next wave after five seconds. Undo freely between waves. ' +
         (run?.selling === 0
@@ -878,7 +879,8 @@
 
   function endWave() {
     clearHover();
-    inspect(-1);
+    if (run.phase === 'plan') paint();
+    else inspect(-1);
     hud();
     if (run.phase === 'plan') {
       notify(
@@ -921,7 +923,8 @@
       if (run.phase !== 'fight') endWave();
       else {
         if (gold !== run.gold || hp !== run.hp) wallet();
-        if (pointer && run.placement(hover)?.error !== hoverError) ground.onpointermove(pointer);
+        if (pointer && selected === -1 && run.placement(hover)?.error !== hoverError)
+          ground.onpointermove(pointer);
       }
     } else if (!panel.open && !document.hidden && document.hasFocus() && run.countdown) {
       const before = run.countdown;
