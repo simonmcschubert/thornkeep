@@ -38,10 +38,23 @@ Open **Menu** during a wave to pause. **Back to game** returns to the board. Res
 ## First wave
 
 - Follow the gold arrows from the burrow to the eggs. Hover over a square to preview the new route. A red cross means you cannot plant there.
-- Click to plant a bud for 10 gold. Click the bud to specialize it. Guard is versatile, Focus wears down big targets and Mortar bursts over groups. A bend gives a tower more time to hit the same enemy.
+- Click to plant a bud for 10 gold. Click the bud and hover over a form to preview its reach. The choice is permanent once you start the wave.
 - Undo as often as you like until you start the wave. During combat you can pause and buy upgrades. Kills pay immediately. Survivors deal full nest damage and pay at wave end.
 - Sell between waves for 70% of committed gold, rounded down, plus everything spent on that plant since the last wave.
 - Click the wave number to inspect every wave, including resistances. Hover over an entrance to isolate its route. Click the map name to view the campaign.
+
+## Choosing a defense
+
+Specializing a bud gives it a level 1 skill. Levels 2 and 4 focus on basic stats. **Levels 3 and 5** strengthen the skill and give a smaller damage increase. Click a tower to compare its current and next levels.
+
+- **Guard** picks off the leader. Each kill earns another shot, up to 1, 2 or 3 follow-ups per attack. Place it near the eggs to finish wounded enemies.
+- **Focus** locks onto the toughest enemy in reach. Damage builds over three seconds to 5×, 6× or 7× the first hit. Cover a bend to hold the lock. Its reach grows from 4.5 to 6.5 tiles.
+- **Mortar** marks the densest group and hits the marked spot 0.65 seconds later. The blast radius grows from 1.5 to 1.75 to 2 tiles.
+- **Frost** chills enemies within 1.5 tiles of impact for 2.5, 3 or 3.5 seconds, even after they leave its reach. Ice around their feet shows the slow. Pair it with Mortar to keep runners inside the blast.
+- **Beam** fires through the leader to the far edge of the map. Plant at the end of a straight lane. Skill upgrades make the beam 25% and 50% wider than at level 1.
+- **Venom** spreads poison across fresh targets. It keeps working for 4, 5 or 6 seconds outside the tower’s reach. Another hit deals the remaining damage immediately and renews the poison.
+- **Bloom** turns nearby deaths into bursts. The burst radius grows from 1.45 to 1.65 to 1.85 tiles. Enemies killed by a burst continue the chain beyond the tower’s reach.
+- **Beacon** speeds up attacks from all eight surrounding tiles, including diagonals. Its bonus rises from 30% to 90% in steps of 15 percentage points. Gold vines show the connections. Only the strongest bonus applies.
 
 ## Keys
 

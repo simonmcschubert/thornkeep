@@ -1,7 +1,21 @@
 (() => {
   'use strict';
   if (Updates.launch()) return;
-  const { Run, maps, towers, stats, step, x, y, gate, difficulties, normal, difficultyNamed } = Thornkeep;
+  const {
+    Run,
+    maps,
+    towers,
+    stats,
+    describe,
+    upgradeLabel,
+    step,
+    x,
+    y,
+    gate,
+    difficulties,
+    normal,
+    difficultyNamed,
+  } = Thornkeep;
   const $ = (id) => document.getElementById(id);
   const icon = (name) => '<svg aria-hidden="true"><use href="#' + name + '"/></svg>';
   const coin = (amount) => '<span class="price">' + icon('coin') + amount + '</span>';
@@ -13,7 +27,6 @@
     '%"></i>';
   const pad = (n) => String(n).padStart(2, '0');
   const percent = (n) => Math.round(n * 100) + '%';
-  const number = (n) => Number(n.toFixed(2));
   const panel = $('panel'),
     card = $('inspector'),
     ground = $('ground');
@@ -91,15 +104,6 @@
       (left + tip.offsetWidth > innerWidth - 5 ? e.clientX - 18 - tip.offsetWidth : left) + 'px';
     tip.style.top = Math.min(innerHeight - 10 - tip.offsetHeight, Math.max(4, e.clientY + 18)) + 'px';
   }
-  function describe(t) {
-    if (t.haste) return '+' + percent(t.haste) + ' fire rate · edge neighbors';
-    const bits = [t.damage + ' damage', number(t.rate) + '/s', number(t.range) + ' reach'];
-    if (t.slow) bits.push(percent(t.slow) + ' slow');
-    if (t.burst) bits.push(t.burst + ' burst');
-    if (t.dot) bits.push(t.dot + '/s for ' + t.duration + 's');
-    if (t.max) bits.push('up to ' + t.damage * t.max + ' damage');
-    return bits.join(' · ');
-  }
   function stacks(w) {
     return w.roster
       .map((p) => '<span class="stack" title="' + p.name + '">' + token(p.sprite) + p.size + '</span>')
@@ -174,8 +178,8 @@
       '</button></div>';
     const info =
       '<div class="info">' +
-      describe(t) +
-      (bonus && !t.haste ? ' · Beacon +' + percent(bonus) : '') +
+      describe(t).join('<br>') +
+      (bonus ? '<br>Beacon +' + percent(bonus) : '') +
       '</div>';
     const sell =
       run.phase === 'plan'
@@ -187,7 +191,7 @@
     let body;
     if (t.type === 0) {
       body =
-        '<p>Choose one permanent form.</p><div class="choices">' +
+        '<p>Hover to see reach. Your choice is permanent.</p><div class="choices">' +
         towers
           .slice(1, run.map.forms + 1)
           .map(
@@ -214,8 +218,10 @@
         '</p>' +
         info +
         (Number.isFinite(cost)
-          ? '<small>Next level</small><p>' +
-            describe(stats(t.type, t.level + 1)) +
+          ? '<small>' +
+            upgradeLabel(t) +
+            '</small><p>' +
+            describe(stats(t.type, t.level + 1)).join('<br>') +
             '</p>' +
             '<button class="primary buy" data-buy="' +
             t.type +
@@ -231,7 +237,8 @@
         const type = Number(button.dataset.buy);
         button.onpointerenter = button.onfocus = () => {
           description.textContent = towers[type].info;
-          card.querySelector('.info').textContent = describe(stats(type));
+          card.querySelector('.info').innerHTML = describe(stats(type)).join('<br>');
+          Forest.paint(run, -1, selected, type);
         };
       }
     wallet();
@@ -268,7 +275,8 @@
       door = run.map.entrances.indexOf(id);
     const plan = run.phase === 'plan';
     let tip = '';
-    if (t) tip = towers[t.type].name + (t.type ? ' · Level ' + (t.level + 1) : '') + '\n' + describe(t);
+    if (t)
+      tip = towers[t.type].name + (t.type ? ' · Level ' + (t.level + 1) : '') + '\n' + describe(t).join('\n');
     else if (door !== -1)
       tip = 'Entrance ' + String.fromCharCode(65 + door) + ' · ' + (run.paths[door].length - 1) + ' steps';
     else if (id === gate) tip = 'The nest · ' + run.hp + '% health';
@@ -559,7 +567,7 @@
       'Thornkeep',
       'Protect the eggs',
       '<p><strong>Shape the trail.</strong> Enemies take the shortest gold route. Hover over an outlined square to see the route a new bud would create. Click to plant for 10 gold.</p>' +
-        '<p><strong>Grow your defenses.</strong> Click a bud to choose a permanent form. A tower can see over other towers. Plant near a bend to hit enemies twice.</p>' +
+        '<p><strong>Grow your defenses.</strong> Click a bud to choose a permanent form. Levels 3 and 5 strengthen its special skill. Towers can shoot across other towers.</p>' +
         '<p><strong>Commit when ready.</strong> Undo freely during planning. Starting the wave locks the lanes. Defeats pay immediately. Survivors hurt the nest and pay at wave end.</p>' +
         '<p><strong>Pause to upgrade.</strong> You can specialize or strengthen towers even during combat. Sell between waves for 70% of committed gold, rounded down, plus everything spent in the current planning phase.</p>' +
         '<p>Finish 20 waves to unlock the next map. Losing all nest health ends the run. There are no wave retries.</p><hr>' +
@@ -578,7 +586,6 @@
                   '<span class="penalty">' +
                   token(Number(id)) +
                   towers[id].name +
-                  (Number(id) === 6 ? ' slow' : '') +
                   ' −' +
                   percent(f) +
                   '</span>'

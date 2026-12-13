@@ -30,32 +30,57 @@ const Campaign = (() => {
       (n) => field.includes(n) && Math.abs(x(i) - x(n)) + Math.abs(y(i) - y(n)) === 1
     )
   );
+  // Beacons reach diagonally. Enemy routes still use only the four edges.
+  const surrounding = Array.from({ length: width * height }, (_, i) =>
+    field.filter((n) => Math.max(Math.abs(x(i) - x(n)), Math.abs(y(i) - y(n))) === 1)
+  );
 
   // Each attack has one automatic targeting rule. Sprite indices correspond to grove.webp.
   const towers = [
     ['Bud', 10, 'Hits the enemy closest to the eggs. Choose a permanent form or keep this small bud.'],
-    ['Guard', 20, 'Rapid single hits. Targets the enemy closest to the eggs. Each level extends its reach.'],
+    ['Guard', 20, 'Fires at the leader. Each kill earns a shot at the next enemy until the chain ends.'],
     [
       'Focus',
       30,
-      'Locks onto the toughest enemy. Damage builds for 3 seconds, then stays high until the target is lost.',
+      'Locks onto the toughest enemy. Damage builds for 3 seconds and resets when the lock breaks.',
     ],
-    ['Mortar', 25, 'Aims at the densest group. Bursts on that spot after 0.65 seconds. Runners may escape.'],
-    ['Beam', 25, 'Fires toward the leader, piercing all enemies along that line. Aim down a straight lane.'],
+    [
+      'Mortar',
+      25,
+      'Marks the densest group. The blast lands 0.65 seconds later. Slow runners to keep them inside.',
+    ],
+    [
+      'Beam',
+      25,
+      'Fires through the leader to the far edge of the map. Line up a straight lane to hit the whole column.',
+    ],
     [
       'Venom',
       15,
-      'Poisons fresh targets first. The poison keeps working outside its reach. Hits refresh it.',
+      'Poisons fresh targets first. A second hit deals the remaining poison damage at once and renews it.',
     ],
-    ['Frost', 20, 'Slows every enemy in range and fires a weak shot. Only the strongest slow applies.'],
-    ['Bloom', 25, 'Fires a weak shot. Deaths in range cause bursts that can chain. Strongest Bloom wins.'],
-    ['Beacon', 30, 'Hastens the four towers sharing an edge. Only the strongest bonus applies. No attack.'],
+    [
+      'Frost',
+      20,
+      'Chills enemies within 1.5 tiles of impact. The slow follows them out of range. Only the strongest applies.',
+    ],
+    [
+      'Bloom',
+      25,
+      'Deaths in range burst into petals. Each burst kill continues the chain, even beyond the tower’s reach.',
+    ],
+    [
+      'Beacon',
+      30,
+      'Speeds up all eight surrounding towers, including diagonals. Only the strongest bonus applies. No attack.',
+    ],
   ].map(([name, cost, info], id) => ({ name, cost, info, id }));
 
   const upgradeCosts = [20, 30, 40, 60];
-  // Level 0 is the new specialization. Levels 1–4 have no further branching.
+  // Internal level 0 is displayed as level 1. Levels 3 and 5 trade some damage for stronger skills.
   function stats(type, level = 0) {
-    const power = [1, 1.88, 3.3, 5.25, 8.5][level];
+    const skill = Math.floor(level / 2);
+    const power = [1, 1.88, 3, 5.25, 7.75][level];
     const hit = (n) => Math.round(n * power);
     switch (type) {
       case 0:
@@ -65,22 +90,55 @@ const Campaign = (() => {
           range: 2.7 + level * 0.16,
           damage: Math.round(hit(23) / (1 + level * 0.12)),
           rate: 1.55 * (1 + level * 0.12),
+          followUps: 1 + skill,
         };
       case 2:
-        return { range: 3.1, damage: hit(7), rate: 3, max: 5 };
+        return { range: 4.5 + level * 0.5, damage: hit(6), rate: 3, max: 5 + skill };
       case 3:
-        return { range: 3.55, damage: hit(50), rate: 0.61, blast: 1.24 };
+        return { range: 3.55, damage: hit(62), rate: 0.55, blast: 1.5 + 0.25 * skill };
       case 4:
-        return { range: 4.15, damage: hit(28), rate: 1.02 };
+        return { range: Infinity, damage: hit(14), rate: 0.65, beamWidth: 0.84 * (1 + 0.25 * skill) };
       case 5:
-        return { range: 2.55, damage: hit(6), rate: 1.35, dot: hit(12), duration: 4 };
+        return { range: 2.55, damage: hit(6), rate: 1.35, dot: hit(9), duration: 4 + skill };
       case 6:
-        return { range: 2.25, damage: hit(10), rate: 1, slow: 0.25 + 0.09 * level };
+        return {
+          range: 2.75,
+          damage: hit(8),
+          rate: 0.8,
+          blast: 1.5,
+          slow: 0.45 + 0.05 * level,
+          duration: 2.5 + 0.5 * skill,
+        };
       case 7:
-        return { range: 2.65, damage: hit(10), rate: 1, burst: hit(31), blast: 1.45 };
+        return { range: 2.65, damage: hit(10), rate: 1, burst: hit(31), blast: 1.45 + 0.2 * skill };
       case 8:
         return { range: 1, haste: 0.3 + 0.15 * level };
     }
+  }
+
+  function describe(t) {
+    const percent = (n) => Math.round(n * 100) + '%';
+    const number = (n) => Number(n.toFixed(2));
+    if (t.haste) return ['+' + percent(t.haste) + ' fire rate on all 8 surrounding tiles'];
+    const attack = [
+      t.damage + ' damage',
+      number(t.rate) + '/s',
+      t.range === Infinity ? 'whole map' : number(t.range) + ' reach',
+    ].join(' · ');
+    if (t.followUps)
+      return [attack, 'Up to ' + t.followUps + ' follow-up shot' + (t.followUps > 1 ? 's' : '')];
+    if (t.max) return [attack, t.max + '× at full charge · ' + t.damage * t.max + ' damage'];
+    if (t.beamWidth) return [attack, 'Beam width · ' + number(t.beamWidth) + ' tiles'];
+    if (t.dot) return [attack, t.dot + ' poison/s for ' + t.duration + ' seconds'];
+    if (t.slow) return [attack, percent(t.slow) + ' slow for ' + t.duration + ' seconds'];
+    if (t.burst) return [attack, t.burst + ' burst damage · ' + t.blast + ' tile radius'];
+    if (t.blast) return [attack, 'Blast radius · ' + t.blast + ' tiles'];
+    return [attack];
+  }
+
+  function upgradeLabel(t) {
+    const next = t.level + 2;
+    return 'Level ' + next + (next === 3 || next === 5 ? ' · Skill upgrade' : '');
   }
 
   const species = {
@@ -348,10 +406,13 @@ const Campaign = (() => {
     y,
     gate,
     neighbors,
+    surrounding,
     maps,
     towers,
     upgradeCosts,
     stats,
+    describe,
+    upgradeLabel,
     difficulties,
     normal,
     difficultyNamed,

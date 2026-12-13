@@ -2,8 +2,22 @@
 // its exact hit area for the next pointer event, in artwork coordinates.
 (() => {
   'use strict';
-  const { Run, maps, towers, x, y, stats, step, gate, cell, difficulties, normal, difficultyNamed } =
-    Thornkeep;
+  const {
+    Run,
+    maps,
+    towers,
+    x,
+    y,
+    stats,
+    describe,
+    upgradeLabel,
+    step,
+    gate,
+    cell,
+    difficulties,
+    normal,
+    difficultyNamed,
+  } = Thornkeep;
   const forest = createForest(board, screen, trail);
   const gold = '#ffdb91',
     cream = '#fff4db',
@@ -25,6 +39,7 @@
     lastSound = 0;
   let selected = -1,
     hover = -1,
+    previewForm = 0,
     dirty = true,
     home = true,
     menuIndex = 0,
@@ -49,8 +64,8 @@
   function inside(x, y, w, h) {
     return mouseX >= x && mouseY >= y && mouseX < x + w && mouseY < y + h;
   }
-  function area(x, y, w, h, action) {
-    targets.push({ x, y, w, h, action });
+  function area(x, y, w, h, action, form = 0) {
+    targets.push({ x, y, w, h, action, form });
     return inside(x, y, w, h);
   }
   function button(x, y, w, h, label, action, style = 'normal', size = 19) {
@@ -96,6 +111,7 @@
   function select(id) {
     selected = id;
     hover = -1;
+    previewForm = 0;
     dirty = true;
   }
   function load(id, mode = run?.difficulty || normal) {
@@ -247,8 +263,10 @@
       .reverse()
       .find((a) => inside(a.x, a.y, a.w, a.h));
     const at = hit || panel || home ? -1 : forest.pick(px, py - (height - 941) / 2);
-    if (at !== hover) {
+    const form = hit?.form || 0;
+    if (at !== hover || form !== previewForm) {
       hover = at;
+      previewForm = form;
       dirty = true;
     }
     if (hit) {
@@ -271,15 +289,6 @@
       }
     }
     return tower || plan;
-  }
-  function describe(t) {
-    if (t.haste) return '+' + percent(t.haste) + ' fire rate for adjacent towers';
-    const bits = [t.damage + ' hit', Number(t.rate.toFixed(2)) + '/s', Number(t.range.toFixed(2)) + ' reach'];
-    if (t.slow) bits.push(percent(t.slow) + ' slow');
-    if (t.burst) bits.push(t.burst + ' burst');
-    if (t.dot) bits.push(t.dot + '/s venom');
-    if (t.max) bits.push('up to ' + t.damage * t.max);
-    return bits.join('   ·   ');
   }
   function hud() {
     const planning = run.phase === 'plan',
@@ -378,36 +387,40 @@
     area(left, y, w, 658, null);
     box(left, y, w, 658, '#081813fb', edge, 18);
     const l = left + 22;
+    function details(plant, top) {
+      const [attack, skill] = describe(plant);
+      text(l, y + top, attack, 18, cream, 'left', true, 492);
+      if (skill) text(l, y + top + 28, skill, 18, gold, 'left', false, 492);
+    }
     screen.sprite(t.type, l + 34, y + 57, 88);
     caption(l + 86, y + 35, basic ? 'Basic tower' : 'Level ' + (t.level + 1) + ' / 5');
     title(l + 86, y + 72, kind.name, 35);
     button(l + 444, y + 23, 48, 46, '×', () => select(-1), 'normal', 25);
     if (basic) {
-      text(l, y + 122, 'Choose one permanent form.', 20, pale);
-      let focus = 0;
+      text(l, y + 122, 'Hover to see reach. Your choice is permanent.', 19, pale);
       for (let i = 1; i <= run.map.forms; i++) {
         const k = towers[i],
           a = l + ((i - 1) % 2) * 252,
           b = y + 150 + Math.floor((i - 1) / 2) * 70;
         const enabled = run.gold >= k.cost;
-        const over = area(a, b, 240, 62, enabled ? () => buy(i) : null);
-        if (over) focus = i;
+        const over = area(a, b, 240, 62, enabled ? () => buy(i) : null, i);
         box(a, b, 240, 62, over ? moss : '#10241f', over ? gold : edge);
         screen.sprite(i, a + 32, b + 31, 62);
         text(a + 65, b + 31, k.name, 19, enabled ? cream : dim, 'left', true);
         text(a + 223, b + 31, k.cost, 20, enabled ? gold : dim, 'right', true);
       }
-      wrap(l, y + 446, 492, towers[focus].info);
-      text(l, y + 548, describe(stats(focus)), 17, gold, 'left', false, 492);
+      wrap(l, y + 446, 492, towers[previewForm].info);
+      details(stats(previewForm), 520);
     } else {
       wrap(l, y + 130, 490, kind.info, 21);
       caption(l, y + 254, 'Current');
-      text(l, y + 289, describe(t), 18, cream, 'left', true, 492);
-      if (run.haste(t) && !t.haste) text(l, y + 326, 'Beacon bonus   +' + percent(run.haste(t)), 19, gold);
+      details(t, 286);
+      const bonus = run.haste(t);
+      if (bonus) text(l, y + 342, 'Beacon bonus   +' + percent(bonus), 18, gold);
       const cost = run.price(t.id, t.type);
       if (isFinite(cost)) {
-        caption(l, y + 400, 'Next level');
-        text(l, y + 436, describe(stats(t.type, t.level + 1)), 18, cream, 'left', true, 492);
+        caption(l, y + 384, upgradeLabel(t));
+        details(stats(t.type, t.level + 1), 416);
         button(
           l,
           y + 480,
@@ -635,14 +648,7 @@
         let right = r;
         for (const [id, n] of Object.entries(p.resist)) {
           if (+id > run.map.forms) continue;
-          text(
-            right,
-            b + 36,
-            towers[id].name + (+id === 6 ? ' slow' : '') + ' −' + percent(n),
-            17,
-            red,
-            'right'
-          );
+          text(right, b + 36, towers[id].name + ' −' + percent(n), 17, red, 'right');
           screen.sprite(+id, right - 173, b + 36, 48);
           right -= 212;
         }
@@ -655,7 +661,7 @@
         ],
         [
           'Grow your towers',
-          'Click a bud to choose its permanent form. Upgrade it four times. Towers can shoot across other towers.',
+          'Click a bud to choose a permanent form. Levels 3 and 5 strengthen its special skill.',
         ],
         [
           'Protect the nest',
@@ -777,7 +783,11 @@
     }
     const t = run.plants.get(hover);
     if (t)
-      message = towers[t.type].name + (t.type ? '   ·   Level ' + (t.level + 1) : '') + '     ' + describe(t);
+      message =
+        towers[t.type].name +
+        (t.type ? '   ·   Level ' + (t.level + 1) : '') +
+        '     ' +
+        describe(t).join(' · ');
     if (message) {
       const w = Math.min(900, message.length * 11 + 60);
       box((1672 - w) / 2, 103, w, 44, '#07130ff5', edge);
@@ -800,7 +810,7 @@
     const motion = run.phase === 'pause' ? 0 : dt * (run.phase === 'fight' ? speed : 1);
     simulate(motion);
     if (dirty) {
-      forest.paint(run, hover, selected);
+      forest.paint(run, hover, selected, previewForm);
       dirty = false;
     }
     screen.overlay(board);

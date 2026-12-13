@@ -1,9 +1,34 @@
 // A run owns all mutable rules. Rendering observes it and consumes optional effects.
 const Thornkeep = ((data) => {
-  const { gate, towers, upgradeCosts, stats, neighbors, x, y, width, height } = data;
+  const { gate, towers, upgradeCosts, stats, neighbors, surrounding, x, y, width, height } = data;
   const step = 1 / 30;
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const position = (id) => ({ x: x(id), y: y(id) });
+  const leader = (a, b) => (a.left <= b.left ? a : b);
+
+  // Only the center of the burst has to be in reach. Frost favors fresh targets.
+  function groupTarget(t, near, enemies) {
+    let best = near[0],
+      most = -1;
+    for (const center of near) {
+      let count = 0;
+      for (const e of enemies) {
+        if (e.life <= 0 || distance(center, e) > t.blast) continue;
+        if (!t.slow || !e.slowTime) count++;
+      }
+      if (count > most || (count === most && center.left < best.left)) {
+        best = center;
+        most = count;
+      }
+    }
+    return best;
+  }
+
+  // Grid coordinates denote tile centers. The outer edge is half a tile farther.
+  function edgeDistance(pos, direction, size) {
+    if (!direction) return Infinity;
+    return ((direction > 0 ? size : 0) - 0.5 - pos) / direction;
+  }
 
   // Reverse flood fill gives every entrance the same shortest-path tree.
   // Choose one deterministic successor per square, so merged routes stay merged.
@@ -173,38 +198,66 @@ const Thornkeep = ((data) => {
           venom: 0,
           poisonTime: 0,
           slow: 0,
+          slowTime: 0,
           hit: 0,
         })
       );
     }
     haste(t) {
+      if (t.haste) return 0;
       let best = 0;
-      for (const id of neighbors[t.id]) best = Math.max(best, this.plants.get(id)?.haste || 0);
+      for (const id of surrounding[t.id]) best = Math.max(best, this.plants.get(id)?.haste || 0);
       return best;
     }
-    strike(e, amount, type) {
+    strike(e, amount, type, bloom = null) {
       if (e.life <= 0) return;
       e.life -= amount * (1 - (e.resist[type] || 0));
       e.hit = 0.11;
       if (e.life > 0) return;
       this.gold += e.bounty;
       this.emit('kill', e, null, e.bounty);
-      let bloom = null;
+      // A chain carries its original Bloom unless a stronger one covers the kill.
       for (const t of this.plants.values()) {
         if (t.burst && (!bloom || t.burst > bloom.burst) && distance(t, e) <= t.range) bloom = t;
       }
-      if (bloom) this.blast(e, bloom.blast, bloom.burst, 7);
+      if (bloom) this.blast(e, bloom);
     }
-    blast(point, radius, damage, type) {
-      this.emit(type === 7 ? 'bloom' : 'blast', point, null, radius);
-      for (const e of this.enemies)
-        if (e.life > 0 && distance(e, point) <= radius) this.strike(e, damage, type);
+    blast(point, attack) {
+      const { type, blast, damage, burst } = attack;
+      this.emit(burst ? 'bloom' : attack.slow ? 'frost' : 'blast', point, null, blast);
+      for (const e of this.enemies) {
+        if (e.life <= 0 || distance(e, point) > blast) continue;
+        if (attack.slow) {
+          const slow = attack.slow * (1 - (e.resist[type] || 0));
+          if (slow > 0 && slow >= e.slow) {
+            e.slow = slow;
+            e.slowTime = attack.duration;
+          }
+        }
+        this.strike(e, burst || damage, type, burst ? attack : null);
+      }
+    }
+    beam(t, target, enemies) {
+      const len = distance(t, target);
+      const dx = (target.x - t.x) / len,
+        dy = (target.y - t.y) / len;
+      const reach = Math.min(edgeDistance(t.x, dx, width), edgeDistance(t.y, dy, height));
+      this.emit('beam', t, { x: t.x + dx * reach, y: t.y + dy * reach }, t.beamWidth);
+      for (const e of enemies) {
+        const u = e.x - t.x,
+          v = e.y - t.y;
+        if (u * dx + v * dy >= 0 && Math.abs(dx * v - dy * u) <= t.beamWidth / 2) this.strike(e, t.damage, 4);
+      }
+    }
+    shot(t, target, damage = t.damage) {
+      this.emit('shot', t, target, t.type);
+      this.strike(target, damage, t.type);
     }
     fire(t, dt) {
       if (t.type === 8) return;
       if (t.type === 2) {
         if (t.lock && (t.lock.life <= 0 || distance(t.lock, t) > t.range)) t.lock = null;
-        if (t.lock) t.charge += dt;
+        t.charge = t.lock ? Math.min(1, t.charge + dt / 3) : 0;
       }
       t.cd -= dt * (1 + this.haste(t));
       if (t.cd > 0) return;
@@ -214,50 +267,48 @@ const Thornkeep = ((data) => {
         return;
       }
       t.cd += 1 / t.rate;
-      let target = near.reduce((a, b) => (a.left <= b.left ? a : b));
       if (t.type === 2) {
-        if (!t.lock) {
-          t.lock = near.reduce((a, b) => (a.life >= b.life ? a : b));
-          t.charge = 0;
-        }
-        this.emit('focus', t, t.lock);
-        this.strike(t.lock, t.damage * (1 + (t.max - 1) * Math.min(t.charge / 3, 1)), 2);
+        if (!t.lock) t.lock = near.reduce((a, b) => (a.life >= b.life ? a : b));
+        this.emit('focus', t, t.lock, t.charge);
+        this.strike(t.lock, t.damage * (1 + (t.max - 1) * t.charge), 2);
       } else if (t.type === 3) {
-        let max = 0;
-        for (const candidate of near) {
-          const count = near.filter((e) => distance(candidate, e) <= t.blast).length;
-          if (count > max) {
-            target = candidate;
-            max = count;
-          }
-        }
+        const target = groupTarget(t, near, this.enemies);
         // Capture the point now. A faster pack may run clear before impact.
-        const shell = { x: target.x, y: target.y, damage: t.damage, radius: t.blast, delay: 0.65 };
+        const shell = {
+          x: target.x,
+          y: target.y,
+          type: t.type,
+          damage: t.damage,
+          blast: t.blast,
+          delay: 0.65,
+        };
         this.shells.push(shell);
         this.emit('shell', t, shell);
       } else if (t.type === 4) {
-        const len = distance(t, target);
-        const dx = (target.x - t.x) / len,
-          dy = (target.y - t.y) / len;
-        this.emit('beam', t, { x: t.x + dx * t.range, y: t.y + dy * t.range });
-        for (const e of near) {
-          const u = e.x - t.x,
-            v = e.y - t.y;
-          if (u * dx + v * dy >= 0 && Math.abs(dx * v - dy * u) <= 0.42) this.strike(e, t.damage, 4);
-        }
-      } else {
-        if (t.type === 5) {
-          target = near.reduce((a, b) => (a.poisonTime <= b.poisonTime ? a : b));
-          if (t.dot >= target.venom || target.poisonTime <= 0) {
-            target.poisonTime = t.duration;
-            target.venom = t.dot;
-          }
-        }
+        this.beam(t, near.reduce(leader), near);
+      } else if (t.type === 5) {
+        const target = near.reduce((a, b) => (a.poisonTime <= b.poisonTime ? a : b));
+        const remaining = target.venom * target.poisonTime;
+        if (remaining > 0) this.emit('venom', target);
+        target.poisonTime = t.duration;
+        target.venom = t.dot;
+        this.shot(t, target, t.damage + remaining);
+      } else if (t.type === 6) {
+        const target = groupTarget(t, near, this.enemies);
         this.emit('shot', t, target, t.type);
-        this.strike(target, t.damage, t.type);
+        this.blast(target, t);
+      } else {
+        let target = near.reduce(leader);
+        this.shot(t, target);
+        for (let left = t.followUps || 0; left > 0 && target.life <= 0; left--) {
+          const survivors = near.filter((e) => e.life > 0);
+          if (!survivors.length) break;
+          target = survivors.reduce(leader);
+          this.shot(t, target);
+        }
       }
     }
-    move(e, dt, frost) {
+    move(e, dt) {
       if (e.life <= 0) return;
       e.hit = Math.max(0, e.hit - dt);
       if (e.poisonTime > 0) {
@@ -265,10 +316,10 @@ const Thornkeep = ((data) => {
         e.poisonTime = Math.max(0, e.poisonTime - dt);
         if (e.life <= 0) return;
       }
-      e.slow = 0;
-      for (const t of frost) if (distance(t, e) <= t.range) e.slow = Math.max(e.slow, t.slow);
-      e.slow *= 1 - (e.resist[6] || 0);
-      e.walked += dt * e.speed * (1 - e.slow);
+      const slowed = Math.min(dt, e.slowTime);
+      e.walked += e.speed * (dt - slowed * e.slow);
+      e.slowTime -= slowed;
+      if (e.slowTime <= 0) e.slow = 0;
       e.left = e.path.length - 1 - e.walked;
       if (e.left <= 0) {
         this.hp = Math.max(0, this.hp - e.harm);
@@ -291,15 +342,14 @@ const Thornkeep = ((data) => {
       const queue = this.wave.wave;
       while (this.spawned < queue.length && queue[this.spawned].time <= this.elapsed)
         this.spawn(queue[this.spawned++]);
-      const frost = Array.from(this.plants.values()).filter((t) => t.slow);
-      for (const e of this.enemies) this.move(e, step, frost);
+      for (const e of this.enemies) this.move(e, step);
       if (!this.hp) {
         this.phase = 'lost';
         return;
       }
       for (const s of this.shells) {
         s.delay -= step;
-        if (s.delay <= 0) this.blast(s, s.radius, s.damage, 3);
+        if (s.delay <= 0) this.blast(s, s);
       }
       this.shells = this.shells.filter((s) => s.delay > 0);
       for (const t of this.plants.values()) this.fire(t, step);
