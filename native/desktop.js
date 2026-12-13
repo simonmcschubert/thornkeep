@@ -2,7 +2,8 @@
 // its exact hit area for the next pointer event, in artwork coordinates.
 (() => {
   'use strict';
-  const { Run, maps, towers, x, y, stats, step, gate, cell } = Thornkeep;
+  const { Run, maps, towers, x, y, stats, step, gate, cell, difficulties, normal, difficultyNamed } =
+    Thornkeep;
   const forest = createForest(board, screen, trail);
   const gold = '#ffdb91',
     cream = '#fff4db',
@@ -14,8 +15,9 @@
     red = '#ff9878';
   const pad = (n) => String(n).padStart(2, '0');
   const percent = (n) => Math.round(n * 100) + '%';
-  const score = (i) => Number(desktop.setting('score/' + i, '0'));
-  const unlocked = (i) => i === 0 || score(i - 1) > 0;
+  const scoreKey = (i, mode) => 'score/' + (mode === normal ? '' : mode.name + '/') + i;
+  const score = (i, mode) => Number(desktop.setting(scoreKey(i, mode), '0'));
+  const unlocked = (i) => i === 0 || difficulties.some((mode) => score(i - 1, mode) > 0);
   let run,
     speed = 1,
     elapsed = 0,
@@ -24,9 +26,12 @@
   let selected = -1,
     hover = -1,
     dirty = true,
+    home = true,
+    menuIndex = 0,
     panel = '',
     forecast = 0,
-    destination = 0;
+    destination = 0,
+    difficulty = normal;
   let mouseX = -1,
     mouseY = -1,
     height = 941,
@@ -93,35 +98,57 @@
     hover = -1;
     dirty = true;
   }
-  function load(id) {
+  function load(id, mode = run?.difficulty || normal) {
     if (!maps[id] || !unlocked(id)) id = 0;
-    if (desktop.ready() && desktop.restart(id)) return;
-    run = new Run(id, event);
+    if (desktop.ready() && desktop.restart(id, mode.name)) return;
+    run = new Run(id, event, mode);
     elapsed = 0;
     forest.clear();
+    home = false;
+    targets = [];
     panel = '';
     notice = '';
     select(-1);
   }
   function fresh() {
-    return run.phase === 'plan' && !run.waveIndex && !run.plants.size && !run.history.length;
+    return !run || (run.phase === 'plan' && !run.waveIndex && !run.plants.size && !run.history.length);
   }
   function blur() {
-    if (run.phase === 'fight') {
+    if (run?.phase === 'fight') {
       run.pause();
       dirty = true;
     }
   }
   function show(name) {
     blur();
+    targets = [];
     panel = name;
     select(-1);
-    forecast = run.waveIndex;
+    if (name === 'forecast') forecast = run.waveIndex;
+    if (name === 'maps') {
+      destination = run?.mapId || 0;
+      difficulty = run?.difficulty || normal;
+    }
   }
-  function requestMap(id) {
-    if (fresh() || run.phase === 'won' || run.phase === 'lost') load(id);
+  function menu() {
+    show('');
+    home = true;
+    menuIndex = 0;
+  }
+  function back() {
+    if (panel === 'confirm') home = false;
+    if (panel) show('');
+    else if (home && run) {
+      home = false;
+      targets = [];
+    } else if (!home && selected !== -1) select(-1);
+    else if (!home) menu();
+  }
+  function requestMap(id, mode) {
+    if (fresh() || run.phase === 'won' || run.phase === 'lost') load(id, mode);
     else {
       destination = id;
+      difficulty = mode;
       show('confirm');
     }
   }
@@ -149,7 +176,8 @@
       tone(659);
     } else {
       if (run.phase === 'won') {
-        desktop.store('score/' + run.mapId, String(Math.max(run.hp, score(run.mapId))));
+        const best = Math.max(run.hp, score(run.mapId, run.difficulty));
+        desktop.store(scoreKey(run.mapId, run.difficulty), String(best));
         tone(784);
       }
       show('results');
@@ -185,19 +213,31 @@
     tone(490);
   }
   function key(k) {
-    if (k === 'escape') {
-      if (panel) panel = '';
-      else select(-1);
-      return;
-    }
+    if (k === 'escape') return back();
     if (k === 'f') desktop.fullscreen();
     if (k === 'm') mute();
+    if (panel === 'maps') {
+      const next = destination + (k === 'down' ? 1 : k === 'up' ? -1 : 0);
+      if (maps[next] && unlocked(next)) destination = next;
+      const index = difficulties.indexOf(difficulty);
+      if (k === 'left' && index > 0) difficulty = difficulties[index - 1];
+      if (k === 'right' && index + 1 < difficulties.length) difficulty = difficulties[index + 1];
+      if (k === 'enter') requestMap(destination, difficulty);
+      return;
+    }
     if (panel) return;
+    if (k === '?') show('help');
+    if (home) {
+      const items = menuItems();
+      if (k === 'down') menuIndex = (menuIndex + 1) % items.length;
+      if (k === 'up') menuIndex = (menuIndex + items.length - 1) % items.length;
+      if (k === 'enter') items[menuIndex][1]();
+      return;
+    }
     if (k === ' ') advance();
     if (['1', '2', '4'].includes(k)) speed = Number(k);
     if (k === 'z') undo();
     if (k === 'w') show('forecast');
-    if (k === '?') show('help');
   }
   function pointer(px, py, click) {
     mouseX = px;
@@ -206,16 +246,17 @@
       .slice()
       .reverse()
       .find((a) => inside(a.x, a.y, a.w, a.h));
-    const at = hit || panel ? -1 : forest.pick(px, py - (height - 941) / 2);
+    const at = hit || panel || home ? -1 : forest.pick(px, py - (height - 941) / 2);
     if (at !== hover) {
       hover = at;
       dirty = true;
     }
     if (hit) {
+      if (home && !panel) menuIndex = targets.indexOf(hit);
       if (click && hit.action) hit.action();
       return !!hit.action;
     }
-    if (panel) return false;
+    if (panel || home) return false;
     const tower = run.plants.has(at);
     const plan = run.phase === 'plan' && run.previews.has(at);
     if (click) {
@@ -253,7 +294,7 @@
     screen.rect(0, bottom, 1672, 1, '#b495565c');
     screen.sprite(0, 48, 45, 73);
     title(91, 34, 'Thornkeep', 34);
-    caption(93, 68, 'The Last Moth');
+    text(93, 68, run.difficulty.name, 18, gold, 'left', true);
     button(
       315,
       20,
@@ -264,11 +305,12 @@
       'normal',
       21
     );
-    caption(668, 32, 'Nest');
-    text(668, 62, run.hp + '%', 26, run.hp < 36 ? red : cream, 'left', true);
-    caption(813, 32, 'Gold');
-    text(813, 62, run.gold, 26, gold, 'left', true);
-    button(1014, 22, 121, 50, 'Restart', () => requestMap(run.mapId));
+    caption(634, 32, 'Nest');
+    text(634, 62, run.hp + '%', 26, run.hp < 36 ? red : cream, 'left', true);
+    caption(757, 32, 'Gold');
+    text(757, 62, run.gold, 26, gold, 'left', true);
+    button(896, 22, 108, 50, 'Menu', menu);
+    button(1014, 22, 121, 50, 'Restart', () => requestMap(run.mapId, run.difficulty));
     button(1145, 22, 116, 50, sound ? 'Sound on' : 'Muted', mute);
     button(1271, 22, 136, 50, 'Fullscreen', () => desktop.fullscreen());
     button(1417, 22, 130, 50, 'Settings', () => show('settings'));
@@ -392,58 +434,175 @@
         }
       );
   }
+  function menuItems() {
+    const items = [
+      ['Campaign', () => show('maps')],
+      ['Settings', () => show('settings')],
+      ['Help', () => show('help')],
+    ];
+    if (run) items.unshift(['Back to game', back]);
+    return items;
+  }
+  function titleScreen() {
+    const cx = 836,
+      cy = height / 2;
+    screen.glow(cx, cy, 720, '#01110ef2');
+    screen.glow(cx, cy + 120, 525, '#020f0cd4');
+    const crest = cy - 310;
+    screen.glow(cx, crest, 120, '#ffb6483a');
+    // Mirror the gold veins on the two wings.
+    for (const sign of [-1, 1]) {
+      const wing = (points) =>
+        screen.line(
+          points.map(([u, v]) => [cx + sign * u, crest + v]),
+          gold,
+          2.5
+        );
+      wing([
+        [0, -4],
+        [24, -23],
+        [51, -29],
+        [80, -26],
+        [57, -1],
+        [27, 8],
+        [5, 6],
+      ]);
+      wing([
+        [4, 0],
+        [42, -13],
+        [80, -26],
+      ]);
+      wing([
+        [33, 7],
+        [38, 21],
+        [23, 41],
+        [22, 24],
+        [5, 9],
+      ]);
+      wing([
+        [2, -7],
+        [7, -24],
+        [18, -36],
+      ]);
+      screen.oval(cx + sign * 47, crest - 5, 3, 3, gold);
+      screen.line(
+        [
+          [cx + sign * 183, cy - 88],
+          [cx + sign * 316, cy - 88],
+        ],
+        '#ffda8b99',
+        1.5
+      );
+      screen.oval(cx + sign * 183, cy - 88, 3, 3, gold);
+    }
+    screen.oval(cx, crest + 5, 4, 18, cream);
+    text(cx, cy - 190, 'T H O R N K E E P', 112, cream, 'center', false, 0, true);
+    text(cx, cy - 88, 'T H E   L A S T   M O T H', 22, gold, 'center', true);
+    const items = menuItems();
+    const top = cy + (run ? -16 : 12);
+    items.forEach(([label, action], i) => {
+      const y = top + i * 104;
+      area(cx - 226, y, 452, 82, action);
+      const focus = i === menuIndex;
+      if (focus) screen.glow(cx, y + 41, 280, '#ffbb382e');
+      box(cx - 226, y, 452, 82, focus ? gold : '#081c19ed', focus ? cream : '#99845a', 5);
+      if (focus) screen.outline(cx - 220, y + 6, 440, 70, '#9d6b31', 1.5);
+      text(cx, y + 40, label, 36, focus ? dark : cream, 'center', false, 0, true);
+      if (focus) {
+        for (const sign of [-1, 1]) {
+          const x = cx + sign * 254;
+          screen.line(
+            [
+              [x - 10, y + 41],
+              [x, y + 32],
+              [x + 10, y + 41],
+              [x, y + 50],
+              [x - 10, y + 41],
+            ],
+            gold,
+            2
+          );
+          screen.oval(x, y + 41, 3, 3, gold);
+        }
+      }
+    });
+  }
+  function campaign(l, y) {
+    text(l, y + 137, 'Survive 20 waves on any difficulty to unlock the next clearing.', 21, pale);
+    maps.forEach((map, i) => {
+      const b = y + 181 + 93 * i,
+        allowed = unlocked(i),
+        active = i === destination;
+      const over = area(l, b, 540, 81, allowed ? () => (destination = i) : null);
+      box(l, b, 540, 81, active ? '#3b3625' : over && allowed ? moss : '#10231e', active ? gold : edge);
+      text(l + 24, b + 40, pad(i + 1), 22, allowed ? gold : dim);
+      text(l + 85, b + 28, map.name, 23, allowed ? cream : pale, 'left', true);
+      const count = map.entrances.length;
+      text(
+        l + 85,
+        b + 57,
+        count + (count > 1 ? ' entrances' : ' entrance') + '   ·   ' + map.forms + ' forms',
+        18,
+        pale
+      );
+      const best = score(i, difficulty);
+      text(
+        l + 516,
+        b + 40,
+        !allowed ? 'Locked' : best ? 'Best ' + best + '%' : active ? 'Selected' : 'Open',
+        19,
+        allowed ? gold : dim,
+        'right'
+      );
+    });
+    const right = l + 580;
+    previewMap(screen, maps[destination], right, y + 181);
+    screen.outline(right, y + 181, 500, 260, edge, 1.5);
+    caption(right, y + 487, 'Difficulty');
+    text(right + 500, y + 487, difficulty.health + '% enemy health', 19, gold, 'right');
+    difficulties.forEach((mode, i) =>
+      button(
+        right + 127 * i,
+        y + 516,
+        119,
+        62,
+        mode.name,
+        () => (difficulty = mode),
+        mode === difficulty ? 'active' : 'normal',
+        20
+      )
+    );
+    text(right + 250, y + 622, maps[destination].name + '   ·   ' + difficulty.name, 22, cream, 'center');
+    button(right, y + 657, 500, 70, 'Start map', () => requestMap(destination, difficulty), 'primary', 25);
+  }
   function modal() {
-    const w = panel === 'forecast' ? 1040 : 790;
-    const h = { maps: 736, forecast: 720, settings: 544, help: 612, confirm: 318, results: 388 }[panel];
+    const w = panel === 'maps' ? 1152 : panel === 'forecast' ? 1040 : 790;
+    const h = { maps: 764, forecast: 720, settings: 544, help: 612, confirm: 318, results: 388 }[panel];
     const x = (1672 - w) / 2,
       y = (height - h) / 2,
       l = x + 36,
       r = x + w - 36;
-    const won = run.phase === 'won';
+    const won = run?.phase === 'won';
     targets = [];
     screen.rect(0, 0, 1672, height, '#000806bb');
     box(x, y, w, h, '#091915fc', '#967e50', 20);
     const heading = {
       maps: 'Campaign',
       forecast: 'Wave forecast',
-      settings: 'Game updates',
+      settings: 'Settings',
       help: 'Protect the eggs',
-      confirm: destination === run.mapId ? 'Restart this map?' : 'Enter ' + maps[destination].name + '?',
+      confirm: destination === run?.mapId ? 'Restart this map?' : 'Enter ' + maps[destination].name + '?',
       results: won ? (run.hp === 100 ? 'A perfect defense' : 'The eggs are safe') : 'The nest has fallen',
     }[panel];
-    caption(l, y + 36, panel === 'settings' ? 'Settings' : panel === 'maps' ? 'The Last Moth' : run.map.name);
+    caption(
+      l,
+      y + 36,
+      home || panel === 'maps' ? 'The Last Moth' : run.map.name + '   ·   ' + run.difficulty.name
+    );
     title(l, y + 82, heading, 41);
-    button(r - 48, y + 28, 48, 48, '×', () => (panel = ''), 'normal', 27);
-    if (panel === 'maps') {
-      text(l, y + 143, 'Finish twenty waves to unlock the next clearing.', 20, pale);
-      maps.forEach((map, i) => {
-        const b = y + 179 + 88 * i,
-          allowed = unlocked(i);
-        const over = area(l, b, w - 72, 77, allowed ? () => requestMap(i) : null);
-        box(l, b, w - 72, 77, over && allowed ? moss : '#10231e', i === run.mapId ? gold : edge);
-        text(l + 23, b + 37, pad(i + 1), 22, gold);
-        text(l + 92, b + 27, map.name, 22, allowed ? cream : dim, 'left', true);
-        text(
-          l + 92,
-          b + 55,
-          map.entrances.length +
-            (map.entrances.length > 1 ? ' entrances' : ' entrance') +
-            '    ·    ' +
-            map.forms +
-            ' forms',
-          17,
-          pale
-        );
-        text(
-          r - 22,
-          b + 38,
-          !allowed ? 'Locked' : score(i) ? 'Best ' + score(i) + '%' : i === run.mapId ? 'Current' : 'Open',
-          20,
-          allowed ? gold : dim,
-          'right'
-        );
-      });
-    } else if (panel === 'forecast') {
+    button(r - 48, y + 28, 48, 48, '×', back, 'normal', 27);
+    if (panel === 'maps') campaign(l, y);
+    else if (panel === 'forecast') {
       run.map.waves.forEach((wave, i) =>
         button(
           l + (i % 10) * 97,
@@ -520,7 +679,7 @@
       );
       text(l, y + 575, 'F   Fullscreen       M   Sound       Esc   Close       ?   Help', 18, cream);
     } else if (panel === 'settings') {
-      text(l, y + 144, 'Linux   ·   ' + desktop.version(), 21, pale);
+      text(l, y + 144, 'Game updates   ·   Linux   ·   ' + desktop.version(), 21, pale);
       const busy = desktop.updating(),
         ready = desktop.ready();
       ['stable', 'experimental'].forEach((value, i) =>
@@ -549,7 +708,8 @@
           : 'Build and install the latest code on main. This needs Git and the build tools listed in the README.'
       );
       wrap(l, y + 365, w - 72, desktop.status(), 19, gold);
-      button(l, y + 449, 300, 58, sound ? 'Sound on' : 'Sound off', mute);
+      button(l, y + 449, 190, 58, sound ? 'Sound on' : 'Sound off', mute);
+      button(l + 204, y + 449, 190, 58, 'Fullscreen', () => desktop.fullscreen());
       button(
         r - 300,
         y + 449,
@@ -562,14 +722,14 @@
       );
     } else if (panel === 'confirm') {
       text(l, y + 151, 'This ends the current run. Your best scores stay saved.', 21, pale);
-      button(l, y + 216, 300, 62, 'Keep playing', () => (panel = ''));
+      button(l, y + 216, 300, 62, 'Keep playing', back);
       button(
         r - 300,
         y + 216,
         300,
         62,
         destination === run.mapId ? 'Restart' : 'Change map',
-        () => load(destination),
+        () => load(destination, difficulty),
         'primary'
       );
     } else {
@@ -577,7 +737,9 @@
       text(
         l,
         y + 234,
-        won ? 'Personal best   ·   ' + score(run.mapId) + '%' : 'Try a new bend or a different combination.',
+        won
+          ? 'Personal best   ·   ' + score(run.mapId, run.difficulty) + '%'
+          : 'Try a new bend or a different combination.',
         21,
         pale
       );
@@ -625,7 +787,16 @@
   function frame(dt, h) {
     time += dt;
     height = h;
-    if (desktop.ready() && fresh() && desktop.restart(run.mapId)) return false;
+    if (desktop.ready() && fresh() && desktop.restart(home ? -1 : run.mapId, run?.difficulty.name || ''))
+      return false;
+    targets = [];
+    if (home) {
+      forest.ambience(time);
+      screen.translate(0, -(height - 941) / 2);
+      if (panel) modal();
+      else titleScreen();
+      return false;
+    }
     const motion = run.phase === 'pause' ? 0 : dt * (run.phase === 'fight' ? speed : 1);
     simulate(motion);
     if (dirty) {
@@ -635,7 +806,6 @@
     screen.overlay(board);
     forest.frame(run, time, motion);
     screen.translate(0, -(height - 941) / 2);
-    targets = [];
     hud();
     if (run.plants.has(selected)) inspector(run.plants.get(selected));
     if (panel) modal();
@@ -657,5 +827,14 @@
     if (run.waveIndex !== 1 || run.hp !== 100 || run.gold !== 26) throw Error('Unexpected wave result');
     show('forecast');
   }
-  return { load, frame, key, pointer, blur, check, checkPause, updates: () => show('settings') };
+  return {
+    load: (id, name) => load(id, difficultyNamed(name)),
+    frame,
+    key,
+    pointer,
+    blur,
+    check,
+    checkPause,
+    updates: () => show('settings'),
+  };
 })();

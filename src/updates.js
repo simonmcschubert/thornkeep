@@ -122,33 +122,34 @@ const Updates = ((bundle) => {
     return true;
   }
 
-  // Carry only the chosen map across a version change, never live simulation data.
-  function applyPending(mapId) {
+  // Carry the chosen map and mode across a version change, never live simulation data.
+  function applyPending(mapId, difficulty) {
     if (!pending) return false;
     try {
-      host.sessionStorage.setItem(mapKey, String(mapId));
+      if (mapId != null) host.sessionStorage.setItem(mapKey, JSON.stringify({ mapId, difficulty }));
     } catch {
-      /* Without session storage a fresh game opens on the first map. */
+      /* Without session storage the game opens at the main menu. */
     }
     host.location.reload();
     return true;
   }
 
-  function initialMap() {
+  function initialRun() {
     try {
-      const id = Number(host.sessionStorage.getItem(mapKey));
+      const start = JSON.parse(host.sessionStorage.getItem(mapKey));
       host.sessionStorage.removeItem(mapKey);
-      return id;
+      return Number.isInteger(start) ? { mapId: start } : start;
     } catch {
-      return 0;
+      return null;
     }
   }
 
-  function settings(modal, canRestart, mapId) {
+  function settings(modal, canRestart, restart) {
     modal(
+      'Thornkeep',
       'Settings',
-      'Game updates',
-      '<p id="installed"></p><div class="channels" role="group" aria-label="Update channel">' +
+      '<div class="actions"><button id="audio"></button><button id="display">Fullscreen</button></div>' +
+        '<hr><small>Game updates</small><p id="installed"></p><div class="channels" role="group" aria-label="Update channel">' +
         '<button data-channel="stable">Stable<em>Published releases</em></button>' +
         '<button data-channel="experimental">Experimental<em>Latest on main</em></button></div>' +
         '<p>Updates stay in this browser. Keep opening the same game file. Your scores are preserved.</p>' +
@@ -174,7 +175,7 @@ const Updates = ((bundle) => {
     function finish(text) {
       pending = true;
       message = text + ' It will open on your next run.';
-      if (canRestart() && $('update-state')) applyPending(mapId());
+      if (canRestart() && $('update-state')) restart();
     }
     for (const button of options)
       button.onclick = () => {
@@ -234,6 +235,6 @@ const Updates = ((bundle) => {
     refresh();
   }
 
-  return { resolve, download, launch, settings, applyPending, initialMap };
+  return { resolve, download, launch, settings, applyPending, initialRun };
 })(typeof module !== 'undefined' ? require('./bundle.js') : Bundle);
 if (typeof module !== 'undefined') module.exports = Updates;

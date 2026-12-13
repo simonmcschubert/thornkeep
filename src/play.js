@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   if (Updates.launch()) return;
-  const { Run, maps, towers, stats, step, x, y, gate } = Thornkeep;
+  const { Run, maps, towers, stats, step, x, y, gate, difficulties, normal, difficultyNamed } = Thornkeep;
   const $ = (id) => document.getElementById(id);
   const icon = (name) => '<svg aria-hidden="true"><use href="#' + name + '"/></svg>';
   const coin = (amount) => '<span class="price">' + icon('coin') + amount + '</span>';
@@ -18,18 +18,25 @@
     card = $('inspector'),
     ground = $('ground');
   const Forest = browserForest(ground, $('action'), $('grove'));
-  const saveKey = 'thornkeep.records.v1';
-  let scores = maps.map(() => 0),
-    saved = true;
-  try {
-    const found = JSON.parse(localStorage.getItem(saveKey));
-    if (Array.isArray(found))
-      scores = scores.map((_, i) =>
-        Number.isInteger(found[i]) && found[i] > 0 && found[i] <= 100 ? found[i] : 0
-      );
-  } catch {
-    saved = false;
+  const saveKey = (mode) => 'thornkeep.records.v1' + (mode === normal ? '' : '.' + mode.name);
+  const scores = new Map();
+  let saved = true;
+  for (const mode of difficulties) {
+    let found;
+    try {
+      found = JSON.parse(localStorage.getItem(saveKey(mode)));
+    } catch {
+      saved = false;
+    }
+    scores.set(
+      mode,
+      maps.map((_, i) =>
+        Array.isArray(found) && Number.isInteger(found[i]) && found[i] > 0 && found[i] <= 100 ? found[i] : 0
+      )
+    );
   }
+  const unlocked = (i) => i === 0 || difficulties.some((mode) => scores.get(mode)[i - 1] > 0);
+  const atMenu = () => !$('menu').hidden;
   let run,
     speed = 1,
     selected = -1,
@@ -100,7 +107,7 @@
   }
 
   function paint() {
-    Forest.paint(run, hover, selected);
+    if (run) Forest.paint(run, hover, selected);
   }
   function wallet() {
     $('gold').textContent = run.gold;
@@ -113,7 +120,8 @@
   function hud() {
     const planning = run.phase === 'plan',
       paused = run.phase === 'pause';
-    $('maps').querySelector('span').textContent = run.mapId + 1 + ' · ' + run.map.name;
+    $('map-name').textContent = run.mapId + 1 + ' · ' + run.map.name;
+    $('mode').textContent = run.difficulty.name;
     $('phase').textContent = {
       plan: 'Planning',
       fight: 'In flight',
@@ -338,16 +346,27 @@
     }
   };
 
-  function load(id) {
-    if (Updates.applyPending(id)) return;
+  function showMenu(visible) {
+    if (run?.phase === 'fight') advance();
+    clearHover();
+    if (selected !== -1) inspect(-1);
+    notify('');
+    $('menu').hidden = !visible;
+    $('return').hidden = !run;
+    document.querySelector('main').classList.toggle('home', visible);
+    if (visible) $(run ? 'return' : 'campaign').focus();
+  }
+  $('home').onclick = () => showMenu(true);
+  $('return').onclick = () => showMenu(false);
+  function load(id, mode = run?.difficulty || normal) {
+    if (Updates.applyPending(id, mode.name)) return;
     if (panel.open) panel.close();
-    run = new Run(id, event);
+    run = new Run(id, event, mode);
+    showMenu(false);
     accumulator = 0;
     last = performance.now();
     Forest.clear();
-    clearHover();
     inspect(-1);
-    notify('');
     hud();
   }
   function advance() {
@@ -376,10 +395,26 @@
   $('speeds').onclick = (e) => {
     if (e.target.dataset.speed) setSpeed(Number(e.target.dataset.speed));
   };
-  $('sound').onclick = () => {
-    sound = !sound;
+  function soundLabel() {
     $('sound').innerHTML = icon(sound ? 'sound-on' : 'sound-off');
     $('sound').setAttribute('aria-pressed', String(sound));
+    if ($('audio')) $('audio').textContent = sound ? 'Sound on' : 'Sound off';
+  }
+  const soundKey = 'thornkeep.sound';
+  try {
+    sound = localStorage.getItem(soundKey) !== 'off';
+  } catch {
+    // Audio still works without browser storage.
+  }
+  soundLabel();
+  $('sound').onclick = () => {
+    sound = !sound;
+    soundLabel();
+    try {
+      localStorage.setItem(soundKey, sound ? 'on' : 'off');
+    } catch {
+      // Keep the setting for this session.
+    }
     chime(523);
   };
   $('fullscreen').onclick = async () => {
@@ -392,7 +427,7 @@
   };
 
   function modal(label, title, body, close = true) {
-    if (run.phase === 'fight') advance();
+    if (run?.phase === 'fight') advance();
     clearHover();
     paint();
     panel.innerHTML =
@@ -408,65 +443,118 @@
     panel.scrollTop = 0;
   }
   function campaign() {
+    let id = run?.mapId || 0,
+      mode = run?.difficulty || normal;
     const items = maps
-      .map((m, i) => {
-        const locked = i > 0 && !scores[i - 1];
-        return (
-          '<button class="tile ' +
-          (run.mapId === i ? 'selected' : '') +
-          '" data-map="' +
-          i +
-          '" ' +
-          (locked ? 'disabled' : '') +
-          '>' +
-          '<small>' +
-          pad(i + 1) +
-          '</small><span><b>' +
-          m.name +
-          '</b><em>' +
-          m.entrances.length +
-          (m.entrances.length === 1 ? ' entrance' : ' entrances') +
-          ' · ' +
-          m.forms +
-          ' forms</em></span><span>' +
-          (locked ? 'Locked' : scores[i] ? 'Best ' + scores[i] + '%' : run.mapId === i ? 'Current' : 'Open') +
-          '</span></button>'
-        );
-      })
+      .map(
+        (m, i) => `
+      <button class="tile" data-map="${i}" ${unlocked(i) ? '' : 'disabled'}>
+        <small>${pad(i + 1)}</small>
+        <span><b>${m.name}</b><em>${m.entrances.length} ${m.entrances.length === 1 ? 'entrance' : 'entrances'} · ${m.forms} forms</em></span>
+        <span></span>
+      </button>`
+      )
       .join('');
+    const modes = difficulties.map((d) => `<button data-mode="${d.name}">${d.name}</button>`).join('');
     modal(
       'The Last Moth',
       'Campaign',
-      '<p>Protect the eggs for 20 waves. Any win opens the next clearing. Your best remaining health is your score.</p>' +
-        items +
-        (saved ? '' : '<p>Scores are available only in this session.</p>')
+      `<p>Survive 20 waves on any difficulty to unlock the next clearing.</p>
+      <div class="campaign">
+        <div class="maps">${items}</div>
+        <div class="setup">
+          <canvas id="preview" width="500" height="260" aria-label="Opening routes"></canvas>
+          <div class="row"><small>Difficulty</small><span class="end" id="health-scale"></span></div>
+          <div class="modes" role="group" aria-label="Difficulty">${modes}</div>
+          <div id="selection" aria-live="polite"></div>
+          <button id="begin" class="primary">Start map</button>
+        </div>
+      </div>` + (saved ? '' : '<p>Scores are available only in this session.</p>')
     );
+    function select() {
+      for (const tile of panel.querySelectorAll('[data-map]')) {
+        const i = Number(tile.dataset.map);
+        const best = scores.get(mode)[i];
+        tile.setAttribute('aria-pressed', String(i === id));
+        tile.lastElementChild.textContent = tile.disabled
+          ? 'Locked'
+          : best
+            ? 'Best ' + best + '%'
+            : i === id
+              ? 'Selected'
+              : 'Open';
+      }
+      for (const b of panel.querySelectorAll('[data-mode]'))
+        b.setAttribute('aria-pressed', String(b.dataset.mode === mode.name));
+      $('health-scale').textContent = mode.health + '% enemy health';
+      $('selection').textContent = maps[id].name + ' · ' + mode.name;
+      $('preview').dataset.preview = id;
+      Forest.preview($('preview'), maps[id]);
+    }
+    for (const tile of panel.querySelectorAll('[data-map]'))
+      tile.onclick = () => {
+        id = Number(tile.dataset.map);
+        select();
+      };
+    for (const b of panel.querySelectorAll('[data-mode]'))
+      b.onclick = () => {
+        mode = difficultyNamed(b.dataset.mode);
+        select();
+      };
+    $('begin').onclick = () => confirmMap(id, mode);
+    panel.querySelector('.campaign').onkeydown = (e) => {
+      if (e.key === 'Enter' && e.target.getAttribute('aria-pressed') === 'true') {
+        e.preventDefault();
+        if (!e.repeat) $('begin').click();
+        return;
+      }
+      const step = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      const vertical = e.key === 'ArrowUp' || e.key === 'ArrowDown';
+      const next = vertical
+        ? panel.querySelectorAll('.tile')[id + step]
+        : panel.querySelectorAll('[data-mode]')[difficulties.indexOf(mode) + step];
+      if (next && !next.disabled) {
+        next.focus();
+        next.click();
+      }
+    };
+    select();
+    panel.querySelector('.tile[aria-pressed="true"]').focus({ preventScroll: true });
   }
-  $('maps').onclick = campaign;
+  $('campaign').onclick = $('maps').onclick = campaign;
   function canRestart() {
-    const fresh = run.phase === 'plan' && !run.waveIndex && !run.plants.size && !run.history.length;
+    const fresh = !run || (run.phase === 'plan' && !run.waveIndex && !run.plants.size && !run.history.length);
     return fresh || run.phase === 'won' || run.phase === 'lost';
   }
-  function confirmMap(id) {
+  function confirmMap(id, mode) {
     if (canRestart()) {
-      load(id);
+      load(id, mode);
       return;
     }
     const same = run.mapId === id;
+    showMenu(false);
     modal(
       'Leave this run?',
       same ? 'Restart ' + run.map.name + '?' : 'Enter ' + maps[id].name + '?',
       '<p>This ends the current run. Your best scores stay saved.</p><div class="actions"><button data-dismiss>Keep playing</button>' +
-        '<button class="primary" data-load="' +
-        id +
-        '">' +
+        '<button class="primary" id="replace">' +
         (same ? 'Restart' : 'Change map') +
         '</button></div>'
     );
+    $('replace').onclick = () => load(id, mode);
   }
-  $('again').onclick = () => confirmMap(run.mapId);
-  $('settings').onclick = () => Updates.settings(modal, canRestart, () => run.mapId);
-  $('help').onclick = () =>
+  $('again').onclick = () => confirmMap(run.mapId, run.difficulty);
+  $('preferences-menu').onclick = $('settings').onclick = () => {
+    Updates.settings(modal, canRestart, () =>
+      Updates.applyPending(atMenu() ? null : run.mapId, run?.difficulty.name)
+    );
+    $('audio').onclick = $('sound').onclick;
+    $('display').onclick = $('fullscreen').onclick;
+    soundLabel();
+  };
+  $('guide').onclick = $('help').onclick = () =>
     modal(
       'Thornkeep',
       'Protect the eggs',
@@ -548,8 +636,9 @@
   function results() {
     const won = run.phase === 'won';
     const next = run.mapId + 1;
+    const best = scores.get(run.difficulty)[run.mapId];
     modal(
-      run.map.name + ' · Wave ' + (run.waveIndex + 1),
+      run.map.name + ' · ' + run.difficulty.name + ' · Wave ' + (run.waveIndex + 1),
       won ? (run.hp === 100 ? 'A perfect defense' : 'The eggs are safe') : 'The nest has fallen',
       '<div class="record">' +
         run.hp +
@@ -561,7 +650,7 @@
             : 'You cleared the final map.'
           : 'Start again from the first wave to protect the nest.') +
         '<br>Personal best · ' +
-        (scores[run.mapId] ? scores[run.mapId] + '%' : 'No clear yet') +
+        (best ? best + '%' : 'No clear yet') +
         '</p>' +
         (saved ? '' : '<p>Scores are available only in this session.</p>') +
         '<div class="actions"><button data-campaign>Maps</button><button data-load="' +
@@ -579,24 +668,33 @@
     if (!b) return;
     if (b.hasAttribute('data-dismiss')) panel.close();
     else if (b.hasAttribute('data-campaign')) campaign();
-    else if (b.dataset.map !== undefined) confirmMap(Number(b.dataset.map));
     else if (b.dataset.load !== undefined) load(Number(b.dataset.load));
   };
   document.addEventListener('keydown', (e) => {
     if (panel.open || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
     const key = e.key.toLowerCase();
-    if (key === ' ') {
+    if (atMenu()) {
+      if (key === 'escape' && run) showMenu(false);
+      if (key === 'arrowup' || key === 'arrowdown') {
+        const items = [...$('menu').querySelectorAll('button:not([hidden])')];
+        const next = items.indexOf(document.activeElement) + (key === 'arrowup' ? -1 : 1);
+        items[(next + items.length) % items.length].focus();
+      }
+      if (key === '?') $('guide').click();
+      if (key === 'm') $('sound').click();
+      if (key === 'f') $('fullscreen').click();
+    } else if (key === ' ') {
       e.preventDefault();
       advance();
     } else if (key === 'escape') {
-      clearHover();
-      inspect(-1);
+      if (selected === -1) showMenu(true);
+      else inspect(-1);
     } else if (['1', '2', '4'].includes(key)) setSpeed(Number(key));
     else if (['z', 'w', 'm', 'f', '?'].includes(key))
       $({ z: 'undo', w: 'forecast', m: 'sound', f: 'fullscreen', '?': 'help' }[key]).click();
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && run.phase === 'fight') advance();
+    if (document.hidden && run?.phase === 'fight') advance();
     last = performance.now();
   });
 
@@ -612,9 +710,10 @@
       return;
     }
     if (run.phase === 'won') {
-      scores[run.mapId] = Math.max(scores[run.mapId], run.hp);
+      const records = scores.get(run.difficulty);
+      records[run.mapId] = Math.max(records[run.mapId], run.hp);
       try {
-        localStorage.setItem(saveKey, JSON.stringify(scores));
+        localStorage.setItem(saveKey(run.difficulty), JSON.stringify(records));
       } catch {
         saved = false;
       }
@@ -626,6 +725,8 @@
   function frame(now) {
     const dt = Math.max(0, Math.min((now - last) / 1000, 0.2));
     last = now;
+    requestAnimationFrame(frame);
+    if (atMenu()) return Forest.ambience(now / 1000);
     let animationTime = dt;
     if (run.phase === 'pause') animationTime = 0;
     if (run.phase === 'fight') {
@@ -641,11 +742,15 @@
       else if (gold !== run.gold || hp !== run.hp) wallet();
     }
     Forest.frame(run, now / 1000, animationTime);
-    requestAnimationFrame(frame);
   }
-  $('grove').addEventListener('load', paint);
-  const initial = Updates.initialMap();
-  load(Number.isInteger(initial) && maps[initial] && scores[initial - 1] ? initial : 0);
+  $('grove').addEventListener('load', () => {
+    paint();
+    if ($('preview')) Forest.preview($('preview'), maps[Number($('preview').dataset.preview)]);
+  });
+  const initial = Updates.initialRun();
+  if (Number.isInteger(initial?.mapId) && maps[initial.mapId] && unlocked(initial.mapId))
+    load(initial.mapId, difficultyNamed(initial.difficulty));
+  else showMenu(true);
   requestAnimationFrame(frame);
   document.documentElement.dataset.ready = 'yes';
 })();

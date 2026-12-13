@@ -249,10 +249,10 @@ function createForest(tiles, ctx, pathInk) {
     }
     ctx.opacity(1);
   }
-  function frame(g, now, dt) {
+  function ambience(now, hp = 100) {
     ctx.clear();
     const [a, b] = center(gate);
-    ctx.glow(a + 40, b - 38, 107 + 15 * Math.cos(now), g.hp < 35 ? '#ff351757' : '#ffb03926');
+    ctx.glow(a + 40, b - 38, 107 + 15 * Math.cos(now), hp < 35 ? '#ff351757' : '#ffb03926');
     for (const [u, v, z] of motes) {
       const k = 0.48 + 0.45 * Math.sin(z + now * 1.4);
       ctx.oval(
@@ -263,6 +263,9 @@ function createForest(tiles, ctx, pathInk) {
         '#ffe9a5c9'
       );
     }
+  }
+  function frame(g, now, dt) {
+    ambience(now, g.hp);
     for (const e of g.enemies) {
       if (e.life <= 0) continue;
       const u = X(e.x),
@@ -292,6 +295,7 @@ function createForest(tiles, ctx, pathInk) {
   return {
     paint,
     frame,
+    ambience,
     pick,
     effect,
     center,
@@ -299,4 +303,19 @@ function createForest(tiles, ctx, pathInk) {
       effects.length = 0;
     },
   };
+}
+
+// A 500 × 260 view of the opening routes, using the same terrain and paths as play.
+function previewMap(p, map, left = 0, top = 0) {
+  const { x, y, gate, routes } = Thornkeep;
+  const point = (id) => [left + 25 + x(id) * 25, top + 20 + y(id) * 20];
+  p.rect(left, top, 500, 260, '#091b17');
+  p.rect(left, top, 500, 260, map.tint + '77');
+  for (const id of map.open) p.oval(...point(id), 2, 2, '#c2efd842');
+  for (const id of map.water) p.sprite(10, ...point(id), 32);
+  for (const id of map.stone) p.sprite(9, ...point(id), 31);
+  for (const route of routes(map, new Set())) p.line(route.map(point), '#ffdb91', 3, true);
+  for (const id of map.entrances) p.sprite(11, ...point(id), 42);
+  p.glow(...point(gate), 32, '#ffc868aa');
+  p.sprite(8, ...point(gate), 46);
 }

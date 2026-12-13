@@ -1,6 +1,6 @@
 // A run owns all mutable rules. Rendering observes it and consumes optional effects.
 const Thornkeep = ((data) => {
-  const { maps, gate, towers, upgradeCosts, stats, neighbors, x, y, width, height } = data;
+  const { gate, towers, upgradeCosts, stats, neighbors, x, y, width, height } = data;
   const step = 1 / 30;
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const position = (id) => ({ x: x(id), y: y(id) });
@@ -41,9 +41,10 @@ const Thornkeep = ((data) => {
   }
 
   class Run {
-    constructor(mapId = 0, emit = () => {}) {
+    constructor(mapId = 0, emit = () => {}, difficulty = data.normal) {
       this.mapId = mapId;
-      this.map = maps[mapId];
+      this.difficulty = difficulty;
+      this.map = data.mapFor(mapId, difficulty);
       this.emit = emit;
       this.phase = 'plan';
       this.waveIndex = 0;

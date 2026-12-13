@@ -65,7 +65,7 @@
       </defs>
     </svg>
     <img id="grove" src="assets/grove.webp" hidden alt="" />
-    <main>
+    <main class="home">
       <div id="clearing">
         <img src="assets/clearing.webp" alt="" draggable="false" />
         <canvas
@@ -76,13 +76,25 @@
         ></canvas>
         <canvas id="action" width="1672" height="941" aria-hidden="true"></canvas>
       </div>
+      <nav id="menu" aria-label="Main menu">
+        <svg aria-hidden="true"><use href="#wing" /></svg>
+        <h1>Thornkeep</h1>
+        <small>The Last Moth</small>
+        <button id="return" hidden>Back to game</button>
+        <button id="campaign">Campaign</button>
+        <button id="preferences-menu">Settings</button>
+        <button id="guide">Help</button>
+      </nav>
       <header>
         <div class="brand">
           <svg><use href="#wing" /></svg>
           <div>Thornkeep<small>The Last Moth</small></div>
         </div>
+        <button id="home">Menu</button>
         <button id="maps" title="Campaign maps">
-          <svg><use href="#map-icon" /></svg><span></span><svg class="chevron"><use href="#down" /></svg>
+          <svg><use href="#map-icon" /></svg>
+          <span><span id="map-name"></span><small id="mode"></small></span>
+          <svg class="chevron"><use href="#down" /></svg>
         </button>
         <div class="wallet">
           <div class="nest" title="Nest health">

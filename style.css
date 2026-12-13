@@ -68,6 +68,106 @@ main {
 #action {
   pointer-events: none;
 }
+.home header,
+.home footer,
+.home #ground {
+  display: none;
+}
+.home #clearing {
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+}
+.home #clearing img {
+  object-fit: cover;
+}
+.home #clearing:after {
+  background: radial-gradient(ellipse closest-side, #020f0df5, #031712b0 60%, transparent);
+}
+#menu {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: min(2.2dvh, 20px);
+  color: var(--gold);
+}
+#menu svg {
+  width: min(15vw, 15dvh);
+  height: min(11vw, 11dvh);
+  stroke-width: 1.2;
+  filter: drop-shadow(0 0 15px #ffc06775);
+}
+#menu h1 {
+  font: min(12vw, 12dvh) / 1 var(--serif);
+  text-transform: uppercase;
+  letter-spacing: 0.075em;
+  padding-left: 0.075em;
+  margin: 0;
+  color: var(--text);
+  text-shadow: 0 3px 22px #00100b;
+}
+#menu small {
+  display: flex;
+  align-items: center;
+  gap: 1.4em;
+  font-size: min(3vw, 2.3dvh);
+  letter-spacing: 0.36em;
+  margin-bottom: 5dvh;
+}
+#menu small:before,
+#menu small:after {
+  content: '';
+  width: 6em;
+  height: 1px;
+  background: #ffda8b99;
+}
+#menu button {
+  position: relative;
+  width: clamp(210px, 48dvh, 78vw);
+  height: clamp(34px, 8.7dvh, 86px);
+  padding: 0;
+  font: clamp(19px, 3.9dvh, 38px) var(--serif);
+  background: #081c19ed;
+  color: var(--text);
+  border-color: #99845a;
+  border-radius: 5px;
+}
+#menu button:hover,
+#menu:not(:has(button:hover)) button:focus {
+  background: linear-gradient(#ffe5ab, #edbe6b);
+  color: #0b1916;
+  border-color: #fff4db;
+  box-shadow:
+    inset 0 0 0 3px #ffda8b,
+    inset 0 0 0 4px #9d6b31,
+    0 0 50px #ffc76626;
+  outline: none;
+}
+#menu button:before,
+#menu button:after {
+  content: '';
+  position: absolute;
+  width: 0.35em;
+  height: 0.35em;
+  transform: rotate(45deg);
+  border: 1px solid var(--gold);
+  background: radial-gradient(var(--gold) 27%, transparent 30%);
+  opacity: 0;
+}
+#menu button:before {
+  left: -1em;
+}
+#menu button:after {
+  right: -1em;
+}
+#menu button:hover:before,
+#menu button:hover:after,
+#menu:not(:has(button:hover)) button:focus:before,
+#menu:not(:has(button:hover)) button:focus:after {
+  opacity: 1;
+}
 button {
   color: inherit;
   font: inherit;
@@ -163,6 +263,7 @@ header {
   letter-spacing: 3.5px;
 }
 #maps {
+  text-align: left;
   background: none;
   border: 0;
   border-left: 1px solid var(--line);
@@ -528,12 +629,41 @@ dialog .record {
   color: var(--gold);
   margin: 20px 0 2px;
 }
+dialog:has(.campaign) {
+  width: min(900px, 94vw);
+  max-height: 95dvh;
+}
+.campaign {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: 24px;
+}
+.maps,
+.setup {
+  display: grid;
+  gap: 8px;
+}
+.setup {
+  align-items: center;
+  text-align: center;
+}
+#preview {
+  width: 100%;
+  border: 1px solid var(--line);
+}
+.modes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.modes button {
+  padding: 11px 4px;
+}
 dialog .tile {
   align-items: center;
   justify-content: flex-start;
   width: 100%;
   padding: 12px;
-  margin: 6px 0;
   text-align: left;
   gap: 16px;
 }
@@ -547,10 +677,17 @@ dialog .tile em {
   font-size: 13px;
   margin-top: 3px;
 }
-dialog .selected,
+.campaign button[aria-pressed='true'],
 details.current {
   border-color: #e6c69085;
   background: #efcd860e;
+}
+.campaign button[aria-pressed='true'],
+#health-scale {
+  color: var(--gold);
+}
+.campaign button:disabled {
+  opacity: 0.68;
 }
 dialog .tile b {
   font: 19px var(--serif);
@@ -638,6 +775,13 @@ kbd {
   }
 }
 @media (max-width: 870px) {
+  .campaign {
+    gap: 14px;
+  }
+  dialog .tile {
+    gap: 9px;
+    padding: 8px;
+  }
   .brand div,
   .tools #fullscreen,
   #hint .token,
@@ -683,6 +827,13 @@ kbd {
   }
 }
 @media (max-width: 650px) {
+  .campaign {
+    grid-template-columns: 1fr;
+  }
+  #home {
+    font-size: 13px;
+    padding: 6px;
+  }
   .brand,
   #incoming,
   #hint,
@@ -695,7 +846,6 @@ kbd {
     padding: 0;
     font-size: 13px;
     border: 0;
-    text-align: left;
   }
   .tools {
     gap: 0;
@@ -739,5 +889,28 @@ kbd {
   }
   dialog {
     padding: 16px;
+  }
+}
+@media (max-width: 650px), (max-height: 630px) {
+  dialog:has(.campaign) {
+    padding: 14px;
+  }
+  dialog:has(.campaign) p {
+    margin: 8px 0 12px;
+  }
+  dialog .tile {
+    padding: 8px 10px;
+  }
+  dialog .tile em {
+    display: none;
+  }
+  .maps,
+  .setup {
+    gap: 6px;
+  }
+}
+@media (max-width: 650px) and (max-height: 780px), (max-height: 460px) {
+  #preview {
+    display: none;
   }
 }
