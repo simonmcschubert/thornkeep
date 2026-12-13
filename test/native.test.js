@@ -65,7 +65,7 @@ function game(height = 1115, prefs = new Map()) {
     paint();
   }
   function tile(col, row) {
-    click(174 + 70 * col, 155 + 57 * row + (height - 941) / 2);
+    click(241 + 70 * col, 185 + 57 * row + (height - 941) / 2);
   }
   function key(value) {
     app.key(value);
@@ -214,6 +214,28 @@ test('scores are separate but unlocks are shared, including keyboard navigation 
   press('Play again');
   label('Easy');
   label('Wave 01');
+});
+
+test('exterior burrows and nest show hints and leave the planting budget untouched', () => {
+  const { app, paint, press, label, tile } = game(941, new Map([['score/3', '100']]));
+  press('Campaign');
+  press('Hush Lake');
+  press('Start map');
+  for (const [px, py, hint] of [
+    [1571, 299, 'Entrance A'],
+    [1081, 812, 'Entrance B'],
+    [101, 299, 'Entrance C'],
+    [101, 641, 'Nest   ·   100% health'],
+  ]) {
+    app.pointer(px, py, false);
+    paint();
+    label(hint);
+    app.pointer(px, py, true);
+  }
+  tile(0, 8);
+  label('50');
+  tile(0, 10);
+  label('40');
 });
 
 test('later maps preview specialization reach before purchase and show the next upgrade', () => {

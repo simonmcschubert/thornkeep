@@ -70,6 +70,7 @@ main {
 }
 .home header,
 .home footer,
+.home #field,
 .home #ground {
   display: none;
 }

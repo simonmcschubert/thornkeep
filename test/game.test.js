@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { Run, cell, gate, maps, stats, neighbors, routes, difficulties, normal } = require('../src/game.js');
+const {
+  Run, cell, edgeTile, x, y, width, height, maps, stats, neighbors, routes, difficulties, normal,
+} = require('../src/game.js');
 
 function finish(g) {
   let ticks = 0;
@@ -43,6 +45,44 @@ test('difficulty changes forecast and combat health together without changing No
   assert.equal(new Run().wave.roster[0].hp, 22);
 });
 
+test('each 18 × 11 clearing has its own exterior nest and burrows with one way onto the board', () => {
+  assert.deepEqual([width, height], [18, 11]);
+  const field = Array.from({ length: width * height }, (_, i) => cell(i % width, Math.floor(i / width)));
+  assert.equal(new Set(maps.map((m) => m.gate)).size, maps.length);
+  assert.equal(new Set(maps.map((m) => m.entrances[0])).size, maps.length);
+  for (const map of maps) {
+    assert.deepEqual([...map.build, ...map.stone, ...map.water].sort(), field.slice().sort());
+    for (const id of [...map.entrances, map.gate]) {
+      assert.ok(!field.includes(id));
+      assert.equal(neighbors[id].length, 1);
+      const edge = edgeTile(id);
+      assert.ok(field.includes(edge));
+      assert.equal(routes(map, new Set([edge])), null);
+    }
+  }
+});
+
+test('enemies spawn at their burrow and damage the nest only after leaving the grid', () => {
+  for (const [m, map] of maps.entries()) {
+    let leak;
+    const g = new Run(m, (kind, origin) => {
+      if (kind === 'leak') leak = origin;
+    });
+    g.start();
+    for (const [door, id] of map.entrances.entries()) {
+      const hp = g.hp;
+      g.spawn({ ...g.wave.wave[0], door, speed: 1 });
+      const enemy = g.enemies.at(-1);
+      assert.deepEqual([enemy.x, enemy.y], [x(id), y(id)]);
+      g.move(enemy, enemy.left - 0.5);
+      assert.equal(g.hp, hp);
+      g.move(enemy, 0.5);
+      assert.equal(g.hp, hp - enemy.harm);
+      assert.deepEqual(leak, { x: x(map.gate), y: y(map.gate) });
+    }
+  }
+});
+
 test('preview agrees with four-way routing, including shared paths and blocked entrances', () => {
   for (let m = 0; m < maps.length; m++) {
     const g = new Run(m);
@@ -52,18 +92,20 @@ test('preview agrees with four-way routing, including shared paths and blocked e
       if (!p) continue;
       for (const [door, path] of p.entries()) {
         assert.equal(path[0], g.map.entrances[door]);
-        assert.equal(path.at(-1), gate);
+        assert.equal(path.at(-1), g.map.gate);
         assert.ok(!path.includes(id));
         for (let i = 1; i < path.length; i++) {
           assert.ok(neighbors[path[i - 1]].includes(path[i]));
+          assert.equal(Math.abs(x(path[i]) - x(path[i - 1])) + Math.abs(y(path[i]) - y(path[i - 1])), 1);
           assert.ok(g.map.open.includes(path[i]));
         }
       }
     }
-    assert.equal(g.plant(cell(1, 10)), false);
-    assert.deepEqual(g.blocked.get(cell(1, 10)), [g.map.entrances[0]]);
+    const entry = edgeTile(g.map.entrances[0]);
+    assert.equal(g.plant(entry), false);
+    assert.deepEqual(g.blocked.get(entry), [g.map.entrances[0]]);
     assert.equal(g.gold, 50);
-    const id = g.paths[0][4],
+    const id = g.paths[0].find((at) => g.previews.get(at)),
       predicted = g.previews.get(id);
     assert.ok(g.plant(id));
     assert.deepEqual(g.paths, predicted);
@@ -214,7 +256,8 @@ test('Frost splashes a group and the slow travels with enemies until it wears of
     center = target(g, 5, 10),
     edge = target(g, 6.5, 10),
     outside = target(g, 6.6, 10);
-  edge.walked = edge.x;
+  const start = edge.x - x(edge.path[0]);
+  edge.walked = start;
   edge.speed = 2;
   assert.equal(center.slow, 0);
   g.fire(frost, 0);
@@ -229,10 +272,10 @@ test('Frost splashes a group and the slow travels with enemies until it wears of
   assert.equal(edge.slowTime, 2.5);
   g.pause();
   g.move(edge, 1);
-  assert.equal(edge.walked, 6.5 + 2 * (1 - frost.slow));
+  assert.equal(edge.walked, start + 2 * (1 - frost.slow));
   assert.equal(edge.slowTime, 1.5);
   g.move(edge, 2);
-  assert.equal(edge.walked, 6.5 + 5 * (1 - frost.slow) + 1);
+  assert.equal(edge.walked, start + 5 * (1 - frost.slow) + 1);
   assert.equal(edge.slow, 0);
   assert.equal(edge.slowTime, 0);
 });
@@ -335,7 +378,7 @@ test('Beam targets across the map and pierces before and beyond the leader up to
   const beam = g.plants.get(cell(3, 4));
   const middle = target(g, 9, 4),
     leader = target(g, 15, 4),
-    last = target(g, 18, 4),
+    last = target(g, 17, 4),
     behind = target(g, 2, 4),
     aside = target(g, 8, 4.5);
   leader.left = 1;
@@ -344,13 +387,17 @@ test('Beam targets across the map and pierces before and beyond the leader up to
     if (kind === 'beam') end = point;
   };
   g.fire(beam, 0);
-  assert.deepEqual(end, { x: 18.5, y: 4 });
+  assert.deepEqual(end, { x: 17.5, y: 4 });
   for (const e of [middle, leader, last]) assert.equal(e.life, 100 - beam.damage);
   for (const e of [behind, aside]) assert.equal(e.life, 100);
-  leader.x = 3;
-  leader.y = 11;
+  const outside = target(g, 18.5, 4);
   g.fire(beam, 2);
-  assert.deepEqual(end, { x: 3, y: 11.5 });
+  assert.deepEqual(end, { x: 18.5, y: 4 });
+  assert.equal(outside.life, 100 - beam.damage);
+  leader.x = 3;
+  leader.y = 10;
+  g.fire(beam, 2);
+  assert.deepEqual(end, { x: 3, y: 10.5 });
   leader.x = 1;
   leader.y = 2;
   g.fire(beam, 2);
@@ -362,7 +409,7 @@ test('Mortar marks a group and only hits enemies still in the blast when it land
   const mortar = g.plants.get(cell(5, 9));
   const fast = target(g, 4, 10),
     slow = target(g, 4, 10);
-  fast.walked = slow.walked = 4;
+  fast.walked = slow.walked = fast.x - x(fast.path[0]);
   fast.speed = slow.speed = 2.36;
   slow.slow = stats(6).slow;
   slow.slowTime = stats(6).duration;
@@ -394,7 +441,7 @@ test('Venom deals the remaining poison once on a repeat hit and renews it', () =
   const g = sandbox([[3, 9, 5]]);
   const t = g.plants.get(cell(3, 9));
   const a = target(g, 2, 10);
-  a.walked = 2;
+  a.walked = a.x - x(a.path[0]);
   a.resist = { 5: 0.5 };
   g.fire(t, 0);
   g.move(a, 1);
@@ -424,42 +471,42 @@ const solutions = [
     [10, 5],
   ],
   [
-    // Aim back along the straight entrance lane.
-    [9, 10, 4],
-    [10, 10, 4],
-    [11, 10, 4],
-    [12, 10, 4],
-    [13, 10, 2],
+    // Aim back along the straight lane through the middle.
+    [8, 3, 4],
+    [7, 3, 4],
+    [6, 3, 4],
+    [6, 4, 2],
+    [9, 2, 2],
   ],
   [
-    [15, 2],
-    [15, 4, 4],
-    [14, 2, 2],
-    [16, 2, 6, 2],
-    [17, 2, 2],
-  ],
-  [
-    [11, 4],
-    [10, 5, 2],
+    [14, 3],
     [15, 3, 2],
+    [13, 3, 6],
+    [16, 3, 3],
     [17, 3, 2],
-    [12, 5],
   ],
   [
-    [17, 4, 0],
-    [18, 4, 0],
-    [15, 3],
-    [15, 2, 4],
-    [14, 2, 2],
-    [16, 2, 2],
-    [17, 2, 6],
+    [6, 4],
+    [5, 4, 2],
+    [4, 4, 2],
+    [3, 4, 2],
+    [2, 4],
   ],
   [
-    [14, 2],
-    [13, 2, 2],
-    [16, 2, 2],
-    [17, 2, 6, 2],
-    [16, 4, 2],
+    [0, 5, 0],
+    [1, 5, 0],
+    [1, 7],
+    [1, 8, 2],
+    [1, 6, 6],
+    [1, 9, 3],
+    [2, 7, 2],
+  ],
+  [
+    [13, 5],
+    [14, 5, 2],
+    [15, 5, 6],
+    [16, 5, 3],
+    [16, 7, 2],
   ],
 ];
 
@@ -496,11 +543,11 @@ for (const [m, plan] of solutions.entries())
 
 test('Split Root also supports a Frost and Mortar defense without Beam or Focus', () => {
   const plan = [
-    [15, 2, 1],
-    [15, 4, 3],
-    [14, 2, 6],
-    [16, 2, 7, 2],
-    [17, 2, 5],
+    [14, 3, 1],
+    [15, 3, 3],
+    [13, 3, 6],
+    [16, 3, 7, 2],
+    [17, 3, 5],
   ];
   const expert = difficulties.find((mode) => mode.name === 'Expert');
   const g = clearMap(2, plan, expert);

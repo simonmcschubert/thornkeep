@@ -1,6 +1,20 @@
 # The Last Moth artwork
 
-The built-in ImageGen tool generated both pieces using the approved tower-filled planning scene as the visual reference. The game ships the images as WebP files at their original resolution. The second image is a four-by-four sprite atlas with transparent backgrounds.
+The built-in ImageGen tool generated the original clearing and four-by-four sprite atlas from the tower-filled planning scene. The menu keeps the original clearing. During play the game draws the burrows from the atlas and the nest separately on an empty field. Both new images used the original clearing as their reference.
+
+## [Playing field](field.webp)
+
+```text
+Use case: precise-object-edit. Edit the supplied Thornkeep background into a clean, empty, wide 16:9 forest clearing for a tower-defense game. REMOVE the entire ivory moth, golden eggs and their light in the upper right, AND remove the whole burrow with glowing eyes at lower left. Inpaint with natural dark roots, moss and ferns. Keep the same crisp painterly nocturnal forest, camera, scale, cool moonlight, luminous blue mushrooms and fine wet detail along the perimeter. The entire middle 78% of width and 68% of height, including all four corners of that central rectangle, needs to be contiguous, quiet dark emerald moss with fine texture. No visible boundary around that rectangle. Keep tree roots and plants to the outermost edges, no high-contrast elements in the middle. No structures, creatures, holes, eggs, grid, markings, text or UI.
+```
+
+## [Nest](nest.webp)
+
+The transparent sprite ships at 450 × 300 pixels.
+
+```text
+Use case: background-extraction. Extract just the ivory moon moth sheltering its golden clutch of eggs in the upper right of the supplied Thornkeep painting. Make one isolated game sprite on a truly transparent background. Recreate the complete moth including both wingtips fully in frame. Keep the original graceful wide wings, delicate ivory and pale sage wing veins, golden antennae, downward facing pose and warm luminous golden eggs nestled together in a tiny dark moss and twig nest directly beneath her. The eggs must be visible and bright. Match the crisp hand-painted moonlit fantasy forest style, readable at a small size. Compact landscape composition, centered entire subject filling most of the canvas with clear transparent padding on all sides. No surrounding forest or floor, no shadow plane, no UI, lettering or other objects.
+```
 
 ## [Clearing](clearing.webp)
 

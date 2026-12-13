@@ -1,5 +1,5 @@
 // Browser drawing backend for the shared clearing and combat effects.
-function browserForest(grid, live, atlas) {
+function browserForest(grid, live, atlas, moth) {
   function brush(canvas) {
     const p = canvas.getContext('2d');
     return {
@@ -57,6 +57,9 @@ function browserForest(grid, live, atlas) {
         p.stroke();
         p.shadowBlur = 0;
       },
+      nest(x, y, width) {
+        if (moth.naturalWidth) p.drawImage(moth, x - width / 2, y - width / 3, width, width * 2 / 3);
+      },
       sprite(id, x, y, size, flip) {
         if (!atlas.naturalWidth) return;
         const dx = atlas.naturalWidth / 4,
@@ -82,11 +85,12 @@ function browserForest(grid, live, atlas) {
   const scene = createForest(brush(grid), brush(live), brush(trail));
   scene.preview = (canvas, map) => previewMap(brush(canvas), map);
   const pick = scene.pick;
-  scene.pick = (event) => {
+  scene.pick = (event, map) => {
     const b = grid.getBoundingClientRect();
     return pick(
       ((event.clientX - b.left) * grid.width) / b.width,
-      ((event.clientY - b.top) * grid.height) / b.height
+      ((event.clientY - b.top) * grid.height) / b.height,
+      map
     );
   };
   return scene;

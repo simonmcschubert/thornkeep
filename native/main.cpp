@@ -171,7 +171,7 @@ public:
 class Game : public QWidget {
     Desktop desktop;
     Brush board, trail, screen;
-    QImage background{":/clearing.webp"};
+    QImage menu{":/clearing.webp"}, field{":/field.webp"};
     QJSEngine engine;
     QJSValue ui;
     QTimer timer;
@@ -199,7 +199,7 @@ public:
         setAttribute(Qt::WA_OpaquePaintEvent);
         setMouseTracking(true);
         setMinimumSize(820, 520);
-        if (background.isNull() || atlas.isNull())
+        if (menu.isNull() || field.isNull() || atlas.isNull())
             qFatal("Missing Qt WebP support. Install qt6-imageformats.");
         auto global = engine.globalObject();
         for (QObject *object : QList<QObject *>{&desktop, &board, &trail, &screen})
@@ -249,7 +249,7 @@ protected:
         screen.bind(&target);
         const double offset = (stageHeight - 941) / 2;
         target.translate(0, offset);
-        target.drawImage(QRectF(0, 0, 1672, 941), background);
+        target.drawImage(QRectF(0, 0, 1672, 941), call("atMenu").toBool() ? menu : field);
         const auto fighting = call("frame", {qMin(clock.restart() / 1000., 0.2), stageHeight}).toBool();
         screen.bind(nullptr);
         const int interval = fighting ? 16 : isActiveWindow() ? 33 : 125;

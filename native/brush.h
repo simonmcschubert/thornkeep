@@ -96,6 +96,10 @@ public:
         p->setPen(QPen(color(ink), weight, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p->drawPolyline(path);
     }
+    Q_INVOKABLE void nest(double x, double y, double width) {
+        static const QImage moth(":/nest.webp");
+        p->drawImage(QRectF(x - width / 2, y - width / 3, width, width * 2 / 3), moth);
+    }
     Q_INVOKABLE void sprite(int id, double x, double y, double size, bool flip = false) {
         const int w = atlas.width() / 4, h = atlas.height() / 4;
         p->save();

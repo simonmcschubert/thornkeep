@@ -1,8 +1,8 @@
 // The art is a single clearing with the playable grid projected onto its ground.
 function createForest(tiles, ctx, pathInk) {
-  const { cell, x, y, gate, surrounding, width, height, stats } = Thornkeep;
-  const X = (c) => 174 + c * 70,
-    Y = (r) => 155 + r * 57;
+  const { cell, edgeTile, x, y, surrounding, width, height, stats } = Thornkeep;
+  const X = (c) => 241 + c * 70,
+    Y = (r) => 185 + r * 57;
   const center = (id) => [X(x(id)), Y(y(id))];
   const baseBeamWidth = stats(4).beamWidth;
   const colors = [
@@ -26,10 +26,16 @@ function createForest(tiles, ctx, pathInk) {
     Math.random() * 6.28,
   ]);
 
-  function pick(px, py) {
+  function pick(px, py, map) {
     const c = Math.round((px - X(0)) / 70);
     const r = Math.round((py - Y(0)) / 57);
-    return c >= 0 && c < width && r >= 0 && r < height ? cell(c, r) : -1;
+    if (c >= 0 && c < width && r >= 0 && r < height) return cell(c, r);
+    for (const id of [map.gate, ...map.entrances]) {
+      const [a, b] = center(id);
+      const nest = id === map.gate;
+      if (Math.abs(px - a) <= (nest ? 100 : 62) && Math.abs(py - b) <= (nest ? 60 : 52)) return id;
+    }
+    return -1;
   }
   function edge(p, at, color, weight = 3) {
     const [a, b] = center(at);
@@ -55,9 +61,12 @@ function createForest(tiles, ctx, pathInk) {
     p.line(points, '#130d06b0', 12);
     p.line(points, '#ffc450', 5, true);
     p.line(points, '#fff6bb', 2.2);
-    for (let i = 1; i < path.length; i++) {
+    // Mark both crossings. Count back from the exit so merged arrows line up.
+    const first = path.indexOf(edgeTile(path[0]));
+    const last = path.indexOf(edgeTile(path[path.length - 1])) + 1;
+    for (let i = first; i <= last; i++) {
       const delta = path[i] - path[i - 1];
-      if (i % 2 === 0 && path[i + 1] - path[i] === delta) continue;
+      if (i !== first && (last - i) % 2 && path[i + 1] - path[i] === delta) continue;
       const [a, b] = points[i - 1],
         [u, v] = points[i];
       p.save();
@@ -123,6 +132,7 @@ function createForest(tiles, ctx, pathInk) {
     const paths = preview || g.paths;
     const door = g.map.entrances.indexOf(hover);
     if (planning) {
+      tiles.outline(X(-0.5), Y(-0.5), width * 70, height * 57, '#b8deb95e', 2);
       for (const [id, path] of g.previews) {
         if (!path) continue;
         const [a, b] = center(id);
@@ -151,16 +161,25 @@ function createForest(tiles, ctx, pathInk) {
     tiles.opacity(1);
     for (const id of g.map.water) tiles.sprite(10, ...center(id), 78);
     for (const id of g.map.stone) tiles.sprite(9, ...center(id), 77);
+    const [u, v] = center(g.map.gate);
+    tiles.glow(u, v, 110, '#ffc36480');
+    tiles.nest(u, v, 192);
+    if (planning) edge(tiles, edgeTile(g.map.gate), '#ffdc96ba', 2);
     g.map.entrances.forEach((id, i) => {
       const [a, b] = center(id);
-      if (i) tiles.sprite(11, a, b - 9, 86);
+      const side = x(id) < 0 || x(id) >= width;
+      tiles.sprite(11, a, b - (side ? 5 : 0), side ? 112 : 80);
+      if (planning) edge(tiles, edgeTile(id), '#ffdc96ba', 2);
       if (planning && g.blocked.get(hover)?.includes(id)) {
         tiles.glow(a, b, 65, '#fe432bd9');
-        edge(tiles, id, '#ffb9a2', 4);
+        edge(tiles, edgeTile(id), '#ffb9a2', 4);
       }
       if (g.map.entrances.length > 1) {
-        tiles.oval(a, b + 13, 17, 17, '#171912ed');
-        tiles.text(a, b + 13, String.fromCharCode(65 + i), 21, '#ffdc96', 'center', true);
+        const labelX = side ? a : a + 45,
+          labelY = side ? b + 34 : b;
+        tiles.oval(labelX, labelY, 17, 17, '#171912ed');
+        tiles.ring(labelX, labelY, 17, 17, '#c2a265', 1.5, false);
+        tiles.text(labelX, labelY, String.fromCharCode(65 + i), 21, '#ffdc96', 'center', true);
       }
     });
     const target = g.plants.get(hover) || g.plants.get(selected);
@@ -287,10 +306,9 @@ function createForest(tiles, ctx, pathInk) {
     }
     ctx.opacity(1);
   }
-  function ambience(now, hp = 100) {
+  function ambience(now, g) {
     ctx.clear();
-    const [a, b] = center(gate);
-    ctx.glow(a + 40, b - 38, 107 + 15 * Math.cos(now), hp < 35 ? '#ff351757' : '#ffb03926');
+    if (g) ctx.glow(...center(g.map.gate), 107 + 15 * Math.cos(now), g.hp < 35 ? '#ff351757' : '#ffb03926');
     for (const [u, v, z] of motes) {
       const k = 0.48 + 0.45 * Math.sin(z + now * 1.4);
       ctx.oval(
@@ -318,7 +336,7 @@ function createForest(tiles, ctx, pathInk) {
     ctx.opacity(1);
   }
   function frame(g, now, dt) {
-    ambience(now, g.hp);
+    ambience(now, g);
     for (const s of g.shells) {
       ctx.oval(X(s.x), Y(s.y), s.blast * 70, s.blast * 57, '#ff73301e');
       ctx.ring(X(s.x), Y(s.y), s.blast * 70, s.blast * 57, '#ffab70ce', 2, true);
@@ -365,15 +383,16 @@ function createForest(tiles, ctx, pathInk) {
 
 // A 500 × 260 view of the opening routes, using the same terrain and paths as play.
 function previewMap(p, map, left = 0, top = 0) {
-  const { x, y, gate, routes } = Thornkeep;
-  const point = (id) => [left + 25 + x(id) * 25, top + 20 + y(id) * 20];
+  const { x, y, routes } = Thornkeep;
+  const point = (id) => [left + 71.5 + x(id) * 21, top + 35 + y(id) * 19];
   p.rect(left, top, 500, 260, '#091b17');
   p.rect(left, top, 500, 260, map.tint + '77');
-  for (const id of map.open) p.oval(...point(id), 2, 2, '#c2efd842');
+  p.outline(left + 61, top + 25.5, 378, 209, '#b8deb95e', 1);
+  for (const id of map.build) p.oval(...point(id), 2, 2, '#c2efd842');
   for (const id of map.water) p.sprite(10, ...point(id), 32);
   for (const id of map.stone) p.sprite(9, ...point(id), 31);
   for (const route of routes(map, new Set())) p.line(route.map(point), '#ffdb91', 3, true);
-  for (const id of map.entrances) p.sprite(11, ...point(id), 42);
-  p.glow(...point(gate), 32, '#ffc868aa');
-  p.sprite(8, ...point(gate), 46);
+  for (const id of map.entrances) p.sprite(11, ...point(id), 34);
+  p.glow(...point(map.gate), 30, '#ffc868aa');
+  p.nest(...point(map.gate), 52);
 }

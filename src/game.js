@@ -1,6 +1,6 @@
 // A run owns all mutable rules. Rendering observes it and consumes optional effects.
 const Thornkeep = ((data) => {
-  const { gate, towers, upgradeCosts, stats, neighbors, surrounding, x, y, width, height } = data;
+  const { towers, upgradeCosts, stats, neighbors, surrounding, x, y, width, height, edgeTile } = data;
   const step = 1 / 30;
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const position = (id) => ({ x: x(id), y: y(id) });
@@ -33,7 +33,10 @@ const Thornkeep = ((data) => {
   // Reverse flood fill gives every entrance the same shortest-path tree.
   // Choose one deterministic successor per square, so merged routes stay merged.
   function routes(map, plants, extra = -1, blocked = []) {
-    const dist = new Int16Array(width * height).fill(-1);
+    const { gate } = map;
+    const exit = edgeTile(gate);
+    const bend = Math.max(3, Math.min(height - 4, y(gate)));
+    const dist = new Int16Array(neighbors.length).fill(-1);
     for (const id of map.open) if (id !== extra && !plants.has(id)) dist[id] = 0;
     const queue = [gate];
     dist[gate] = 1;
@@ -56,8 +59,12 @@ const Thornkeep = ((data) => {
       while (at !== gate) {
         const choices = neighbors[at].filter((n) => dist[n] === dist[at] - 1);
         // Prefer a bend towards the middle over hugging the edge of the clearing.
-        const vertical = x(at) >= 8 && y(at) > 3;
-        at = choices.find((n) => (vertical ? n === at - width : n === at + 1)) ?? choices[0];
+        const dx = x(gate) - x(at);
+        const vertical = Math.abs(x(exit) - x(at)) <= width / 2 && y(at) !== bend;
+        const preferred = vertical
+          ? choices.find((n) => y(n) === y(at) + Math.sign(bend - y(at)))
+          : choices.find((n) => x(n) === x(at) + Math.sign(dx));
+        at = preferred ?? choices[0];
         path.push(at);
       }
       result.push(path);
@@ -237,13 +244,18 @@ const Thornkeep = ((data) => {
       const len = distance(t, target);
       const dx = (target.x - t.x) / len,
         dy = (target.y - t.y) / len;
-      const reach = Math.min(edgeDistance(t.x, dx, width), edgeDistance(t.y, dy, height));
-      this.emit('beam', t, { x: t.x + dx * reach, y: t.y + dy * reach }, t.beamWidth);
+      let reach = Math.min(edgeDistance(t.x, dx, width), edgeDistance(t.y, dy, height));
       for (const e of enemies) {
         const u = e.x - t.x,
           v = e.y - t.y;
-        if (u * dx + v * dy >= 0 && Math.abs(dx * v - dy * u) <= t.beamWidth / 2) this.strike(e, t.damage, 4);
+        const along = u * dx + v * dy;
+        if (along >= 0 && Math.abs(dx * v - dy * u) <= t.beamWidth / 2) {
+          // A unit can still be on the short trail beyond the grid.
+          reach = Math.max(reach, along);
+          this.strike(e, t.damage, 4);
+        }
       }
+      this.emit('beam', t, { x: t.x + dx * reach, y: t.y + dy * reach }, t.beamWidth);
     }
     shot(t, target, damage = t.damage) {
       this.emit('shot', t, target, t.type);
@@ -320,7 +332,7 @@ const Thornkeep = ((data) => {
       if (e.left <= 0) {
         this.hp = Math.max(0, this.hp - e.harm);
         this.paidLater += e.bounty;
-        this.emit('leak', position(gate), null, e.harm);
+        this.emit('leak', position(this.map.gate), null, e.harm);
         e.life = 0;
         return;
       }
