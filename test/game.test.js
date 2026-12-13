@@ -147,23 +147,136 @@ function target(g, c, r, life = 100) {
   return e;
 }
 
+test('specializations improve their skills at levels 3 and 5', () => {
+  const values = (type, key) => [0, 1, 2, 3, 4].map((level) => stats(type, level)[key]);
+  assert.deepEqual(values(1, 'followUps'), [1, 1, 2, 2, 3]);
+  assert.deepEqual(values(2, 'max'), [5, 5, 6, 6, 7]);
+  assert.deepEqual(values(3, 'blast'), [1.5, 1.5, 1.75, 1.75, 2]);
+  assert.deepEqual(values(4, 'beamWidth'), [0.84, 0.84, 1.05, 1.05, 1.26]);
+  assert.deepEqual(values(5, 'duration'), [4, 4, 5, 5, 6]);
+  assert.deepEqual(values(6, 'duration'), [2.5, 2.5, 3, 3, 3.5]);
+  assert.deepEqual(values(7, 'blast'), [1.45, 1.45, 1.65, 1.65, 1.85]);
+  assert.deepEqual(
+    values(8, 'haste').map((n) => Math.round(n * 100)),
+    [30, 45, 60, 75, 90]
+  );
+});
+
+test('Guard follows a killing shot with exactly one more shot at the new leader', () => {
+  const g = sandbox([[3, 4, 1]]);
+  const guard = g.plants.get(cell(3, 4));
+  const back = target(g, 3, 5, 1),
+    front = target(g, 5, 5, 1),
+    middle = target(g, 4, 5, 1);
+  front.left = 1;
+  middle.left = 2;
+  g.fire(guard, 0);
+  assert.ok(front.life <= 0 && middle.life <= 0);
+  assert.equal(back.life, 1);
+  assert.equal(guard.cd, 1 / guard.rate);
+});
+
+test('upgraded Guard chains only consecutive kills, up to its follow-up limit', () => {
+  const g = sandbox([[3, 4, 1, 4]]);
+  const guard = g.plants.get(cell(3, 4));
+  const pack = Array.from({ length: 5 }, () => target(g, 3, 5, 1));
+  g.fire(guard, 0);
+  assert.equal(pack.filter((e) => e.life <= 0).length, 4);
+  const tank = target(g, 3, 6, 1000);
+  const last = target(g, 4, 5, 1);
+  g.fire(guard, 1);
+  assert.equal(tank.life, 1000 - guard.damage);
+  assert.equal(last.life, 1);
+});
+
+test('Beam widens in combat at levels 3 and 5', () => {
+  const g = sandbox([[3, 4, 4, 1]]);
+  const beam = g.plants.get(cell(3, 4));
+  target(g, 16, 4, 1000);
+  const inner = target(g, 10, 4.5, 1000);
+  const outer = target(g, 10, 4.6, 1000);
+  g.fire(beam, 0);
+  assert.equal(inner.life, 1000);
+  g.upgrade(beam.id, 4);
+  g.fire(beam, 2);
+  assert.equal(inner.life, 1000 - beam.damage);
+  assert.equal(outer.life, 1000);
+  g.upgrade(beam.id, 4);
+  g.upgrade(beam.id, 4);
+  g.fire(beam, 2);
+  assert.equal(outer.life, 1000 - beam.damage);
+});
+
+test('Frost splashes a group and the slow travels with enemies until it wears off', () => {
+  const g = sandbox([[3, 9, 6]]);
+  const frost = g.plants.get(cell(3, 9));
+  const lone = target(g, 1, 10),
+    center = target(g, 5, 10),
+    edge = target(g, 6.5, 10),
+    outside = target(g, 6.6, 10);
+  edge.walked = edge.x;
+  edge.speed = 2;
+  assert.equal(center.slow, 0);
+  g.fire(frost, 0);
+  assert.equal(lone.life, 100);
+  assert.equal(outside.slow, 0);
+  for (const e of [center, edge]) {
+    assert.equal(e.life, 100 - frost.damage);
+    assert.equal(e.slow, frost.slow);
+  }
+  g.pause();
+  g.tick();
+  assert.equal(edge.slowTime, 2.5);
+  g.pause();
+  g.move(edge, 1);
+  assert.equal(edge.walked, 6.5 + 2 * (1 - frost.slow));
+  assert.equal(edge.slowTime, 1.5);
+  g.move(edge, 2);
+  assert.equal(edge.walked, 6.5 + 5 * (1 - frost.slow) + 1);
+  assert.equal(edge.slow, 0);
+  assert.equal(edge.slowTime, 0);
+});
+
+test('Beacon speeds up exactly the eight surrounding towers', () => {
+  const placements = [
+    [3, 4, 8],
+    [1, 4, 1],
+  ];
+  for (let x = 2; x <= 4; x++)
+    for (let y = 3; y <= 5; y++) if (x !== 3 || y !== 4) placements.push([x, y, 1]);
+  const g = sandbox(placements);
+  const [beacon, outside, ...inside] = g.plants.values();
+  for (const t of inside) {
+    t.cd = 1;
+    g.fire(t, 0.5);
+    assert.equal(t.cd, 1 - 0.5 * (1 + beacon.haste));
+  }
+  assert.equal(g.haste(outside), 0);
+  assert.ok(g.upgrade(beacon.id, 8));
+  for (const t of inside) assert.equal(g.haste(t), stats(8, 1).haste);
+});
+
 test('Frost and Beacon take the strongest effect without stacking', () => {
   const g = sandbox([
     [3, 4, 1],
     [2, 4, 8],
-    [4, 4, 8, 2],
+    [4, 3, 8, 2],
     [3, 5, 6],
     [4, 5, 6, 2],
   ]);
   assert.equal(g.haste(g.plants.get(cell(3, 4))), stats(8, 2).haste);
   const e = target(g, 3, 6);
   e.resist = { 6: 0.4 };
-  g.move(
-    e,
-    0,
-    [...g.plants.values()].filter((t) => t.slow)
-  );
-  assert.equal(e.slow, stats(6, 2).slow * 0.6);
+  const weak = g.plants.get(cell(3, 5)),
+    strong = g.plants.get(cell(4, 5));
+  g.fire(strong, 0);
+  e.slowTime -= 1;
+  g.fire(weak, 0);
+  assert.ok(Math.abs(e.life - (100 - (strong.damage + weak.damage) * 0.6)) < 1e-9);
+  assert.equal(e.slow, strong.slow * 0.6);
+  assert.equal(e.slowTime, strong.duration - 1);
+  g.fire(strong, 2);
+  assert.equal(e.slowTime, strong.duration);
 });
 
 test('a Bloom chain uses only the strongest burst on each death', () => {
@@ -181,32 +294,86 @@ test('a Bloom chain uses only the strongest burst on each death', () => {
   assert.equal(g.gold, gold + 6);
 });
 
-test('Focus locks and ramps, a Beam pierces, and a Mortar strikes the original spot', () => {
-  const g = sandbox([
-    [3, 4, 2],
-    [4, 4, 4],
-    [5, 5, 3],
-  ]);
-  const [focus, beam, mortar] = g.plants.values();
-  const a = target(g, 4, 5, 300),
-    b = target(g, 4, 6),
-    c = target(g, 5, 6);
+test('Bloom can carry a chain beyond its reach, but only a nearby death starts one', () => {
+  const g = sandbox([[3, 4, 7]]);
+  const first = target(g, 5, 4, 1),
+    second = target(g, 6, 4, 1),
+    third = target(g, 7, 4),
+    distant = target(g, 8, 4, 1);
+  g.strike(distant, 1, 1);
+  assert.equal(third.life, 100);
+  g.strike(first, 1, 1);
+  assert.ok(second.life <= 0);
+  assert.equal(third.life, 100 - stats(7).burst);
+});
+
+test('Focus reaches across bends, ramps on a lock and starts over on a new target', () => {
+  const g = sandbox([[3, 4, 2]]);
+  const focus = g.plants.get(cell(3, 4));
+  const a = target(g, 7.5, 4, 300),
+    b = target(g, 4, 5),
+    c = target(g, 8, 4, 500);
   g.fire(focus, 0);
   assert.equal(focus.lock, a);
   const life = a.life;
   g.fire(focus, 3);
   assert.equal(life - a.life, focus.damage * 5);
+  g.upgrade(focus.id, 2);
+  assert.equal(focus.range, 5);
+  g.fire(focus, 1);
+  assert.equal(focus.lock, a);
+  a.x = 9;
+  g.fire(focus, 1);
+  assert.equal(focus.lock, c);
+  assert.equal(c.life, 500 - focus.damage);
+  assert.equal(b.life, 100);
+  assert.equal(stats(2, 4).range, 6.5);
+});
+
+test('Beam targets across the map and pierces before and beyond the leader up to the edge', () => {
+  const g = sandbox([[3, 4, 4]]);
+  const beam = g.plants.get(cell(3, 4));
+  const middle = target(g, 9, 4),
+    leader = target(g, 15, 4),
+    last = target(g, 18, 4),
+    behind = target(g, 2, 4),
+    aside = target(g, 8, 4.5);
+  leader.left = 1;
+  let end;
+  g.emit = (kind, origin, point) => {
+    if (kind === 'beam') end = point;
+  };
   g.fire(beam, 0);
-  assert.equal(b.life, 100 - beam.damage);
-  assert.equal(c.life, 100);
+  assert.deepEqual(end, { x: 18.5, y: 4 });
+  for (const e of [middle, leader, last]) assert.equal(e.life, 100 - beam.damage);
+  for (const e of [behind, aside]) assert.equal(e.life, 100);
+  leader.x = 3;
+  leader.y = 11;
+  g.fire(beam, 2);
+  assert.deepEqual(end, { x: 3, y: 11.5 });
+  leader.x = 1;
+  leader.y = 2;
+  g.fire(beam, 2);
+  assert.ok(Math.abs(end.x + 0.5) < 1e-9 && Math.abs(end.y - 0.5) < 1e-9);
+});
+
+test('Mortar marks a group and only hits enemies still in the blast when it lands', () => {
+  const g = sandbox([[5, 9, 3]]);
+  const mortar = g.plants.get(cell(5, 9));
+  const fast = target(g, 4, 10),
+    slow = target(g, 4, 10);
+  fast.walked = slow.walked = 4;
+  fast.speed = slow.speed = 2.36;
+  slow.slow = stats(6).slow;
+  slow.slowTime = stats(6).duration;
   g.fire(mortar, 0);
-  const s = g.shells[0];
-  const aim = [s.x, s.y];
-  b.x = 8;
-  assert.deepEqual([s.x, s.y], aim);
-  g.blast(s, s.radius, s.damage, 3);
-  assert.equal(b.life, 100 - beam.damage);
-  assert.equal(c.life, 100 - mortar.damage);
+  for (let i = 0; i < 19; i++) g.tick();
+  assert.equal(g.shells[0].x, 4);
+  assert.equal(slow.life, 100);
+  g.tick();
+  assert.equal(g.shells.length, 0);
+  assert.equal(fast.life, 100);
+  assert.equal(slow.life, 100 - mortar.damage);
 });
 
 test('Venom favors a fresh target and continues after the target leaves range', () => {
@@ -219,8 +386,21 @@ test('Venom favors a fresh target and continues after the target leaves range', 
   assert.equal(a.poisonTime, 4);
   assert.equal(b.poisonTime, 4);
   a.resist = { 5: 0.5 };
-  g.move(a, 1, []);
+  g.move(a, 1);
   assert.equal(a.life, 100 - t.damage - t.dot * 0.5);
+});
+
+test('Venom deals the remaining poison once on a repeat hit and renews it', () => {
+  const g = sandbox([[3, 9, 5]]);
+  const t = g.plants.get(cell(3, 9));
+  const a = target(g, 2, 10);
+  a.walked = 2;
+  a.resist = { 5: 0.5 };
+  g.fire(t, 0);
+  g.move(a, 1);
+  g.fire(t, 1);
+  assert.equal(a.life, 100 - (2 * t.damage + t.dot * t.duration) * 0.5);
+  assert.equal(a.poisonTime, t.duration);
 });
 
 test('four upgrades after specialization, with no switch or fifth upgrade', () => {
@@ -238,17 +418,18 @@ test('four upgrades after specialization, with no switch or fifth upgrade', () =
 const solutions = [
   [
     [10, 4],
-    [12, 4],
-    [14, 4],
+    [12, 4, 2],
+    [14, 4, 3],
     [16, 4],
     [10, 5],
   ],
   [
-    [13, 4, 4],
-    [12, 4, 4],
-    [13, 5, 4],
-    [14, 4, 4],
-    [15, 4, 2],
+    // Aim back along the straight entrance lane.
+    [9, 10, 4],
+    [10, 10, 4],
+    [11, 10, 4],
+    [12, 10, 4],
+    [13, 10, 2],
   ],
   [
     [15, 2],
@@ -281,28 +462,47 @@ const solutions = [
     [16, 4, 2],
   ],
 ];
+
+function clearMap(m, plan, mode) {
+  const g = new Run(m, undefined, mode);
+  let next = 0;
+  for (let i = 0; i < 20; i++) {
+    while (next < plan.length) {
+      const [c, r, type = 1, level = 4] = plan[next],
+        id = cell(c, r);
+      if (!g.plants.has(id) && !g.plant(id)) break;
+      if (!type) {
+        next++;
+        continue;
+      }
+      const t = g.plants.get(id);
+      while ((!t.type || t.level < level) && g.upgrade(id, type)) {}
+      if (!t.type || t.level < level) break;
+      next++;
+    }
+    assert.ok(g.start());
+    finish(g);
+    if (mode === normal) assert.equal(g.hp, 100, 'leak on wave ' + (i + 1));
+  }
+  assert.equal(g.phase, 'won');
+  return g;
+}
+
 for (const [m, plan] of solutions.entries())
   for (const mode of difficulties)
     test(maps[m].name + ' can be cleared on ' + mode.name, () => {
-      const g = new Run(m, undefined, mode);
-      let next = 0;
-      for (let i = 0; i < 20; i++) {
-        while (next < plan.length) {
-          const [c, r, type = 1, level = 4] = plan[next],
-            id = cell(c, r);
-          if (!g.plants.has(id) && !g.plant(id)) break;
-          if (!type) {
-            next++;
-            continue;
-          }
-          const t = g.plants.get(id);
-          while ((!t.type || t.level < level) && g.upgrade(id, type)) {}
-          if (!t.type || t.level < level) break;
-          next++;
-        }
-        assert.ok(g.start());
-        finish(g);
-        if (mode === normal) assert.equal(g.hp, 100, 'leak on wave ' + (i + 1));
-      }
-      assert.equal(g.phase, 'won');
+      clearMap(m, plan, mode);
     });
+
+test('Split Root also supports a Frost and Mortar defense without Beam or Focus', () => {
+  const plan = [
+    [15, 2, 1],
+    [15, 4, 3],
+    [14, 2, 6],
+    [16, 2, 7, 2],
+    [17, 2, 5],
+  ];
+  const expert = difficulties.find((mode) => mode.name === 'Expert');
+  const g = clearMap(2, plan, expert);
+  assert.equal(g.hp, 100);
+});

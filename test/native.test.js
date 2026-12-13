@@ -8,8 +8,14 @@ const vm = require('node:vm');
 // use the positions of the visible labels, including on the taller 3:2 display.
 function game(height = 1115, prefs = new Map()) {
   const commands = [];
+  const rings = [];
   const draw = new Proxy(
-    { text: (x, y, label) => commands.push({ x, y, label }) },
+    {
+      text: (x, y, label) => commands.push({ x, y, label }),
+      ring(x, y, rx, ry, color, weight, dashed) {
+        if (dashed) rings.push([rx, ry]);
+      },
+    },
     {
       get: (obj, prop) => obj[prop] || (() => {}),
     }
@@ -37,6 +43,7 @@ function game(height = 1115, prefs = new Map()) {
   const app = vm.runInNewContext(code, { desktop, screen: draw, trail: draw, board: draw });
   function paint(dt = 0) {
     commands.length = 0;
+    rings.length = 0;
     return app.frame(dt, height);
   }
   function label(name) {
@@ -52,6 +59,11 @@ function game(height = 1115, prefs = new Map()) {
     const { x, y } = label(name);
     click(x, y);
   }
+  function hover(name) {
+    const { x, y } = label(name);
+    app.pointer(x, y, false);
+    paint();
+  }
   function tile(col, row) {
     click(174 + 70 * col, 155 + 57 * row + (height - 941) / 2);
   }
@@ -60,7 +72,7 @@ function game(height = 1115, prefs = new Map()) {
     paint();
   }
   paint();
-  return { app, paint, press, tile, key, label, desktop, updates, restarts };
+  return { app, paint, press, hover, tile, key, label, rings, desktop, updates, restarts };
 }
 
 test('launch waits for a map and difficulty, with settings and help available before play', () => {
@@ -117,6 +129,8 @@ test('native controls keep placement aligned, pause on blur and upgrade during c
     label('PAUSED');
     press('Upgrade');
     label('LEVEL 2');
+    label('LEVEL 3 · SKILL UPGRADE');
+    label('Up to 2 follow-up shots');
     key('escape');
     key('4');
     key(' ');
@@ -185,13 +199,25 @@ test('scores are separate but unlocks are shared, including keyboard navigation 
   label('Wave 01');
 });
 
-test('native campaign uses persisted wins for unlocks, with all eight forms on later maps', () => {
-  const { press, tile, label } = game(1115, new Map([['score/4', '100']]));
+test('later maps preview specialization reach before purchase and show the next upgrade', () => {
+  const { press, hover, tile, label, rings } = game(1115, new Map([['score/4', '100']]));
   press('Campaign');
   press('Last Light');
   press('Start map');
   tile(15, 3);
   tile(15, 3);
-  label('Beacon');
-  label('Frost');
+  hover('Beacon');
+  label('fire rate on all 8 surrounding tiles');
+  hover('Frost');
+  label('2.5 seconds');
+  label('45% slow');
+  assert.deepEqual(rings, [[2.75 * 70, 2.75 * 57]]);
+  hover('Beam');
+  label('whole map');
+  assert.deepEqual(rings, []);
+  hover('Focus');
+  assert.deepEqual(rings, [[4.5 * 70, 4.5 * 57]]);
+  press('Focus');
+  label('4.5 reach');
+  label('· 5 reach');
 });

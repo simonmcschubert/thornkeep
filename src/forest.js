@@ -1,9 +1,10 @@
 // The art is a single clearing with the playable grid projected onto its ground.
 function createForest(tiles, ctx, pathInk) {
-  const { cell, x, y, gate, neighbors } = Thornkeep;
+  const { cell, x, y, gate, surrounding, width, height, stats } = Thornkeep;
   const X = (c) => 174 + c * 70,
     Y = (r) => 155 + r * 57;
   const center = (id) => [X(x(id)), Y(y(id))];
+  const baseBeamWidth = stats(4).beamWidth;
   const colors = [
     '#ffe2ac',
     '#fff4c9',
@@ -28,7 +29,7 @@ function createForest(tiles, ctx, pathInk) {
   function pick(px, py) {
     const c = Math.round((px - X(0)) / 70);
     const r = Math.round((py - Y(0)) / 57);
-    return c >= 0 && c < 19 && r >= 0 && r < 12 ? cell(c, r) : -1;
+    return c >= 0 && c < width && r >= 0 && r < height ? cell(c, r) : -1;
   }
   function edge(p, at, color, weight = 3) {
     const [a, b] = center(at);
@@ -36,8 +37,11 @@ function createForest(tiles, ctx, pathInk) {
   }
   function range(t) {
     const [a, b] = center(t.id);
-    if (t.type === 8) {
-      for (const id of neighbors[t.id]) edge(tiles, id, colors[8]);
+    if (t.range === Infinity) {
+      tiles.rect(X(-0.5), Y(-0.5), width * 70, height * 57, colors[t.type] + '18');
+      tiles.outline(X(-0.5), Y(-0.5), width * 70, height * 57, colors[t.type] + 'cf', 2);
+    } else if (t.type === 8) {
+      for (const id of surrounding[t.id]) edge(tiles, id, colors[8]);
     } else {
       tiles.oval(a, b, t.range * 70, t.range * 57, colors[t.type] + '14');
       tiles.ring(a, b, t.range * 70, t.range * 57, colors[t.type] + 'cf', 2, true);
@@ -83,9 +87,11 @@ function createForest(tiles, ctx, pathInk) {
       tiles.oval(px, b + 19, 3.3, 3.3, '#ffda79');
     }
   }
-  function hedge(t, n) {
+  function hedge(t, other) {
+    const boosted = !!t.haste !== !!other.haste;
+    if (!boosted && t.x !== other.x && t.y !== other.y) return;
     const [a, b] = center(t.id),
-      [u, v] = center(n);
+      [u, v] = center(other.id);
     tiles.save();
     tiles.translate(a, b + 9);
     tiles.rotate(Math.atan2(v - b, u - a));
@@ -95,6 +101,7 @@ function createForest(tiles, ctx, pathInk) {
       for (let j = 0; j <= len; j += 3) points.push([j, Math.sin(j * 0.14 + i * Math.PI) * 5]);
       tiles.line(points, '#120f0a', 8);
       tiles.line(points, i ? '#6a4930' : '#91643e', 3);
+      if (boosted) tiles.line(points, colors[8], 2);
       for (let j = 22; j < len - 12; j += 15)
         tiles.line(
           [
@@ -107,7 +114,7 @@ function createForest(tiles, ctx, pathInk) {
     }
     tiles.restore();
   }
-  function paint(g, hover, selected) {
+  function paint(g, hover, selected, previewForm = 0) {
     tiles.clear();
     pathInk.clear();
     tiles.rect(0, 0, W, H, g.map.tint + '20');
@@ -157,15 +164,19 @@ function createForest(tiles, ctx, pathInk) {
       }
     });
     const target = g.plants.get(hover) || g.plants.get(selected);
-    if (target && !preview) range(target);
+    if (target && !preview) {
+      if (!target.type && previewForm)
+        range({ id: target.id, type: previewForm, range: stats(previewForm).range });
+      else range(target);
+    }
     for (const t of g.plants.values()) {
-      for (const n of neighbors[t.id]) if (n > t.id && g.plants.has(n)) hedge(t, n);
+      for (const n of surrounding[t.id]) if (n > t.id && g.plants.has(n)) hedge(t, g.plants.get(n));
     }
     for (const t of g.plants.values()) tower(t, selected);
     if (planning && g.previews.has(hover)) {
       const [a, b] = center(hover);
       if (preview) {
-        range({ id: hover, type: 0, range: Thornkeep.stats(0).range });
+        range({ id: hover, type: 0, range: stats(0).range });
         tiles.rect(a - 33, b - 26, 66, 52, '#53fad43d');
         edge(tiles, hover, '#bbffeb', 4);
         tiles.opacity(0.78);
@@ -192,9 +203,11 @@ function createForest(tiles, ctx, pathInk) {
     const times = {
       shot: 0.15,
       focus: 0.29,
-      beam: 0.18,
+      beam: 0.26,
       shell: 0.65,
       blast: 0.35,
+      venom: 0.3,
+      frost: 0.42,
       bloom: 0.45,
       kill: 0.42,
       leak: 0.8,
@@ -206,6 +219,7 @@ function createForest(tiles, ctx, pathInk) {
       b: Y(origin.y),
       u: end && X(end.x),
       v: end && Y(end.y),
+      lock: kind === 'focus' ? end : null,
       age: 0,
       duration: times[kind],
       value,
@@ -223,28 +237,52 @@ function createForest(tiles, ctx, pathInk) {
       ctx.glow(dx, dy, shell ? 20 : 11, color);
       ctx.oval(dx, dy, shell ? 6 : 3, shell ? 6 : 3, '#fff8d3');
     } else if (kind === 'beam' || kind === 'focus') {
-      const color = kind === 'beam' ? '#69bfff' : '#ffb631';
-      const pts = [
-        [a, b - (kind === 'beam' ? 0 : 19)],
-        [u, v],
-      ];
-      ctx.line(pts, color + '72', 9);
-      ctx.line(pts, color, 4);
-      ctx.line(pts, '#fffee0', 1.8);
-      ctx.glow(u, v, 18, color + 'b0');
+      const color = f.lock ? '#ffb631' : '#69bfff';
+      const power = f.lock ? value : 1 - p;
+      const scale = f.lock ? 1 : value / baseBeamWidth;
+      const pts = [[a, b - (f.lock ? 19 : 0)], f.lock ? [X(f.lock.x), Y(f.lock.y)] : [u, v]];
+      ctx.line(pts, color + '45', (7 + 14 * power) * scale);
+      ctx.line(pts, color, (2.5 + 5 * power) * scale);
+      ctx.line(pts, '#fffee0', (1 + 2 * power) * scale);
+      ctx.glow(...pts[0], 24 + 14 * power, color + 'c0');
+      ctx.glow(...pts[1], 14 + 14 * power, color + 'b0');
     } else if (kind === 'leak') {
       ctx.glow(a, b, 215, '#ff382094');
       ctx.text(a - 38, b + 37 - 32 * p, '−' + value, 30, '#fff5d5', 'left', true);
     } else {
-      const color = { blast: '#ff9148', bloom: '#ff8bc9', kill: '#ffd068', grow: '#bdffd7' }[kind];
-      const r = (kind === 'blast' || kind === 'bloom' ? value * 70 : 36) * Math.sqrt(p);
+      const color = {
+        blast: '#ff9148',
+        venom: colors[5],
+        frost: colors[6],
+        bloom: colors[7],
+        kill: '#ffd068',
+        grow: '#bdffd7',
+      }[kind];
+      const area = kind === 'blast' || kind === 'bloom' || kind === 'frost';
+      const r = (area ? value * 70 : 36) * Math.sqrt(p);
       ctx.glow(a, b, r + 3, color + '6e');
       if (kind !== 'kill') {
         ctx.ring(a, b, r, r * 0.81, color, 3 * (1 - p) + 1, false);
       }
-      for (let i = 0; i < 9; i++) {
-        const angle = i * 2.4;
-        ctx.oval(a + r * Math.cos(angle), b + r * Math.sin(angle) * 0.8 - 18 * p, 2.2, 2.5, color);
+      if (kind === 'frost') {
+        for (let i = 0; i < 6; i++) {
+          const dx = r * Math.cos((i * Math.PI) / 3),
+            dy = r * Math.sin((i * Math.PI) / 3);
+          const point = (along, side) => [a + dx * along - dy * side, b + (dy * along + dx * side) * 0.81];
+          ctx.line([point(0.35, 0), point(1, 0)], '#d5fbff', 2.5);
+          ctx.line([point(0.8, -0.15), point(0.62, 0), point(0.8, 0.15)], colors[6], 2);
+        }
+      } else {
+        for (let i = 0; i < 9; i++) {
+          const angle = i * 2.4;
+          ctx.oval(
+            a + r * Math.cos(angle),
+            b + r * Math.sin(angle) * 0.8 - 18 * p,
+            2.2,
+            kind === 'bloom' ? 5 : 2.5,
+            color
+          );
+        }
       }
     }
     ctx.opacity(1);
@@ -264,8 +302,27 @@ function createForest(tiles, ctx, pathInk) {
       );
     }
   }
+  // Ice travels with the enemy and melts just before it speeds up.
+  function ice(u, v, size, remaining) {
+    ctx.opacity(Math.min(1, remaining * 2));
+    ctx.oval(u, v + 10, size * 0.4, 9, '#6dd9ff61');
+    ctx.ring(u, v + 10, size * 0.4, 9, '#b8faff', 1.5, false);
+    for (let i = -1; i <= 1; i++) {
+      const px = u + i * size * 0.29,
+        py = v + 18 - 3 * Math.abs(i);
+      const tip = [px + i * 5, py - 11 - 5 * Math.abs(i)];
+      ctx.line([[px - 3, py], tip, [px + 3, py]], '#3288c6', 4);
+      ctx.line([[px - 2, py], tip], '#d7fdff', 2.5);
+      ctx.line([[px + 2, py], tip], '#7edcff', 2);
+    }
+    ctx.opacity(1);
+  }
   function frame(g, now, dt) {
     ambience(now, g.hp);
+    for (const s of g.shells) {
+      ctx.oval(X(s.x), Y(s.y), s.blast * 70, s.blast * 57, '#ff73301e');
+      ctx.ring(X(s.x), Y(s.y), s.blast * 70, s.blast * 57, '#ffab70ce', 2, true);
+    }
     for (const e of g.enemies) {
       if (e.life <= 0) continue;
       const u = X(e.x),
@@ -274,15 +331,16 @@ function createForest(tiles, ctx, pathInk) {
       ctx.oval(u, v + 9, s * 0.4, 9, '#0b0706a0');
       ctx.glow(u, v, s * 0.6, e.slow ? '#45bcff9f' : e.poisonTime ? '#bcff3caa' : '#ae290957');
       ctx.sprite(e.sprite, u, v - 6, s, e.facing === -1);
+      if (e.slowTime > 0) ice(u, v, s, e.slowTime);
       const top = v - s * 0.38 - 11;
-      if (e.hit > 0.02) ctx.glow(u, v - 8, 20, '#fff5b8c5');
+      if (e.hit > 0.02) ctx.glow(u, v - 8, 20, e.poisonTime ? '#cbff5477' : '#fff5b8c5');
       ctx.rect(u - 22, top - 2, 44, 9, '#0c100feb');
       ctx.rect(
         u - 20,
         top,
         (40 * e.life) / e.hp,
         5,
-        e.slow ? '#8beaff' : e.poisonTime ? '#b8ea43' : '#ff7965'
+        e.poisonTime ? '#b8ea43' : e.slow ? '#8beaff' : '#ff7965'
       );
     }
     for (let i = effects.length - 1; i >= 0; i--) {
