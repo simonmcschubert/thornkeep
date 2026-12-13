@@ -167,7 +167,9 @@ const Thornkeep = ((data) => {
       t.spent += cost;
       if (t.type) t.level++;
       t.type = kind;
-      Object.assign(t, stats(kind, t.level));
+      const next = stats(kind, t.level);
+      if (t.digest) t.cd *= next.digest / t.digest;
+      Object.assign(t, next);
       return true;
     }
     refund(id) {
@@ -269,6 +271,28 @@ const Thornkeep = ((data) => {
       this.emit('shot', t, target, t.type);
       this.strike(target, damage, t.type);
     }
+    thunder(t, target) {
+      const hit = new Set();
+      let from = t;
+      while (target) {
+        this.emit('thunder', from, target);
+        this.strike(target, t.damage, t.type);
+        hit.add(target);
+        if (hit.size > t.jumps) break;
+        // A jump starts at the last impact, even if it killed its target.
+        from = target;
+        target = null;
+        let nearest = t.jumpRange;
+        for (const e of this.enemies) {
+          if (e.life <= 0 || hit.has(e)) continue;
+          const d = distance(from, e);
+          if (d <= nearest) {
+            target = e;
+            nearest = d;
+          }
+        }
+      }
+    }
     fire(t, dt) {
       if (t.type === 8) return;
       if (t.type === 2) {
@@ -277,12 +301,14 @@ const Thornkeep = ((data) => {
       }
       t.cd -= dt * (1 + this.haste(t));
       if (t.cd > 0) return;
-      const near = this.enemies.filter((e) => e.life > 0 && distance(t, e) <= t.range);
+      const near = this.enemies.filter(
+        (e) => e.life > 0 && (!t.digest || e.key === 'a' || e.key === 'r') && distance(t, e) <= t.range
+      );
       if (!near.length) {
         t.cd = 0;
         return;
       }
-      t.cd += 1 / t.rate;
+      t.cd += t.digest || 1 / t.rate;
       if (t.type === 2) {
         if (!t.lock) t.lock = near.reduce((a, b) => (a.life >= b.life ? a : b));
         this.emit('focus', t, t.lock, t.charge);
@@ -313,6 +339,18 @@ const Thornkeep = ((data) => {
         const target = groupTarget(t, near, this.enemies);
         this.emit('shot', t, target, t.type);
         this.blast(target, t);
+      } else if (t.type === 9) {
+        const target = near.reduce((a, b) => (a.life === b.life ? leader(a, b) : a.life < b.life ? a : b));
+        this.shot(t, target, t.damage * (target.life <= target.hp / 2 ? 1 + t.finisher : 1));
+      } else if (t.type === 10) {
+        this.thunder(t, near.reduce(leader));
+      } else if (t.type === 11) {
+        const target = near.reduce(leader);
+        this.emit('bite', t, target);
+        this.strike(target, target.life, t.type);
+      } else if (t.type === 12) {
+        const target = near.reduce((a, b) => (distance(t, a) >= distance(t, b) ? a : b));
+        this.shot(t, target, t.damage * (1 + distance(t, target) * t.perTile));
       } else {
         let target = near.reduce(leader);
         this.shot(t, target);

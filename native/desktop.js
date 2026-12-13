@@ -436,22 +436,24 @@
       text(l, y + top, attack, 18, cream, 'left', true, 492);
       if (skill) text(l, y + top + 28, skill, 18, gold, 'left', false, 492);
     }
-    screen.sprite(t.type, l + 34, y + 57, 88);
+    screen.sprite(kind.sprite, l + 34, y + 57, 88);
     caption(l + 86, y + 35, basic ? 'Basic tower' : 'Level ' + (t.level + 1) + ' / 5');
     title(l + 86, y + 72, kind.name, 35);
     button(l + 444, y + 23, 48, 46, '×', () => select(-1), 'normal', 25);
     if (basic) {
       text(l, y + 122, 'Hover to see reach. Your choice is permanent.', 19, pale);
+      const step = Math.min(70, Math.floor(284 / Math.ceil(run.forms.length / 2)));
+      const row = step - 6;
       run.forms.forEach((i, index) => {
         const k = towers[i],
           a = l + (index % 2) * 252,
-          b = y + 150 + Math.floor(index / 2) * 70;
+          b = y + 150 + Math.floor(index / 2) * step;
         const enabled = run.gold >= k.cost;
-        const over = area(a, b, 240, 62, enabled ? () => buy(i) : null, i);
-        box(a, b, 240, 62, over ? moss : '#10241f', over ? gold : edge);
-        screen.sprite(i, a + 32, b + 31, 62);
-        text(a + 65, b + 31, k.name, 19, enabled ? cream : dim, 'left', true);
-        text(a + 223, b + 31, k.cost, 20, enabled ? gold : dim, 'right', true);
+        const over = area(a, b, 240, row, enabled ? () => buy(i) : null, i);
+        box(a, b, 240, row, over ? moss : '#10241f', over ? gold : edge);
+        screen.sprite(k.sprite, a + 32, b + row / 2, row);
+        text(a + 65, b + row / 2, k.name, 19, enabled ? cream : dim, 'left', true);
+        text(a + 223, b + row / 2, k.cost, 20, enabled ? gold : dim, 'right', true);
       });
       wrap(l, y + 446, 492, towers[previewForm].info);
       details(stats(previewForm), 520);
@@ -663,16 +665,16 @@
       21
     );
     (advanced ? Custom.advanced : Custom.basic).forEach(([key, name, values], row) => {
-      const top = y + 270 + row * (advanced ? 55 : 107);
+      const top = y + 270 + row * (advanced ? 47 : 107);
       const left = l + (advanced ? 232 : 0);
       const step = (l + width - left + 6) / values.length;
-      text(l, top + (advanced ? 22 : 14), name, 19, pale, 'left', true);
+      text(l, top + (advanced ? 20 : 14), name, 19, pale, 'left', true);
       values.forEach((value, i) =>
         button(
           left + step * i,
           top + (advanced ? 0 : 37),
           step - 6,
-          advanced ? 45 : 55,
+          advanced ? 40 : 55,
           Custom.label(key, value),
           () => setup.set(key, value),
           s[key] === value ? 'active' : 'normal',
@@ -681,16 +683,16 @@
       );
     });
     if (advanced) {
-      text(l, y + 676, 'Available towers', 19, pale, 'left', true);
-      text(l + width, y + 676, 'Keep at least one form', 18, pale, 'right');
+      text(l, y + 618, 'Available towers', 19, pale, 'left', true);
+      text(l + width, y + 618, 'Keep at least one form', 18, pale, 'right');
       const step = (width + 8) / 4;
       towers.slice(1).forEach((tower, i) => {
         const a = l + (i % 4) * step,
-          b = y + 701 + Math.floor(i / 4) * 58;
+          b = y + 643 + Math.floor(i / 4) * 58;
         const enabled = s.towers.includes(tower.id);
         const over = area(a, b, step - 8, 50, () => setup.toggle(tower.id));
         box(a, b, step - 8, 50, enabled ? '#3b3625' : over ? moss : dark, enabled || over ? gold : edge);
-        screen.sprite(tower.id, a + 30, b + 25, 50);
+        screen.sprite(tower.sprite, a + 30, b + 25, 50);
         text(a + 61, b + 25, tower.name, 19, enabled ? gold : dim, 'left', enabled);
       });
     }
@@ -789,7 +791,7 @@
         for (const [id, n] of Object.entries(p.resist)) {
           if (!run.forms.includes(+id)) continue;
           text(right, b + 36, towers[id].name + ' −' + percent(n), 17, red, 'right');
-          screen.sprite(+id, right - 173, b + 36, 48);
+          screen.sprite(towers[id].sprite, right - 173, b + 36, 48);
           right -= 212;
         }
       });

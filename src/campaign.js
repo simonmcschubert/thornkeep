@@ -27,7 +27,7 @@ const Campaign = (() => {
     field.filter((n) => Math.max(Math.abs(x(i) - x(n)), Math.abs(y(i) - y(n))) === 1)
   );
 
-  // Each attack has one automatic targeting rule. Sprite indices correspond to grove.webp.
+  // Slots 9–15 in grove.webp are terrain and enemies. The second sheet starts at 16.
   const towers = [
     ['Bud', 10, 'Hits the enemy closest to the eggs. Choose a permanent form or keep this small bud.'],
     ['Guard', 20, 'Fires at the leader. Each kill earns a shot at the next enemy until the chain ends.'],
@@ -66,7 +66,31 @@ const Campaign = (() => {
       30,
       'Speeds up all eight surrounding towers, including diagonals. Only the strongest bonus applies. No attack.',
     ],
-  ].map(([name, cost, info], id) => ({ name, cost, info, id }));
+    [
+      'Reaper',
+      20,
+      'Targets the enemy with the least health. Wounded enemies take extra damage at half health or less.',
+      16,
+    ],
+    [
+      'Thunder',
+      30,
+      'Strikes the leader. Lightning jumps to the nearest unhit enemy, even across lanes or beyond reach.',
+      17,
+    ],
+    [
+      'Flytrap',
+      30,
+      'Swallows one Cinder mite or Pale runner whole, then digests it. Ignores larger enemies.',
+      18,
+    ],
+    [
+      'Hawkeye',
+      30,
+      'Targets the farthest enemy on the map. Every tile of distance adds damage. Try a distant corner.',
+      19,
+    ],
+  ].map(([name, cost, info, sprite], id) => ({ name, cost, info, id, sprite: sprite ?? id }));
 
   const upgradeCosts = [20, 30, 40, 60];
   // Internal level 0 is displayed as level 1. Levels 3 and 5 trade some damage for stronger skills.
@@ -105,6 +129,14 @@ const Campaign = (() => {
         return { range: 2.65, damage: hit(10), rate: 1, burst: hit(31), blast: 1.45 + 0.2 * skill };
       case 8:
         return { range: 1, haste: 0.3 + 0.15 * level };
+      case 9:
+        return { range: 3, damage: hit(24), rate: 1.25, finisher: 0.5 + 0.25 * skill };
+      case 10:
+        return { range: 3.25, damage: hit(24), rate: 0.9, jumps: 2 + skill, jumpRange: 2.5 };
+      case 11:
+        return { range: 1.5 + 0.2 * level, digest: 5 - skill };
+      case 12:
+        return { range: Infinity, damage: hit(15), rate: 0.48, perTile: (10 + 5 * skill) / 100 };
     }
   }
 
@@ -112,6 +144,7 @@ const Campaign = (() => {
     const percent = (n) => Math.round(n * 100) + '%';
     const number = (n) => Number(n.toFixed(2));
     if (t.haste) return ['+' + percent(t.haste) + ' fire rate on all 8 surrounding tiles'];
+    if (t.digest) return ['Instant kill · ' + number(t.range) + ' reach', 'Digests for ' + t.digest + ' seconds'];
     const attack = [
       t.damage + ' damage',
       number(t.rate) + '/s',
@@ -125,6 +158,9 @@ const Campaign = (() => {
     if (t.slow) return [attack, percent(t.slow) + ' slow for ' + t.duration + ' seconds'];
     if (t.burst) return [attack, t.burst + ' burst damage · ' + t.blast + ' tile radius'];
     if (t.blast) return [attack, 'Blast radius · ' + t.blast + ' tiles'];
+    if (t.finisher) return [attack, '+' + percent(t.finisher) + ' damage at half health or less'];
+    if (t.jumps) return [attack, t.jumps + ' jumps · up to ' + t.jumpRange + ' tiles each'];
+    if (t.perTile) return [attack, '+' + percent(t.perTile) + ' damage per tile'];
     return [attack];
   }
 
@@ -242,7 +278,7 @@ const Campaign = (() => {
     map(
       'Emberfen',
       'The crown eater',
-      8,
+      9,
       [
         [right, 9],
         [12, -1],
@@ -266,7 +302,7 @@ const Campaign = (() => {
     map(
       'Hush Lake',
       'The long night',
-      8,
+      11,
       [
         [right, 2],
         [12, height],
@@ -293,7 +329,7 @@ const Campaign = (() => {
     map(
       'Last Light',
       'The eclipse',
-      8,
+      12,
       [
         [left, 10],
         [4, -1],

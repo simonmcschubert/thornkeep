@@ -56,7 +56,7 @@ test('each preset replaces the previous rules, and randomizing and editing prese
   draft.toggle(1);
   draft.reroll();
   assert.notEqual(draft.preview.gate, g.map.gate);
-  assert.equal(g.forms.length, 8);
+  assert.deepEqual(g.forms, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
   assert.deepEqual(new Run(g.source).map, g.map);
   assert.deepEqual(restore(JSON.parse(JSON.stringify(g.custom))), g.map);
   assert.equal(restore({ ...g.custom, waves: 500 }), null);
@@ -126,7 +126,7 @@ test('allowed forms and selling limits apply in the simulation, with upgrades in
   const draft = new Setup();
   draft.set('health', 25);
   draft.set('gold', 100);
-  for (let i = 1; i <= 8; i++) if (i !== 5) draft.toggle(i);
+  for (const id of draft.settings.towers.slice()) if (id !== 5) draft.toggle(id);
   draft.toggle(5);
   for (const rate of [100, 70, 50, 25, 0]) {
     draft.set('selling', rate);

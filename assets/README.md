@@ -31,3 +31,12 @@ Row TWO left to right: (1) tall sapphire blade prism in thorn arms, (2) luminous
 Row THREE left to right: (1) two concentric vertical golden rings around a floating radiant white star, rooted in bark, (2) small mossy jagged dark grey rock outcrop with green leaves, (3) tiny circular blue forest pond with stone rim, (4) gnarled root arch like a dark cave entrance with red eyes glowing inside.
 Row FOUR: four DIFFERENT dangerous forest beasts in side profile FACE RIGHT so they can be used as moving sprites. Complete legs, no ground shadows. (1) small spiky ember-red insect with a plump red abdomen and sharp black legs, (2) slender ghostly ivory white running wolf with red eyes, (3) powerful dark stag with red glowing antlers, (4) massive armored black stag beetle with huge horns and orange fissures. Same detail and scale, all 16 cells filled. TRANSPARENT between and behind all sprites.
 ```
+
+## [Additional tower sprites](towers.webp)
+
+OpenAI ImageGen used the Grove sprites as a style reference. The second sheet ships at 640 × 640 pixels with transparent backgrounds.
+
+```text
+Create a companion sprite sheet to the reference. Square canvas, strictly TWO columns and TWO rows with FOUR new isolated fantasy plant towers on a truly transparent background. Match the reference's first two rows in painterly realism, viewing angle, gnarled dark wood and mossy roots, moonlight and luminous highlights. Center them at (25%,25%), (75%,25%), (25%,75%), (75%,75%). Each fully contained in its own quadrant, equal scale, filling about 86% of cell height including the roots. Leave a transparent gutter at the center both vertically and horizontally. Distinct simple silhouettes readable at tiny size.
+Top left Reaper is a curling dark stem crowned with one great luminous purple crescent-shaped petal like a sickle moon above a cluster of violet leaves. Top right Thunder is a pair of tall forked twisted roots with vivid cyan-white jagged lightning arcing between them and a bright electric orb. Bottom left Flytrap is a single open lime green Venus flytrap with a scarlet interior and ivory interlocking spines, jaws turned slightly right. Bottom right Hawkeye is an enormous glowing amber hawk eye, vertical pupil, framed by two swept copper feather-like leaves like raised wings. All four are rooted plants. No characters, no text, no lines, no borders, no terrain, no floor or cast shadows.
+```

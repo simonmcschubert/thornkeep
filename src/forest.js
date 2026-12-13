@@ -15,6 +15,10 @@ function createForest(tiles, ctx, pathInk) {
     '#96eaff',
     '#fc88cd',
     '#ffdd8a',
+    '#d791ff',
+    '#54dfff',
+    '#b6f558',
+    '#ffae50',
   ];
   const unitSize = { a: 47, r: 58, s: 68, b: 80, k: 105 };
   const W = 1672,
@@ -89,7 +93,7 @@ function createForest(tiles, ctx, pathInk) {
     if (selected === t.id) edge(tiles, t.id, '#ffebac');
     const size = (t.type ? 72 : 62) + t.level * 2;
     if (t.level) tiles.glow(a, b - 5, 39, colors[t.type] + '55');
-    tiles.sprite(t.type, a, b - 8, size);
+    tiles.sprite(Thornkeep.towers[t.type].sprite, a, b - 8, size);
     for (let i = 0; i < t.level; i++) {
       const px = a + (i - (t.level - 1) / 2) * 10;
       tiles.oval(px, b + 19, 5, 5, '#121910');
@@ -221,6 +225,8 @@ function createForest(tiles, ctx, pathInk) {
     if (effects.length > 220) effects.shift();
     const times = {
       shot: 0.15,
+      thunder: 0.24,
+      bite: 0.34,
       focus: 0.29,
       beam: 0.26,
       shell: 0.65,
@@ -248,11 +254,34 @@ function createForest(tiles, ctx, pathInk) {
     const { a, b, u, v, kind, value } = f;
     const p = f.age / f.duration;
     ctx.opacity(Math.min(1, 2 * (1 - p)));
-    if (kind === 'shot' || kind === 'shell') {
+    if (kind === 'thunder') {
+      const points = [[a, b]];
+      for (let i = 1; i < 7; i++) {
+        const x = a + ((u - a) * i) / 7, y = b + ((v - b) * i) / 7;
+        points.push([x + 8 * Math.sin(i * 4), y + 9 * Math.cos(i * 3)]);
+      }
+      points.push([u, v]);
+      ctx.line(points, '#28afff60', 12);
+      ctx.line(points, colors[10], 5);
+      ctx.line(points, '#ffffff', 2);
+      ctx.glow(u, v, 30, colors[10]);
+    } else if (kind === 'bite') {
+      const gap = 22 * Math.max(0, 1 - 3 * p);
+      const pull = Math.max(0, (p * 3 - 1) / 2);
+      const x = u + (a - u) * pull, y = v + (b - v - 18) * pull;
+      ctx.glow(x, y, 34, colors[11]);
+      for (const sign of [-1, 1]) {
+        const jaw = [[x - 18, y], [x, y + sign * (gap + 5)], [x + 18, y]];
+        ctx.line(jaw, '#497c23', 8);
+        ctx.line(jaw, '#efff9c', 3);
+      }
+    } else if (kind === 'shot' || kind === 'shell') {
       const shell = kind === 'shell',
         color = shell ? '#ff8b42' : colors[value];
       const dx = a + (u - a) * p,
         dy = b - 24 + (v - b + 24) * p - (shell ? Math.sin(p * Math.PI) * 95 : 0);
+      if (value === 12) ctx.line([[a, b - 24], [dx, dy]], '#ffae5077', 2);
+      if (value === 9) ctx.ring(dx, dy, 9, 9, color, 3, false);
       ctx.glow(dx, dy, shell ? 20 : 11, color);
       ctx.oval(dx, dy, shell ? 6 : 3, shell ? 6 : 3, '#fff8d3');
     } else if (kind === 'beam' || kind === 'focus') {
@@ -337,6 +366,12 @@ function createForest(tiles, ctx, pathInk) {
   }
   function frame(g, now, dt) {
     ambience(now, g);
+    for (const t of g.plants.values()) {
+      if (!t.digest || t.cd <= 0 || !g.active) continue;
+      const [a, b] = center(t.id);
+      ctx.rect(a - 19, b + 23, 38, 6, '#07130d');
+      ctx.rect(a - 18, b + 24, 36 * (1 - t.cd / t.digest), 4, colors[11]);
+    }
     for (const s of g.shells) {
       ctx.oval(X(s.x), Y(s.y), s.blast * 70, s.blast * 57, '#ff73301e');
       ctx.ring(X(s.x), Y(s.y), s.blast * 70, s.blast * 57, '#ffab70ce', 2, true);

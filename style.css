@@ -375,10 +375,14 @@ footer {
   flex: none;
   width: 37px;
   aspect-ratio: 1;
-  background-image: var(--icons);
+  background-image: var(--grove);
   background-size: 400% 400%;
   background-repeat: no-repeat;
   filter: drop-shadow(0 2px 3px #0007);
+}
+.token.towers {
+  background-image: var(--towers);
+  background-size: 200% 200%;
 }
 #hint {
   font-size: 14px;
@@ -814,17 +818,23 @@ kbd {
   :root {
     --bar: 48px;
   }
+  #clearing {
+    width: min(100vw, calc((100dvh - 36px) * 1.7768));
+  }
+}
+@media (max-height: 830px) {
   #inspector {
     padding: 11px;
+  }
+  #inspector .choices {
+    margin-block: 6px;
+    gap: 4px;
   }
   #inspector .choices button {
     padding: 3px;
   }
   #inspector .choices .token {
     width: 30px;
-  }
-  #clearing {
-    width: min(100vw, calc((100dvh - 36px) * 1.7768));
   }
 }
 @media (max-width: 650px) {
