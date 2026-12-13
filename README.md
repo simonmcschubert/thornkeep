@@ -47,7 +47,7 @@ Choose **Custom Game** for a random clearing. The preview shows the routes enemi
 
 Each preset replaces the current settings. In **Basic**, choose a difficulty, 5, 10, 15, 20, 30, 50, 100 or 200 waves, one to four entrances, obstacle density and terrain (rocks, water or both). The first 20 waves follow campaign health and gold growth. After that, enemy health keeps climbing while the base payout stays at 64 gold per wave.
 
-In **Advanced**, set starting gold, nest health, gold income, enemy composition and resistances. Choose whether the Crown eater appears every 5 or 10 waves, only in the final wave or never. All eight tower forms are available by default. Keep at least one enabled. Tower selling can be disabled or refund 100% (default), 70%, 50% or 25% of the total spent, rounded down to whole gold. Undo still reverses the full planning action.
+In **Advanced**, set starting gold, nest health, gold income, enemy composition and resistances. Choose whether the Crown eater appears every 5 or 10 waves, only in the final wave or never. All twelve tower forms are available by default. Keep at least one enabled. Tower selling can be disabled or refund 100% (default), 70%, 50% or 25% of the total spent, rounded down to whole gold. Undo still reverses the full planning action.
 
 **Restart** and **Play again** repeat the same layout and enemies. Click **Custom Game** above the board to edit the rules. After a run, **New map** previews a fresh layout.
 
@@ -72,6 +72,10 @@ Specializing a bud gives it a level 1 skill. Levels 2 and 4 focus on basic stats
 - **Venom** spreads poison across fresh targets. It keeps working for 4, 5 or 6 seconds outside the tower’s reach. Another hit deals the remaining damage immediately and renews the poison.
 - **Bloom** turns nearby deaths into bursts. The burst radius grows from 1.45 to 1.65 to 1.85 tiles. Enemies killed by a burst continue the chain beyond the tower’s reach.
 - **Beacon** speeds up attacks from all eight surrounding tiles, including diagonals. Its bonus rises from 30% to 90% in steps of 15 percentage points. Gold vines show the connections. Only the strongest bonus applies.
+- **Reaper** (Emberfen) targets the enemy with the least health in reach. At half health or less, targets take 50%, 75% or 100% extra damage. Place it beside Bloom to start a chain.
+- **Thunder** (Hush Lake) strikes the leader, then jumps 2, 3 or 4 times to the nearest enemy it hasn't hit. Each jump can cross up to 2.5 tiles, even into another lane or beyond the tower's reach.
+- **Flytrap** (Hush Lake) swallows a Cinder mite or Pale runner instantly. It ignores larger enemies. The green bar fills as it digests for 5, 4 or 3 seconds. A nearby Beacon speeds this up.
+- **Hawkeye** (Last Light) hits the farthest enemy on the map. Each tile of straight-line distance adds 10%, 15% or 20% of its base damage. Try a corner far from the burrows.
 
 ## Keys
 

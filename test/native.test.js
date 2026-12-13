@@ -267,6 +267,36 @@ test('later maps preview specialization reach before purchase and show the next 
   label('· 5 reach');
 });
 
+test('all four new forms can be toggled, previewed, planted and upgraded in Custom Game', () => {
+  const { press, hover, tile, label, key } = game(941);
+  press('Custom Game');
+  press('Maze Builder');
+  press('Advanced');
+  press('500');
+  for (const name of ['Reaper', 'Thunder', 'Flytrap', 'Hawkeye']) {
+    press(name);
+    label('11 forms');
+    press(name);
+    label('12 forms');
+  }
+  press('Start game');
+  for (const [col, name, skill] of [
+    [1, 'Reaper', '+50% damage'],
+    [2, 'Thunder', '2 jumps'],
+    [3, 'Flytrap', '5 seconds'],
+    [4, 'Hawkeye', '+10% damage per tile'],
+  ]) {
+    tile(col, 4);
+    tile(col, 4);
+    hover(name);
+    label(skill);
+    press(name);
+    press('Upgrade');
+    label('LEVEL 3 · SKILL UPGRADE');
+    key('escape');
+  }
+});
+
 test('Custom Game offers a 200-wave Marathon with a paged forecast and a separate restart', () => {
   const { press, key, label } = game(941);
   press('Custom Game');

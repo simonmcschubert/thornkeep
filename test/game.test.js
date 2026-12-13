@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  Run, cell, edgeTile, x, y, width, height, maps, stats, neighbors, routes, difficulties, normal,
+  Run, cell, edgeTile, x, y, width, height, maps, stats, towers, neighbors, routes, difficulties, normal,
 } = require('../src/game.js');
 
 function finish(g) {
@@ -13,7 +13,7 @@ function finish(g) {
 test('all maps have 20 fixed waves, available forms and accurate rewards', () => {
   assert.deepEqual(
     maps.map((m) => m.forms),
-    [3, 5, 7, 8, 8, 8]
+    [3, 5, 7, 9, 11, 12]
   );
   for (const map of maps) {
     assert.equal(map.waves.length, 20);
@@ -202,6 +202,91 @@ test('specializations improve their skills at levels 3 and 5', () => {
     values(8, 'haste').map((n) => Math.round(n * 100)),
     [30, 45, 60, 75, 90]
   );
+  assert.deepEqual(values(9, 'finisher'), [0.5, 0.5, 0.75, 0.75, 1]);
+  assert.deepEqual(values(10, 'jumps'), [2, 2, 3, 3, 4]);
+  assert.deepEqual(values(11, 'digest'), [5, 5, 4, 4, 3]);
+  assert.deepEqual(values(12, 'perTile'), [0.1, 0.1, 0.15, 0.15, 0.2]);
+});
+
+test('Reaper targets the lowest remaining health, breaking ties by progress and finishing wounded prey', () => {
+  const g = sandbox([[3, 4, 9]]);
+  const t = g.plants.get(cell(3, 4));
+  const leader = target(g, 3, 5, 80);
+  Object.assign(leader, { left: 1, hp: 1000 });
+  const back = target(g, 3, 6, 60);
+  const weak = target(g, 4, 4, 60);
+  Object.assign(weak, { left: 2, hp: 120 });
+  const outside = target(g, 12, 4, 1);
+  g.fire(t, 0);
+  assert.equal(weak.life, 60 - t.damage * 1.5);
+  assert.deepEqual([leader.life, back.life, outside.life], [80, 60, 1]);
+  weak.life = 0;
+  g.fire(t, 1);
+  assert.equal(back.life, 60 - t.damage);
+});
+
+test('Thunder jumps to the nearest fresh target across lanes beyond reach, stopping at its jump limit or a gap', () => {
+  const g = sandbox([[3, 4, 10]]);
+  const t = g.plants.get(cell(3, 4));
+  const a = target(g, 6, 4, 1);
+  const b = target(g, 8, 4);
+  const c = target(g, 8, 6);
+  const d = target(g, 10, 6);
+  b.door = 1;
+  g.fire(t, 0);
+  assert.ok(a.life <= 0);
+  assert.deepEqual([b.life, c.life, d.life], [100 - t.damage, 100 - t.damage, 100]);
+  a.life = 100;
+  c.x = 13;
+  g.fire(t, 1 / t.rate);
+  assert.deepEqual([a.life, b.life, c.life, d.life], [100 - t.damage, 100 - 2 * t.damage, 100 - t.damage, 100]);
+});
+
+test('Flytrap waits for mites and runners, earns their bounty once and digests before biting again', () => {
+  const g = sandbox([[3, 4, 11]]);
+  const t = g.plants.get(cell(3, 4));
+  const gold = g.gold;
+  for (const key of ['s', 'b', 'k']) target(g, 4, 4, 1).key = key;
+  g.fire(t, 1);
+  assert.equal(t.cd, 0);
+  const mite = target(g, 4, 4, 5000);
+  mite.key = 'a';
+  const runner = target(g, 3, 5, 5000);
+  Object.assign(runner, { key: 'r', left: 1 });
+  g.fire(t, 0);
+  assert.equal(runner.life, 0);
+  assert.equal(g.gold, gold + 3);
+  g.fire(t, 4);
+  assert.equal(mite.life, 5000);
+  g.fire(t, 1);
+  assert.equal(mite.life, 0);
+  assert.equal(g.gold, gold + 6);
+  assert.deepEqual(g.enemies.slice(0, 3).map((e) => e.life), [1, 1, 1]);
+});
+
+test('Hawkeye picks the farthest living enemy and scales damage by straight-line distance', () => {
+  const g = sandbox([[3, 4, 12]]);
+  const t = g.plants.get(cell(3, 4));
+  const near = target(g, 6, 8);
+  const far = target(g, 17, 4);
+  g.fire(t, 0);
+  assert.equal(far.life, 100 - t.damage * (1 + 14 * t.perTile));
+  assert.equal(near.life, 100);
+  far.life = 0;
+  g.fire(t, 1 / t.rate);
+  assert.equal(near.life, 100 - t.damage * 1.5);
+});
+
+test('Flytrap keeps digestion progress through skill upgrades and benefits from Beacon', () => {
+  const g = sandbox([[3, 4, 11, 1], [2, 4, 8]]);
+  const t = g.plants.get(cell(3, 4));
+  target(g, 4, 4).key = 'a';
+  g.fire(t, 0);
+  g.fire(t, 1);
+  assert.equal(t.cd, 5 - 1.3);
+  g.pause();
+  assert.ok(g.upgrade(t.id, 11));
+  assert.equal(t.cd, (5 - 1.3) * (4 / 5));
 });
 
 test('Guard follows a killing shot with exactly one more shot at the new leader', () => {
@@ -451,7 +536,7 @@ test('Venom deals the remaining poison once on a repeat hit and renews it', () =
 });
 
 test('four upgrades after specialization, with no switch or fifth upgrade', () => {
-  for (let kind = 1; kind <= 8; kind++) {
+  for (let kind = 1; kind < towers.length; kind++) {
     const g = sandbox([[3, 4, kind, 4]]),
       id = cell(3, 4);
     assert.equal(g.upgrade(id, kind), false);

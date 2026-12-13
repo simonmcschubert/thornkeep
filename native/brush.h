@@ -101,13 +101,17 @@ public:
         p->drawImage(QRectF(x - width / 2, y - width / 3, width, width * 2 / 3), moth);
     }
     Q_INVOKABLE void sprite(int id, double x, double y, double size, bool flip = false) {
-        const int w = atlas.width() / 4, h = atlas.height() / 4;
+        static const QImage towers(":/towers.webp");
+        const auto &sheet = id < 16 ? atlas : towers;
+        const int cols = id < 16 ? 4 : 2;
+        const int w = sheet.width() / cols, h = sheet.height() / cols;
+        id %= 16;
         p->save();
         p->translate(x, y);
         if (flip)
             p->scale(-1, 1);
-        p->drawImage(QRectF(-size / 2, -size / 2, size, size), atlas,
-                     QRectF((id % 4) * w, (id / 4) * h, w, h));
+        p->drawImage(QRectF(-size / 2, -size / 2, size, size), sheet,
+                     QRectF((id % cols) * w, (id / cols) * h, w, h));
         p->restore();
     }
     Q_INVOKABLE void text(double x, double y, QString label, int size, QString ink, QString align, bool bold,

@@ -18,18 +18,18 @@
   const $ = (id) => document.getElementById(id);
   const icon = (name) => '<svg aria-hidden="true"><use href="#' + name + '"/></svg>';
   const coin = (amount) => '<span class="price">' + icon('coin') + amount + '</span>';
-  const token = (i) =>
-    '<i aria-hidden="true" class="token" style="background-position:' +
-    ((i % 4) * 100) / 3 +
-    '% ' +
-    (Math.floor(i / 4) * 100) / 3 +
-    '%"></i>';
+  const token = (id) => {
+    const { sheet, cols, col, row } = spriteFrame(id);
+    const step = 100 / (cols - 1);
+    return `<i aria-hidden="true" class="token ${sheet}" style="background-position:${col * step}% ${row * step}%"></i>`;
+  };
   const pad = (n) => String(n).padStart(2, '0');
   const percent = (n) => Math.round(n * 100) + '%';
   const panel = $('panel'),
     card = $('inspector'),
     ground = $('ground');
-  const Forest = browserForest(ground, $('action'), $('grove'), $('nest'));
+  const sheets = { grove: $('grove'), towers: $('towers') };
+  const Forest = browserForest(ground, $('action'), sheets, $('nest'));
   const saveKey = (mode) => 'thornkeep.records.v1' + (mode === normal ? '' : '.' + mode.name);
   const scores = new Map();
   let saved = true;
@@ -59,7 +59,8 @@
     audio;
   let last = performance.now(),
     lastNote = 0;
-  document.documentElement.style.setProperty('--icons', 'url("' + $('grove').src + '")');
+  for (const [name, image] of Object.entries(sheets))
+    document.documentElement.style.setProperty('--' + name, 'url("' + image.src + '")');
 
   // A quiet set of plucked tones. Audio starts only after a gesture.
   function chime(hz, length = 0.24, gain = 0.042) {
@@ -168,7 +169,7 @@
       bonus = run.haste(t);
     const heading =
       '<div class="row">' +
-      token(t.type) +
+      token(kind.sprite) +
       '<div><small>' +
       (t.type ? 'Level ' + (t.level + 1) + ' / 5' : 'Basic tower') +
       '</small><h2>' +
@@ -197,7 +198,7 @@
               '<button data-buy="' +
               k.id +
               '">' +
-              token(k.id) +
+              token(k.sprite) +
               '<span>' +
               k.name +
               coin(k.cost) +
@@ -465,7 +466,7 @@
         .join('');
     const choices = towers
       .slice(1)
-      .map((t) => `<button data-tower="${t.id}">${token(t.id)}${t.name}</button>`)
+      .map((t) => `<button data-tower="${t.id}">${token(t.sprite)}${t.name}</button>`)
       .join('');
     modal(
       'The Last Moth',
@@ -682,7 +683,7 @@
               .map(
                 ([id, f]) =>
                   '<span class="penalty">' +
-                  token(Number(id)) +
+                  token(towers[id].sprite) +
                   towers[id].name +
                   ' −' +
                   percent(f) +
@@ -871,7 +872,7 @@
     }
     Forest.frame(run, now / 1000, animationTime);
   }
-  for (const image of [$('grove'), $('nest')])
+  for (const image of [...Object.values(sheets), $('nest')])
     image.addEventListener('load', () => {
       paint();
       if ($('preview')) Forest.preview($('preview'), $('preview').map);
