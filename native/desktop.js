@@ -1083,22 +1083,18 @@
           : 'Wave ' + (run.waveIndex + 1) + ' of ' + run.map.waves.length,
         42
       );
+      let summary = 'Try a new bend or a different combination.';
+      if (won)
+        summary = run.custom
+          ? 'All ' + run.map.waves.length + ' waves cleared.'
+          : 'Personal best   ·   ' + score(run.mapId, run.difficulty) + '%';
+      text(l, y + 234, summary, 21, pale);
+
       if (run.custom) {
-        text(
-          l,
-          y + 234,
-          won
-            ? 'All ' + run.map.waves.length + ' waves cleared.'
-            : 'Try a new bend or a different combination.',
-          21,
-          pale
-        );
-        button(l, y + 290, 207, 58, 'Edit settings', () => show('custom'));
-        button(l + 220, y + 290, 212, 58, 'Play again', () => load(run.source), 'active');
         button(
-          r - 267,
+          l,
           y + 290,
-          267,
+          250,
           58,
           'New map',
           () => {
@@ -1107,21 +1103,16 @@
           },
           'primary'
         );
-        return;
+      } else if (won && run.mapId + 1 < maps.length) {
+        button(l, y + 290, 250, 58, 'Next map', () => load(run.mapId + 1), 'primary');
+      } else {
+        button(l, y + 290, 250, 58, 'Play again', () => load(run.mapId), 'primary');
       }
-      text(
-        l,
-        y + 234,
-        won
-          ? 'Personal best   ·   ' + score(run.mapId, run.difficulty) + '%'
-          : 'Try a new bend or a different combination.',
-        21,
-        pale
-      );
-      button(l, y + 290, 207, 58, 'Campaign', () => show('maps'));
-      button(l + 220, y + 290, 212, 58, 'Play again', () => load(run.mapId), 'active');
-      if (won && run.mapId + 1 < maps.length)
-        button(r - 267, y + 290, 267, 58, 'Next map', () => load(run.mapId + 1), 'primary');
+      button(l + 266, y + 290, 220, 58, 'Back home', () => {
+        run = null;
+        menu();
+      });
+      button(r - 216, y + 290, 216, 58, 'Quit game', () => desktop.quit());
     }
   }
   function tooltip() {

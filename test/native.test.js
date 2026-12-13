@@ -429,12 +429,45 @@ test('native preferences survive a relaunch and pending updates wait for a new r
   assert.deepEqual(next.restarts, [[-1, '']]);
 });
 
+test('a campaign win offers the next map on the same difficulty', () => {
+  const { press, key, tile, paint, label, visible } = game();
+  press('Campaign');
+  press('Easy');
+  press('Start map');
+  for (const [col, form, waves] of [
+    [10, 'Guard', 6],
+    [12, 'Focus', 5],
+    [14, 'Mortar', 4],
+    [16, 'Guard', 5],
+  ]) {
+    tile(col, 4);
+    key('u');
+    press(form);
+    for (let i = 0; i < waves; i++) {
+      key('u');
+      key('u');
+      key(' ');
+      paint(60);
+    }
+    key('escape');
+  }
+  press('Results');
+  label('A perfect defense');
+  label('Back home');
+  label('Quit game');
+  assert.equal(visible('New map'), false);
+  press('Next map');
+  label('Wave 01');
+  press('Menu');
+  label('Glasswater   ·   Easy');
+});
+
 test('scores are separate but unlocks are shared, including keyboard navigation and retries', () => {
   const prefs = new Map([
     ['score/Easy/0', '98'],
     ['score/1', '52'],
   ]);
-  const { key, press, label, paint } = game(941, prefs);
+  const { key, press, label, paint, visible } = game(941, prefs);
   key('enter');
   label('Best 52%');
   key('left');
@@ -451,6 +484,10 @@ test('scores are separate but unlocks are shared, including keyboard navigation 
     key(' ');
     paint(60);
   }
+  label('Back home');
+  label('Quit game');
+  assert.equal(visible('Next map'), false);
+  assert.equal(visible('New map'), false);
   press('Play again');
   press('Menu');
   label('Easy');
@@ -556,9 +593,9 @@ test('Custom Game offers a 200-wave Marathon with a paged forecast and a separat
   label('Wave 01 / 20');
 });
 
-test('a custom win uses the chosen health, offers a retry and never writes a campaign score', () => {
+test('a custom win offers a new map with the same rules and never writes a campaign score', () => {
   const prefs = new Map();
-  const { press, key, label, tile, paint } = game(1115, prefs);
+  const { press, key, label, tile, paint, visible } = game(1115, prefs);
   press('Custom Game');
   press('Maze Builder');
   press('5');
@@ -585,12 +622,38 @@ test('a custom win uses the chosen health, offers a retry and never writes a cam
   label('A perfect defense');
   label('200/200 nest health');
   assert.equal(prefs.size, 0);
-  press('Play again');
+  assert.equal(visible('Next map'), false);
+  press('New map');
+  label('Randomize map');
+  press('Start game');
   label('Wave 01 / 5');
   label('500');
+  label('200/200');
   press('Menu');
   press('Campaign');
   label('Locked');
+});
+
+test('a finished game can quit or return to the start screen without a resumable run', () => {
+  const { press, paint, label, visible, desktop, key, app } = game(941);
+  let quits = 0;
+  desktop.quit = () => quits++;
+  press('Custom Game');
+  press('Last Stand');
+  press('Start game');
+  press('Start wave');
+  paint(60);
+  label('The nest has fallen');
+  label('New map');
+  press('Quit game');
+  assert.equal(quits, 1);
+  press('Back home');
+  key('escape');
+  assert.ok(app.atMenu());
+  assert.equal(visible('Back to game'), false);
+  assert.equal(visible('Restart'), false);
+  press('Campaign');
+  label('Start map');
 });
 
 test('a custom run survives a declined replacement and carries its settings across an update', () => {

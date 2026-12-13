@@ -31,7 +31,9 @@ The candidate runs an offline self-test before replacing the launcher copy. If y
 
 Choose **Campaign**, select an unlocked clearing and check its opening routes. Pick a difficulty and choose **Start map** to begin planning. Easy gives enemies 75% of their usual health, Normal keeps the original balance, Hard gives them 120% and Expert gives them 140%.
 
-Any win unlocks the next clearing on every difficulty. Each map records your best remaining nest health separately for each difficulty. Existing scores count toward Normal. A perfect run keeps all 100 health.
+Any win unlocks the next clearing on every difficulty. Choose **Next map** to continue on the same difficulty. After a loss or the final clearing, **Play again** restarts that map.
+
+Each map records your best remaining nest health separately for each difficulty. Existing scores count toward Normal. A perfect run keeps all 100 health.
 
 The bottom dock shows the wave, nest health, gold and speed. Click the speed to cycle through 1×, 2× and 4×. **Start wave** becomes **Pause** during combat and **Resume** when paused.
 
@@ -53,7 +55,9 @@ Each preset replaces the Basic and Advanced settings and keeps your Garden rules
 
 In **Advanced**, set starting gold, nest health, gold income, enemy composition and resistances. Choose whether the Crown eater appears every 5 or 10 waves, only in the final wave or never. All twelve tower forms are available by default. Keep at least one enabled. Tower selling can be disabled or refund 100% (default), 70%, 50% or 25% of the total spent, rounded down to whole gold. Undo still reverses the full planning action.
 
-**Restart** and **Play again** repeat the same layout and enemies. Choose **Menu** → **Custom Game** to edit the rules. After a run, **New map** previews a fresh layout.
+**Restart** repeats the same layout and enemies. Choose **Menu** → **Custom Game** to edit the rules. After a run, **New map** previews a fresh layout with the same rules.
+
+In both modes, **Back home** returns to the main menu and **Quit game** closes Thornkeep. Saved scores and unlocks stay intact.
 
 ### Garden modes
 
