@@ -104,8 +104,17 @@ function hybrid(type, trait) {
   return g;
 }
 
-test('the eight pairings work in both directions and respect disabled partners', () => {
-  assert.equal(Garden.pairs.length, 8);
+test('every level-three tower offers three distinct grafts with the full roster', () => {
+  const g = new Run(setup().build());
+  for (const type of g.forms) {
+    const partners = g.garden.partners({ type, level: 2 });
+    assert.equal(partners.length, 3, 'Graft choices for tower ' + type);
+    assert.equal(new Set(partners).size, 3);
+    assert.ok(!partners.includes(type));
+  }
+});
+
+test('graft pairings work in both directions and respect disabled partners', () => {
   const id = cell(10, 4);
   for (const [a, b] of Garden.pairs)
     for (const [type, trait] of [
@@ -121,6 +130,8 @@ test('the eight pairings work in both directions and respect disabled partners',
     }
   const d = setup('Crossbreeding');
   d.toggle(5);
+  assert.deepEqual(new Run(d.build()).garden.partners({ type: 1, level: 2 }), [4, 9]);
+  d.toggle(9);
   assert.deepEqual(new Run(d.build()).garden.partners({ type: 1, level: 2 }), [4]);
 });
 
@@ -161,7 +172,11 @@ test('graft traits apply on hits, kills, chains, and through neighboring plants'
       if (trait === 8) assert.equal(g.haste({ id: cell(11, 4) }), 0.3);
       if (trait === 5) assert.equal(first.poisonTime, 4);
       if (trait === 6) assert.equal(first.slowTime, 2.5);
-      if (trait === 9) assert.ok(second.life <= 200 - t.damage * 1.5);
+      if (trait === 9) {
+        const target = type === 12 ? second : first;
+        assert.ok(target.life <= 200 - t.damage * 1.5);
+        if (type === 10) assert.equal(second.life, 200 - t.damage * 1.5);
+      }
       if (trait === 12) assert.equal(first.life, 500 - t.damage * 1.1);
     }
 });

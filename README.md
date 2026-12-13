@@ -58,14 +58,27 @@ In **Advanced**, set starting gold, nest health, gold income, enemy composition 
 Open **Custom Game → Garden**. Each mode works with any preset. Mix the switches yourself or choose **Wild Garden** for all four. **Classic** disables garden rules. Open **Garden** between waves to review the active effects.
 
 - **Mutations** offers three cards before every third wave by default. Change the interval to 2 or 5 waves, or use **Random** for automatic picks. Choices last until the run ends. Replaying a clearing with the same choices repeats the offers.
-- **Crossbreeding** gives a level 3 plant one optional, free graft. Click the plant and choose an enabled partner. The plant keeps its own skill and gains the partner’s trait. You can undo the graft during the same planning phase.
+- **Crossbreeding** gives each level 3 plant three possible graft partners. Click the plant to choose one for free. Disabling a tower in Advanced also removes it as a partner. The plant keeps its own skill and gains the partner’s trait. You can undo the graft during the same planning phase.
 - **Living Ecosystem** grows a temporary seedling on the first death on a tile. Water next to a planting grows twins. Deaths next to rocks scatter damaging shards.
 - **Enemy Carriers** marks the first three enemies at each entrance. Seeds plant at bends, Nectar speeds nearby attacks by 60%, and Frost chills nearby enemies on death.
 - **Wild Garden** combines all of these. Try grafting Bloom onto Venom. A hit from the hybrid passes Bloom pollen to the enemy. With **Seed Trail**, poisoned enemies grow little Blooms as they turn, so a long route beside water can set up a chain reaction.
 
 Seedlings grow once per tile per wave, leave routes open and disappear between waves. A seedling planted by a moving enemy spares its carrier. Without pollen, seedlings are Buds.
 
-The eight pairs work in either direction. Choose Guard with Venom or Beam, Focus with Beacon, Frost with Mortar or Thunder, Bloom with Venom or Flytrap, or Reaper with Hawkeye.
+| Tower | Graft partners |
+| --- | --- |
+| Guard | Beam, Venom, Reaper |
+| Focus | Frost, Beacon, Hawkeye |
+| Mortar | Frost, Bloom, Flytrap |
+| Beam | Guard, Venom, Beacon |
+| Venom | Guard, Beam, Bloom |
+| Frost | Focus, Mortar, Thunder |
+| Bloom | Mortar, Venom, Flytrap |
+| Beacon | Focus, Beam, Flytrap |
+| Reaper | Guard, Thunder, Hawkeye |
+| Thunder | Frost, Reaper, Hawkeye |
+| Flytrap | Mortar, Bloom, Beacon |
+| Hawkeye | Focus, Reaper, Thunder |
 
 The twelve mutations are Seed Trail, Crystal Skin, Spring Fever, Briar Bends, Spore Cloud, First Snow, Ice Flowers, Tangled Roots, Afterglow, Golden Pollen, Thorn Rain and Second Spring. When fewer than three new cards remain, Tangled Roots, Golden Pollen and Second Spring can stack.
 

@@ -322,20 +322,22 @@ const Thornkeep = ((data, Garden) => {
           );
       }
     }
-    shot(t, target, damage = t.damage) {
-      this.emit('shot', t, target, t.type);
+    directHit(t, target, damage = t.damage) {
       if (t.graft || t.pollen) this.garden.hit(t, target);
       if (t.graft === 9 && target.life <= target.hp / 2) damage *= 1.5;
       if (t.graft === 12) damage *= 1 + distance(t, target) * 0.1;
       this.strike(target, damage, t.type);
+    }
+    shot(t, target, damage) {
+      this.emit('shot', t, target, t.type);
+      this.directHit(t, target, damage);
     }
     thunder(t, target) {
       const hit = new Set();
       let from = t;
       while (target) {
         this.emit('thunder', from, target);
-        if (t.graft || t.pollen) this.garden.hit(t, target);
-        this.strike(target, t.damage, t.type);
+        this.directHit(t, target);
         hit.add(target);
         if (hit.size > t.jumps) break;
         // A jump starts at the last impact, even if it killed its target.
@@ -376,8 +378,7 @@ const Thornkeep = ((data, Garden) => {
       if (t.type === 2) {
         if (!t.lock) t.lock = near.reduce((a, b) => (a.life >= b.life ? a : b));
         this.emit('focus', t, t.lock, t.charge);
-        if (t.graft || t.pollen) this.garden.hit(t, t.lock);
-        this.strike(t.lock, t.damage * (1 + (t.max - 1) * t.charge), 2);
+        this.directHit(t, t.lock, t.damage * (1 + (t.max - 1) * t.charge));
       } else if (t.type === 3) {
         const target = groupTarget(t, near, this.enemies);
         // Capture the point now. A faster pack may run clear before impact.
