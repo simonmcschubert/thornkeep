@@ -1,0 +1,11 @@
+<RCC>
+  <qresource prefix="/">
+    <file alias="clearing.webp">../assets/clearing.webp</file>
+    <file alias="grove.webp">../assets/grove.webp</file>
+    <file alias="campaign.js">../src/campaign.js</file>
+    <file alias="game.js">../src/game.js</file>
+    <file alias="forest.js">../src/forest.js</file>
+    <file>desktop.js</file>
+    <file>update.sh</file>
+  </qresource>
+</RCC>

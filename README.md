@@ -2,22 +2,30 @@
 
 Grow a living fortress around the last moon moth. Shape the lanes, specialize the plants and keep the eggs alive through twenty waves.
 
-## Play offline
+## Play on Omarchy or Arch Linux
 
-Open [index.html](index.html) in a desktop browser. On Linux, run `xdg-open index.html` from the checkout. The game has no install step, server or network dependency.
+[Download Thornkeep for x86-64 Linux](https://github.com/simonmcschubert/thornkeep/releases/latest/download/Thornkeep-linux-x86_64). This native Qt 6 game runs offline on Wayland or X11. The executable contains the game, campaign and artwork.
 
-To take the game to another machine, run `node build.mjs` with Node.js 22 and copy **Thornkeep.html**. That single file includes the code and artwork. Keep opening the same copy in the same browser profile to retain progress. Scores and campaign unlocks use local storage if available. A live run ends when you close the page.
+From a terminal, install the runtime and update tools once and add the game to your app launcher. These commands assume the download is in `~/Downloads`.
+
+```bash
+sudo pacman -S --needed qt6-declarative qt6-wayland qt6-imageformats qt6-multimedia curl jq git gcc make
+chmod +x ~/Downloads/Thornkeep-linux-x86_64
+~/Downloads/Thornkeep-linux-x86_64 --install
+```
+
+Open **Thornkeep** from the app launcher. You can also run the executable directly. Press **F** for fullscreen. The game pauses when its window loses focus.
+
+The launcher uses `~/.local/share/thornkeep/Thornkeep`. Scores, unlocks, sound and the update channel live in `~/.config/Thornkeep/Thornkeep.conf`. Both respect your XDG directories. A live run ends when you close the game. The Linux app starts with its own records, separate from the earlier browser version.
 
 ## Updates
 
-Open **Settings** in the top bar, choose a channel and click **Update now**.
+Open **Settings**, choose a channel and click **Update now**.
 
-- **Stable** (default) uses the latest published GitHub release tagged `vX.Y.Z` or `X.Y.Z`. Drafts and pre-releases are excluded.
-- **Experimental** uses the latest commit on `main`. Choose Stable and update again to return to a release.
+- **Stable** (default) downloads the Linux executable from the latest GitHub release and checks its SHA-256 digest.
+- **Experimental** downloads the current `main` branch and builds it locally. Git, GCC and Make are only needed for this channel. Switch back to Stable and update again to return to a release.
 
-Only an update contacts GitHub. It needs public read access to [the repository](https://github.com/simonmcschubert/thornkeep) and browser storage. The game checks every downloaded file against the selected commit before saving the build. If you have started a run, the update opens on your next run. Otherwise it opens immediately.
-
-Keep using the same file. The installed version lives in the browser and works offline. **Use original file** removes it and keeps your scores. To play directly from a changed checkout, use that option first.
+The candidate runs an offline self-test before replacing the launcher copy. If you have started a run, the update opens on your next run. Otherwise it opens immediately. Only an explicit update contacts GitHub.
 
 ## First wave
 
@@ -42,9 +50,24 @@ Any win unlocks the next map. Six clearings have fixed layouts, enemy lineups an
 
 ## Development
 
-Run `node --test` for the rules and campaign balance checks. The final tests include complete solutions, so avoid reading them if you want to discover your own.
+Build in a separate directory with Qt 6.8 or newer and the packages above.
+
+```bash
+mkdir -p build && cd build
+qmake6 ../native/Thornkeep.pro
+make -j2
+./Thornkeep --self-test
+./Thornkeep
+```
+
+For a stable release, pass the version to qmake6, for example `qmake6 ../native/Thornkeep.pro REVISION=v0.2.0`. Publish the tested binary as `Thornkeep-linux-x86_64` on the matching GitHub release.
+
+Run `bash test/linux.sh build/Thornkeep` from the repository root to test desktop installation, offline launch and update verification in an isolated home directory.
+
+Run `node --test` from the repository root with Node.js 22 for gameplay, interface, update and balance tests. The campaign tests include complete solutions.
 
 - [Campaign](src/campaign.js) defines the maps, wave schedules and tower stats.
 - [Simulation](src/game.js) steps at 30 ticks per game second. Reverse flood fill supplies the same routes for planning and combat. Upgrades can change damage and reach while the active paths stay fixed.
 - [Forest](src/forest.js) draws the clearing, grid and moving units. The WebP background and transparent sprite atlas in [assets](assets) are original images generated for Thornkeep with OpenAI ImageGen.
-- [Controls](src/play.js) manage planning, timing, audio, results and local scores.
+- [Linux](native/main.cpp) handles window events, storage, sound, installation and [updates](native/update.sh). The Qt scripting engine runs the [interface](native/desktop.js) and shared game logic. [QPainter](native/brush.h) renders the scene directly.
+- The previous browser client remains buildable from source with `node build.mjs` for existing players.

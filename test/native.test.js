@@ -1,0 +1,131 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+// Drive the exact UI scripts embedded by Qt. Record paint commands so clicks
+// use the positions of the visible labels, including on the taller 3:2 display.
+function game(height = 1115, prefs = new Map()) {
+  const commands = [];
+  const draw = new Proxy(
+    { text: (x, y, label) => commands.push({ x, y, label }) },
+    {
+      get: (obj, prop) => obj[prop] || (() => {}),
+    }
+  );
+  const updates = [],
+    restarts = [];
+  const desktop = {
+    setting: (k, fallback) => prefs.get(k) || fallback,
+    store: (k, v) => prefs.set(k, v),
+    chime() {},
+    fullscreen() {},
+    version: () => 'test',
+    ready: () => false,
+    updating: () => false,
+    status: () => '',
+    download: (channel) => updates.push(channel),
+    restart: (id) => {
+      restarts.push(id);
+      return true;
+    },
+  };
+  const code = ['src/campaign.js', 'src/game.js', 'src/forest.js', 'native/desktop.js']
+    .map((name) => fs.readFileSync(path.resolve(__dirname, '..', name), 'utf8'))
+    .join('\n');
+  const app = vm.runInNewContext(code, { desktop, screen: draw, trail: draw, board: draw });
+  app.load(0);
+  function paint(dt = 0) {
+    commands.length = 0;
+    return app.frame(dt, height);
+  }
+  function label(name) {
+    const c = commands.findLast((c) => c.label === name) || commands.findLast((c) => c.label.includes(name));
+    assert.ok(c, 'Expected label ' + name + ' among ' + commands.map((c) => c.label).join(', '));
+    return c;
+  }
+  function click(x, y) {
+    app.pointer(x, y, true);
+    paint();
+  }
+  function press(name) {
+    const { x, y } = label(name);
+    click(x, y);
+  }
+  function tile(col, row) {
+    click(174 + 70 * col, 155 + 57 * row + (height - 941) / 2);
+  }
+  function key(value) {
+    app.key(value);
+    paint();
+  }
+  paint();
+  return { app, paint, press, tile, key, label, desktop, updates, restarts };
+}
+
+test('native controls keep placement aligned, pause on blur and upgrade during combat', () => {
+  for (const height of [941, 1115]) {
+    const { app, tile, press, key, label, paint } = game(height);
+    tile(10, 4);
+    tile(10, 4);
+    press('Guard');
+    key('escape');
+    key('z');
+    key('z');
+    label('50');
+    tile(10, 4);
+    tile(10, 4);
+    press('Guard');
+    press('Start wave');
+    app.blur();
+    paint();
+    label('PAUSED');
+    press('Upgrade');
+    label('LEVEL 2');
+    key('escape');
+    key('4');
+    key(' ');
+    paint(6);
+    label('Wave 02');
+    label('100%');
+    label('26');
+    key('w');
+    press('20');
+    label('The iron procession');
+    label('Mortar −45%');
+  }
+});
+
+test('native preferences survive a relaunch and pending updates wait for a new run', () => {
+  const prefs = new Map();
+  const g = game(1115, prefs);
+  g.tile(10, 4);
+  g.press('Settings');
+  g.press('Experimental');
+  g.press('Update now');
+  assert.deepEqual(g.updates, ['experimental']);
+  g.desktop.ready = () => true;
+  g.key('escape');
+  g.key(' ');
+  assert.deepEqual(g.restarts, []);
+  g.press('Restart');
+  g.press('Restart');
+  assert.deepEqual(g.restarts, [0]);
+  const next = game(941, prefs);
+  next.press('Settings');
+  next.press('Update now');
+  next.press('Stable');
+  next.press('Update now');
+  assert.deepEqual(next.updates, ['experimental', 'stable']);
+});
+
+test('native campaign uses persisted wins for unlocks, with all eight forms on later maps', () => {
+  const { press, tile, label } = game(1115, new Map([['score/4', '100']]));
+  press('First Hollow');
+  press('Last Light');
+  tile(15, 3);
+  tile(15, 3);
+  label('Beacon');
+  label('Frost');
+});

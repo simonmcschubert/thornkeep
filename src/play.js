@@ -17,6 +17,7 @@
   const panel = $('panel'),
     card = $('inspector'),
     ground = $('ground');
+  const Forest = browserForest(ground, $('action'), $('grove'));
   const saveKey = 'thornkeep.records.v1';
   let scores = maps.map(() => 0),
     saved = true;

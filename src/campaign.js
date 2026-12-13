@@ -21,7 +21,8 @@ const Campaign = (() => {
     [0, 16],
     [1, 15],
   ];
-  const field = contour.flatMap(([l, r], row) =>
+  const flatten = (rows, fn) => [].concat(...rows.map(fn));
+  const field = flatten(contour, ([l, r], row) =>
     Array.from({ length: r - l + 1 }, (_, i) => cell(l + i, row))
   );
   const neighbors = Array.from({ length: width * height }, (_, i) =>
@@ -93,7 +94,7 @@ const Campaign = (() => {
   // A line of water or fallen stones is a natural anchor for a turn.
   function map(name, title, forms, doors, rocks, pools, order, finale, tint) {
     const line = (groups) =>
-      groups.flatMap(([c, r, n = 1, dy = 0]) =>
+      flatten(groups, ([c, r, n = 1, dy = 0]) =>
         Array.from({ length: n }, (_, i) => cell(c + (dy ? 0 : i), r + dy * i))
       );
     const entrances = [cell(0, 10), ...doors.map(([c, r]) => cell(c, r))];
@@ -285,7 +286,7 @@ const Campaign = (() => {
     const map = maps[m],
       last = i === 19;
     const packs = last
-      ? map.finale.split(' ').map((g) => [parseInt(g), g.at(-1), g.endsWith('r') ? 0.46 : 0.91])
+      ? map.finale.split(' ').map((g) => [parseInt(g), g.slice(-1), g.endsWith('r') ? 0.46 : 0.91])
       : groups[map.order[i]](i);
     const count = packs.reduce((n, [size]) => n + size, 0);
     const budget = 26 + 2 * i;
@@ -310,13 +311,13 @@ const Campaign = (() => {
       const hp = Math.round(
         (22 + 4.4 * i + 1.04 * i * i) * kind.hp * (1 + m * 0.085) * (openingFinale ? 0.85 : 1)
       );
-      const pack = { ...kind, hp, key, resist, size };
+      const pack = Object.assign({}, kind, { hp, key, resist, size });
       roster.push(pack);
       for (let j = 0; j < size; j++) {
         const n = wave.length;
         const door = (i + n) % map.entrances.length;
         const bounty = Math.floor(((n + 1) * budget) / count) - Math.floor((n * budget) / count);
-        wave.push({ ...pack, door, bounty, time });
+        wave.push(Object.assign({}, pack, { door, bounty, time }));
         time += spacing;
       }
       time += 1.2;

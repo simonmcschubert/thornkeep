@@ -64,7 +64,7 @@ const Thornkeep = ((data) => {
 
     refreshPaths() {
       this.paths = routes(this.map, this.plants);
-      const traversed = new Set(this.paths.flat());
+      const traversed = new Set([].concat(...this.paths));
       this.previews = new Map();
       this.blocked = new Map();
       for (const id of this.map.build) {
@@ -79,7 +79,7 @@ const Thornkeep = ((data) => {
       if (this.phase === 'plan')
         this.history.push({
           gold: this.gold,
-          plants: new Map(Array.from(this.plants, ([id, t]) => [id, { ...t }])),
+          plants: new Map(Array.from(this.plants, ([id, t]) => [id, Object.assign({}, t)])),
         });
     }
     undo() {
@@ -95,18 +95,19 @@ const Thornkeep = ((data) => {
       if (this.phase !== 'plan' || this.gold < cost || !this.previews.get(id)) return false;
       this.remember();
       this.gold -= cost;
-      this.plants.set(id, {
-        ...position(id),
+      this.plants.set(
         id,
-        spent: cost,
-        committed: 0,
-        type: 0,
-        level: 0,
-        cd: 0,
-        lock: null,
-        charge: 0,
-        ...stats(0),
-      });
+        Object.assign(position(id), stats(0), {
+          id,
+          spent: cost,
+          committed: 0,
+          type: 0,
+          level: 0,
+          cd: 0,
+          lock: null,
+          charge: 0,
+        })
+      );
       this.refreshPaths();
       return true;
     }
@@ -162,18 +163,18 @@ const Thornkeep = ((data) => {
     }
     spawn(spec) {
       const path = this.paths[spec.door];
-      this.enemies.push({
-        ...spec,
-        ...position(path[0]),
-        life: spec.hp,
-        path,
-        walked: 0,
-        left: path.length - 1,
-        venom: 0,
-        poisonTime: 0,
-        slow: 0,
-        hit: 0,
-      });
+      this.enemies.push(
+        Object.assign(position(path[0]), spec, {
+          life: spec.hp,
+          path,
+          walked: 0,
+          left: path.length - 1,
+          venom: 0,
+          poisonTime: 0,
+          slow: 0,
+          hit: 0,
+        })
+      );
     }
     haste(t) {
       let best = 0;
@@ -313,6 +314,6 @@ const Thornkeep = ((data) => {
       }
     }
   }
-  return { ...data, Run, step, routes };
+  return Object.assign({}, data, { Run, step, routes });
 })(typeof module !== 'undefined' ? require('./campaign.js') : Campaign);
 if (typeof module !== 'undefined') module.exports = Thornkeep;
