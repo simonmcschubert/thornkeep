@@ -365,7 +365,7 @@
     notify('');
     $('menu').hidden = !visible;
     $('return').hidden = $('again').hidden = !run;
-    if (run) $('subtitle').textContent = run.map.name + ' · ' + run.difficulty.name;
+    $('subtitle').textContent = run ? run.map.name + ' · ' + run.difficulty.name : 'The Last Moth';
     document.querySelector('main').classList.toggle('home', visible);
     if (visible) $(run ? 'return' : 'campaign').focus();
   }
@@ -792,63 +792,53 @@
   };
   function results() {
     const won = run.phase === 'won';
+    const next = won && !run.custom && run.mapId + 1 < maps.length;
+    const action = run.custom ? 'New map' : next ? 'Next map' : 'Play again';
+    let wave = 'Wave ' + (run.waveIndex + 1);
+    let details = '';
     if (run.custom) {
-      modal(
-        run.map.name +
-          ' · ' +
-          run.difficulty.name +
-          ' · Wave ' +
-          (run.waveIndex + 1) +
-          ' of ' +
-          run.map.waves.length,
-        won ? (run.hp === run.maxHp ? 'A perfect defense' : 'The eggs are safe') : 'The nest has fallen',
-        '<div class="record">' +
-          run.hp +
-          ' / ' +
-          run.maxHp +
-          '</div>Nest health remaining' +
-          '<div class="actions"><button id="edit">Edit settings</button><button id="retry-custom">Play again</button>' +
-          '<button class="primary" id="new-map">New map</button></div>'
-      );
-      $('edit').onclick = () => custom();
-      $('retry-custom').onclick = () => load(run.source);
-      $('new-map').onclick = () => custom(true);
-      return;
+      wave += ' of ' + run.map.waves.length;
+    } else {
+      const best = scores.get(run.difficulty)[run.mapId];
+      const message = next
+        ? 'Next clearing · ' + maps[run.mapId + 1].name
+        : won
+          ? 'You cleared the final map.'
+          : 'Start again from the first wave to protect the nest.';
+      details = `<p>${message}<br>Personal best · ${best ? best + '%' : 'No clear yet'}</p>`;
+      if (!saved) details += '<p>Scores are available only in this session.</p>';
     }
-    const next = run.mapId + 1;
-    const best = scores.get(run.difficulty)[run.mapId];
     modal(
-      run.map.name + ' · ' + run.difficulty.name + ' · Wave ' + (run.waveIndex + 1),
-      won ? (run.hp === 100 ? 'A perfect defense' : 'The eggs are safe') : 'The nest has fallen',
-      '<div class="record">' +
-        run.hp +
-        '%</div> Nest health remaining' +
-        '<p>' +
-        (won
-          ? next < maps.length
-            ? 'Next clearing · ' + maps[next].name
-            : 'You cleared the final map.'
-          : 'Start again from the first wave to protect the nest.') +
-        '<br>Personal best · ' +
-        (best ? best + '%' : 'No clear yet') +
-        '</p>' +
-        (saved ? '' : '<p>Scores are available only in this session.</p>') +
-        '<div class="actions"><button data-campaign>Maps</button><button data-load="' +
-        run.mapId +
-        '">Play again</button>' +
-        (won && next < maps.length
-          ? '<button class="primary" data-load="' + next + '">Next map</button>'
-          : '') +
-        '</div>',
-      false
+      run.map.name + ' · ' + run.difficulty.name + ' · ' + wave,
+      won ? (run.hp === run.maxHp ? 'A perfect defense' : 'The eggs are safe') : 'The nest has fallen',
+      `<div class="record">${run.healthLabel}</div>Nest health remaining
+      ${details}
+      <div class="actions">
+        <button class="primary" id="play-next">${action}</button>
+        <button id="back-home">Back home</button>
+        <button id="quit-game">Quit game</button>
+      </div>
+      <p id="quit-help" role="status" hidden>Close this tab to quit Thornkeep.</p>`,
+      !!run.custom
     );
+    $('play-next').onclick = () => {
+      if (run.custom) custom(true);
+      else load(next ? run.mapId + 1 : run.mapId);
+    };
+    $('back-home').onclick = () => {
+      panel.close();
+      inspect(-1);
+      run = null;
+      showMenu(true);
+    };
+    $('quit-game').onclick = () => {
+      if (window.frameElement?.id === 'installed-thornkeep') window.parent.close();
+      else window.close();
+      $('quit-help').hidden = false;
+    };
   }
   panel.onclick = (e) => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    if (b.hasAttribute('data-dismiss')) panel.close();
-    else if (b.hasAttribute('data-campaign')) campaign();
-    else if (b.dataset.load !== undefined) load(Number(b.dataset.load));
+    if (e.target.closest('[data-dismiss]')) panel.close();
   };
   document.addEventListener('keydown', (e) => {
     if (panel.open || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
