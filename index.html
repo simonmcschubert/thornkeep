@@ -6,6 +6,8 @@
     <meta name="theme-color" content="#081715" />
     <title>Thornkeep · The Last Moth</title>
     <link rel="stylesheet" href="style.css" />
+    <script defer src="src/bundle.js"></script>
+    <script defer src="src/updates.js"></script>
     <script defer src="src/campaign.js"></script>
     <script defer src="src/game.js"></script>
     <script defer src="src/forest.js"></script>
@@ -50,6 +52,12 @@
         <symbol id="undo-icon" viewBox="0 0 24 24"><path d="M8 4 3 9l5 5M3 9h11a6 6 0 1 1 0 12h-4" /></symbol>
         <symbol id="retry" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7" /></symbol>
         <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" /></symbol>
+        <symbol id="preferences" viewBox="0 0 24 24">
+          <path d="M3 5h4m4 0h10M3 12h10m4 0h4M3 19h4m4 0h10" />
+          <circle cx="9" cy="5" r="2" />
+          <circle cx="15" cy="12" r="2" />
+          <circle cx="9" cy="19" r="2" />
+        </symbol>
         <symbol id="go" viewBox="0 0 24 24"><path d="M6 4v16l14-8Z" fill="currentColor" /></symbol>
         <symbol id="stop" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4" /></symbol>
         <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
@@ -92,6 +100,9 @@
           </button>
           <button id="fullscreen" aria-label="Fullscreen" title="Fullscreen (F)">
             <svg><use href="#max" /></svg>
+          </button>
+          <button id="settings" aria-label="Settings" title="Settings and updates">
+            <svg><use href="#preferences" /></svg>
           </button>
           <button id="help" aria-label="How to play" title="How to play (?)">?</button>
         </div>

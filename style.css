@@ -15,6 +15,13 @@
 [hidden] {
   display: none !important;
 }
+#installed-thornkeep {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+}
 body {
   margin: 0;
   background: #030d0b;
@@ -484,6 +491,32 @@ dialog p strong {
 dialog .actions {
   justify-content: flex-end;
   margin-top: 22px;
+}
+.channels {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.channels button {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 14px;
+}
+.channels button[aria-pressed='true'] {
+  color: var(--gold);
+  background: #efcd8610;
+  border-color: #e6c690a0;
+}
+.channels em {
+  font-size: 13px;
+}
+#update-state {
+  color: var(--gold);
+  margin-bottom: 0;
+}
+#update-state:empty {
+  display: none;
 }
 dialog hr {
   border: 0;

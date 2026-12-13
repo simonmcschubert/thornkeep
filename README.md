@@ -8,6 +8,17 @@ Open [index.html](index.html) in a desktop browser. On Linux, run `xdg-open inde
 
 To take the game to another machine, run `node build.mjs` with Node.js 22 and copy **Thornkeep.html**. That single file includes the code and artwork. Keep opening the same copy in the same browser profile to retain progress. Scores and campaign unlocks use local storage if available. A live run ends when you close the page.
 
+## Updates
+
+Open **Settings** in the top bar, choose a channel and click **Update now**.
+
+- **Stable** (default) uses the latest published GitHub release tagged `vX.Y.Z` or `X.Y.Z`. Drafts and pre-releases are excluded.
+- **Experimental** uses the latest commit on `main`. Choose Stable and update again to return to a release.
+
+Only an update contacts GitHub. It needs public read access to [the repository](https://github.com/simonmcschubert/thornkeep) and browser storage. The game checks every downloaded file against the selected commit before saving the build. If you have started a run, the update opens on your next run. Otherwise it opens immediately.
+
+Keep using the same file. The installed version lives in the browser and works offline. **Use original file** removes it and keeps your scores. To play directly from a changed checkout, use that option first.
+
 ## First wave
 
 - Follow the gold arrows from the burrow to the eggs. Hover over a square to preview the new route. A red cross means you cannot plant there.

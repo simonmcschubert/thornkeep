@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  if (Updates.launch()) return;
   const { Run, maps, towers, stats, step, x, y, gate } = Thornkeep;
   const $ = (id) => document.getElementById(id);
   const icon = (name) => '<svg aria-hidden="true"><use href="#' + name + '"/></svg>';
@@ -337,6 +338,7 @@
   };
 
   function load(id) {
+    if (Updates.applyPending(id)) return;
     if (panel.open) panel.close();
     run = new Run(id, event);
     accumulator = 0;
@@ -440,9 +442,12 @@
     );
   }
   $('maps').onclick = campaign;
-  function confirmMap(id) {
+  function canRestart() {
     const fresh = run.phase === 'plan' && !run.waveIndex && !run.plants.size && !run.history.length;
-    if (fresh || run.phase === 'won' || run.phase === 'lost') {
+    return fresh || run.phase === 'won' || run.phase === 'lost';
+  }
+  function confirmMap(id) {
+    if (canRestart()) {
       load(id);
       return;
     }
@@ -459,6 +464,7 @@
     );
   }
   $('again').onclick = () => confirmMap(run.mapId);
+  $('settings').onclick = () => Updates.settings(modal, canRestart, () => run.mapId);
   $('help').onclick = () =>
     modal(
       'Thornkeep',
@@ -637,6 +643,8 @@
     requestAnimationFrame(frame);
   }
   $('grove').addEventListener('load', paint);
-  load(0);
+  const initial = Updates.initialMap();
+  load(Number.isInteger(initial) && maps[initial] && scores[initial - 1] ? initial : 0);
   requestAnimationFrame(frame);
+  document.documentElement.dataset.ready = 'yes';
 })();
