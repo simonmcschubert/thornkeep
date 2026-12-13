@@ -94,6 +94,11 @@ function createForest(tiles, ctx, pathInk) {
     const size = (t.type ? 72 : 62) + t.level * 2;
     if (t.level) tiles.glow(a, b - 5, 39, colors[t.type] + '55');
     tiles.sprite(Thornkeep.towers[t.type].sprite, a, b - 8, size);
+    if (t.graft) {
+      tiles.oval(a + 22, b - 24, 17, 17, '#10231d');
+      tiles.ring(a + 22, b - 24, 17, 17, colors[t.graft], 2, false);
+      tiles.sprite(Thornkeep.towers[t.graft].sprite, a + 22, b - 24, 38);
+    }
     for (let i = 0; i < t.level; i++) {
       const px = a + (i - (t.level - 1) / 2) * 10;
       tiles.oval(px, b + 19, 5, 5, '#121910');
@@ -372,6 +377,13 @@ function createForest(tiles, ctx, pathInk) {
       ctx.rect(a - 19, b + 23, 38, 6, '#07130d');
       ctx.rect(a - 18, b + 24, 36 * (1 - t.cd / t.digest), 4, colors[11]);
     }
+    if (g.garden && g.active)
+      for (const p of g.garden.sprouts) {
+        const a = X(p.x),
+          b = Y(p.y);
+        ctx.glow(a, b, 32, colors[p.type] + '70');
+        ctx.sprite(Thornkeep.towers[p.type].sprite, a, b - 5, 46);
+      }
     for (const s of g.shells) {
       ctx.oval(X(s.x), Y(s.y), s.blast * 70, s.blast * 57, '#ff73301e');
       ctx.ring(X(s.x), Y(s.y), s.blast * 70, s.blast * 57, '#ffab70ce', 2, true);
@@ -384,6 +396,11 @@ function createForest(tiles, ctx, pathInk) {
       ctx.oval(u, v + 9, s * 0.4, 9, '#0b0706a0');
       ctx.glow(u, v, s * 0.6, e.slow ? '#45bcff9f' : e.poisonTime ? '#bcff3caa' : '#ae290957');
       ctx.sprite(e.sprite, u, v - 6, s, e.facing === -1);
+      if (e.role) {
+        const color = e.role === 'Seeds' ? colors[5] : e.role === 'Nectar' ? colors[8] : colors[6];
+        ctx.ring(u, v + 5, s * 0.51, s * 0.29, color, 2.5, false);
+        ctx.text(u, v - s * 0.38 - 26, e.role, 15, color, 'center', true);
+      }
       if (e.slowTime > 0) ice(u, v, s, e.slowTime);
       const top = v - s * 0.38 - 11;
       if (e.hit > 0.02) ctx.glow(u, v - 8, 20, e.poisonTime ? '#cbff5477' : '#fff5b8c5');

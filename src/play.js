@@ -130,6 +130,8 @@
     $('wave-total').textContent = ' / ' + run.map.waves.length;
     $('undo').hidden = !planning || !run.history.length;
     if (planning) {
+      $('garden').hidden = !run.garden;
+      $('garden').textContent = run.garden?.choices.length ? 'Pick mutation' : 'Garden';
       $('incoming').innerHTML = stacks(run.wave);
       $('hint').innerHTML = token(0) + 'Bud · ' + towers[0].cost + ' gold';
     }
@@ -166,7 +168,7 @@
     const info =
       '<div class="info">' +
       describe(t).join('<br>') +
-      (bonus ? '<br>Beacon +' + percent(bonus) : '') +
+      (bonus ? '<br>Attack speed +' + percent(bonus) : '') +
       '</div>';
     const sell =
       run.phase === 'plan' && run.selling
@@ -195,11 +197,24 @@
         '</div>' +
         info;
     } else {
+      const partners = run.garden?.partners(t) || [];
+      const graft = partners.length
+        ? '<small>Choose one free graft</small>' +
+          partners
+            .map(
+              (i) =>
+                `<button class="graft" data-graft="${i}">${token(towers[i].sprite)}<span><strong>${towers[i].name}</strong><br>${Garden.traits[i]}</span></button>`
+            )
+            .join('')
+        : t.graft
+          ? `<p><strong>Grafted with ${towers[t.graft].name}</strong><br>${Garden.traits[t.graft]}</p>`
+          : '';
       const cost = run.price(id, t.type);
       body =
         '<p>' +
         kind.info +
         '</p>' +
+        graft +
         info +
         (Number.isFinite(cost)
           ? '<small>' +
@@ -248,6 +263,9 @@
         inspect(-1);
         hud();
       }
+    } else if (button.dataset.graft && run.graft(selected, Number(button.dataset.graft))) {
+      grow(selected);
+      inspect(selected);
     } else if (button.dataset.buy && run.upgrade(selected, Number(button.dataset.buy))) {
       grow(selected);
       inspect(selected);
@@ -362,7 +380,34 @@
     inspect(-1);
     hud();
   }
+  function garden() {
+    const choices = run.garden.choices;
+    const items = choices.length ? choices : run.garden.notes;
+    modal(
+      run.map.name,
+      choices.length ? 'Choose a mutation' : 'Your garden',
+      (choices.length ? '<p>Pick one for the rest of this run.</p>' : '') +
+        items
+          .map((item, i) =>
+            choices.length
+              ? `<button class="mutation" data-pick="${item.id}">${token(item.form || [7, 5, 6][i])}<span><strong>${item.title}</strong><br>${item.info}</span></button>`
+              : `<p><strong>${item.title}</strong><br>${item.info}</p>`
+          )
+          .join('')
+    );
+    for (const b of panel.querySelectorAll('[data-pick]'))
+      b.onclick = () => {
+        if (run.garden.choose(b.dataset.pick)) {
+          panel.close();
+          hud();
+          notify('New mutation · ' + run.garden.lastPick.title);
+          chime(659);
+        }
+      };
+  }
+  $('garden').onclick = garden;
   function advance() {
+    if (run.garden?.choices.length) return garden();
     if (!run.active && run.phase !== 'plan') {
       results();
       return;
@@ -457,11 +502,16 @@
       <div class="presets">${presets}<button id="reset">Reset defaults</button></div>
       <div class="campaign custom">
         <div>
-          <div class="row"><button id="basic">Basic</button><button id="advanced">Advanced</button></div>
+          <div class="row"><button id="basic">Basic</button><button id="advanced">Advanced</button><button id="garden-tab">Garden</button></div>
           <div id="basic-options">${fields(Custom.basic)}</div>
           <div id="advanced-options" hidden>${fields(Custom.advanced)}
             <p>Available towers · Keep at least one form</p>
             <div class="tower-options">${choices}</div>
+          </div>
+          <div id="garden-options" hidden>
+            <div class="presets">${Garden.modes.map((name) => `<button data-mode="${name}">${name}</button>`).join('')}</div>
+            ${fields(Garden.options)}
+            <p id="garden-help"></p>
           </div>
         </div>
         <div class="setup">
@@ -469,20 +519,28 @@
           <canvas id="preview" width="500" height="260" aria-label="Opening routes"></canvas>
           <button id="randomize">Randomize map</button>
           <div id="summary" aria-live="polite"></div>
-          <em>Campaign scores and unlocks stay separate.</em>
+          <em id="garden-summary"></em>
           <button id="begin" class="primary">Start game</button>
         </div>
       </div>`
     );
-    function tab(advanced) {
-      $('basic-options').hidden = advanced;
-      $('advanced-options').hidden = !advanced;
-      $('basic').setAttribute('aria-pressed', String(!advanced));
-      $('advanced').setAttribute('aria-pressed', String(advanced));
+    function tab(name) {
+      for (const key of ['basic', 'advanced', 'garden']) {
+        $(key + '-options').hidden = key !== name;
+        $(key === 'garden' ? 'garden-tab' : key).setAttribute('aria-pressed', String(key === name));
+      }
     }
-    const options = Custom.basic.concat(Custom.advanced);
+    const options = Custom.basic.concat(Custom.advanced, Garden.options);
     function refresh() {
       const s = setup.settings;
+      for (const b of panel.querySelectorAll('[data-mode]'))
+        b.setAttribute('aria-pressed', String(b.dataset.mode === Garden.name(s)));
+      $('garden-summary').textContent = 'Garden · ' + Garden.name(s);
+      $('garden-help').innerHTML =
+        Garden.rules
+          .filter(([key]) => s[key] !== 'Off')
+          .map(([key]) => Garden.descriptions[key])
+          .join('<br>') || 'Pick a garden mode or combine individual rules. Classic turns them all off.';
       for (const [key, , values] of options) $('custom-' + key).selectedIndex = values.indexOf(s[key]);
       for (const b of panel.querySelectorAll('[data-tower]')) {
         const on = s.towers.includes(+b.dataset.tower);
@@ -507,19 +565,25 @@
         setup.toggle(+b.dataset.tower);
         refresh();
       };
-    for (const b of panel.querySelectorAll('.presets button'))
+    for (const b of panel.querySelectorAll('[data-preset], #reset'))
       b.onclick = () => {
         setup.preset(b.dataset.preset);
         refresh();
       };
-    $('basic').onclick = () => tab(false);
-    $('advanced').onclick = () => tab(true);
+    for (const b of panel.querySelectorAll('[data-mode]'))
+      b.onclick = () => {
+        setup.mode(b.dataset.mode);
+        refresh();
+      };
+    $('garden-tab').onclick = () => tab('garden');
+    $('basic').onclick = () => tab('basic');
+    $('advanced').onclick = () => tab('advanced');
     $('randomize').onclick = () => {
       setup.reroll();
       refresh();
     };
     $('begin').onclick = () => confirmMap(setup.build());
-    tab(false);
+    tab('basic');
     refresh();
   }
   function campaign() {
@@ -818,6 +882,8 @@
         'Wave ' + run.waveIndex + ' cleared' + (run.paidLater ? ' · ' + run.paidLater + ' delayed gold' : '')
       );
       chime(659, 0.45);
+      if (run.garden?.choices.length) garden();
+      else if (run.garden?.lastPick) notify('New mutation · ' + run.garden.lastPick.title);
       return;
     }
     if (run.phase === 'won' && !run.custom) {

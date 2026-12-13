@@ -287,6 +287,7 @@ header,
   padding-left: 0.6em;
   border-left: 1px solid var(--line);
 }
+#garden,
 #undo {
   padding: 0.3em 0.55em;
   color: var(--text);
@@ -755,6 +756,8 @@ kbd {
 }
 @media (max-width: 530px) {
   header {
+    flex-wrap: wrap;
+    max-width: calc(100vw - 12px);
     font-size: clamp(11px, 3.1vw, 14px);
   }
   footer {
@@ -929,4 +932,23 @@ kbd {
   .tower-options button {
     gap: 3px;
   }
+}
+#garden-options .presets {
+  grid-template-columns: repeat(3, 1fr);
+}
+#garden-help {
+  font-size: 13px;
+  color: var(--muted);
+}
+.graft, .mutation {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 12px;
+  margin-block: 9px;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.graft strong, .mutation strong {
+  color: var(--gold);
 }
