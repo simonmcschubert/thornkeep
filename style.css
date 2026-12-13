@@ -395,11 +395,6 @@ footer svg,
   width: 36px;
   border-radius: 50%;
 }
-#inspector .close {
-  width: 68px;
-  gap: 4px;
-  font-size: 13px;
-}
 #panel .close:hover,
 #inspector .close:hover {
   background: #e8e4a818;
@@ -474,29 +469,121 @@ footer svg,
   white-space: pre-line;
   line-height: 1.5;
 }
-#inspector,
+/* Only the visible controls intercept the board under the top strip. */
+#inspector {
+  position: absolute;
+  z-index: 3;
+  top: 1dvh;
+  width: calc(100% - 16px);
+  display: grid;
+  justify-items: end;
+  gap: 5px;
+  pointer-events: none;
+  font-size: clamp(12px, 1.16vw, 19px);
+}
+#inspector > div {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.35em;
+  background: linear-gradient(#132c27fa, #081814fa);
+  border: 1px solid #b69a62;
+  border-radius: 0.65em;
+  box-shadow: 0 4px 14px #0006;
+  pointer-events: auto;
+  max-width: 100%;
+}
+main:has(#inspector:not([hidden])) :is(#planning, #paused) {
+  left: 8px;
+  font-size: clamp(11px, 1.12vw, 18px);
+}
+main:has(#inspector:not([hidden])) #hint,
+main:has(#inspector.picking) :is(#planning, #paused),
+main:has(#inspector .info:not([hidden]), #inspector.picking) #notice {
+  display: none;
+}
+#inspector button {
+  min-height: 2.65em;
+  height: auto;
+  padding: 0.35em 0.55em;
+  gap: 0.3em;
+  white-space: nowrap;
+}
+#inspector .token {
+  width: 2.85em;
+}
+#inspector strong {
+  min-width: 6.3em;
+}
+#inspector .change {
+  min-width: 12em;
+  padding-inline: 0.35em;
+}
+#inspector small {
+  font-size: 0.72em;
+  letter-spacing: 0.06em;
+}
+#inspector .buy {
+  width: 10em;
+}
+#inspector .buy .price,
+#inspector kbd {
+  color: inherit;
+  border-color: currentColor;
+}
+#inspector .close {
+  width: 4em;
+}
+#inspector .sell {
+  width: 7em;
+}
+/* Keep Upgrade under the pointer when the wave starts or ends. */
+#inspector .strip:has(.sell:disabled) {
+  margin-right: 7.4em;
+}
+#inspector .sell:disabled {
+  display: none;
+}
+#inspector .choices,
+#inspector .preview,
+#inspector .info {
+  justify-self: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  font-size: clamp(12px, 1vw, 16px);
+}
+#inspector .choices button {
+  text-align: left;
+  padding: 0.2em 0.4em;
+}
+#inspector .choices :is(.price, em) {
+  display: flex;
+}
+#inspector .choices .token {
+  width: 2.4em;
+}
+#inspector .preview,
+#inspector .info {
+  padding: 0.4em 1em;
+  gap: 1em;
+  border-color: var(--line);
+}
+#inspector .info > div {
+  flex: 1 1 21em;
+}
+#inspector .info > div:first-child {
+  flex-grow: 1.5;
+}
+#inspector [aria-expanded='true'] {
+  color: var(--gold);
+  border-color: var(--gold);
+}
 dialog {
   border: 1px solid #e6d3a64a;
   background: linear-gradient(135deg, #10251ffb, #061512fc 75%);
   box-shadow: 0 15px 70px #000b;
   border-radius: 14px;
   color: var(--text);
-}
-#inspector {
-  position: absolute;
-  z-index: 3;
-  top: 50%;
-  transform: translateY(-50%);
-  padding: 17px;
-  width: clamp(305px, 26vw, 400px);
-  max-height: calc(100dvh - 2 * var(--bar) - 30px);
-  overflow: auto;
-}
-#inspector.left {
-  left: 2%;
-}
-#inspector.right {
-  right: 2%;
 }
 .row {
   display: flex;
@@ -508,72 +595,10 @@ dialog {
   margin-left: auto;
   flex-shrink: 0;
 }
-#inspector h2,
 dialog h2 {
   margin: 0;
   font: 26px/1.15 var(--serif);
   font-weight: 400;
-}
-#inspector p {
-  margin: 10px 0;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.5;
-}
-#inspector > .row .token {
-  width: 54px;
-}
-#inspector .info {
-  color: var(--text);
-  font-size: 13px;
-  border-block: 1px solid var(--line);
-  padding-block: 10px;
-  margin-bottom: 12px;
-}
-#inspector .choices {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  margin-block: 11px;
-}
-#inspector .choices button {
-  padding: 7px;
-  gap: 4px;
-  justify-content: flex-start;
-  text-align: left;
-}
-#inspector .choices .token {
-  width: 36px;
-}
-#inspector button .price {
-  display: flex;
-  font-size: 13px;
-}
-#inspector .buy {
-  width: 100%;
-  margin-top: 5px;
-  justify-content: space-between;
-}
-#inspector .buy .price {
-  color: inherit;
-  font-size: 15px;
-}
-#inspector .sell {
-  display: flex;
-  background: transparent;
-  justify-content: space-between;
-  width: 100%;
-  margin-top: 10px;
-  font-size: 14px;
-}
-/* Keep Upgrade under the pointer when the wave starts or ends. */
-#inspector .sell:disabled {
-  visibility: hidden;
-}
-#inspector .description {
-  font-size: 13px;
-  min-height: 55px;
-  line-height: 1.45;
 }
 dialog {
   padding: 24px;
@@ -831,19 +856,51 @@ kbd {
     width: min(100vw, calc((100dvh - 46px) * 1.7768));
   }
 }
-@media (max-height: 830px) {
+@media (max-width: 1040px) {
+  #inspector:not(.picking) {
+    top: calc(1dvh + 35px);
+    justify-items: center;
+  }
+  #inspector .strip:has(.sell:disabled) {
+    margin-right: 0;
+  }
+  #inspector .sell:disabled {
+    display: inline-flex;
+    visibility: hidden;
+  }
+  main:has(#inspector:not([hidden])) #notice {
+    top: calc(1.4dvh + 94px);
+  }
+}
+@media (max-width: 1040px) and (max-height: 500px) {
+  #inspector .strip {
+    padding-block: 0.1em;
+  }
+  #inspector .strip button {
+    min-height: 2.35em;
+  }
+  #inspector .strip .token {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
   #inspector {
-    padding: 11px;
+    max-height: calc(100dvh - 150px);
+    overflow: auto;
   }
-  #inspector .choices {
-    margin-block: 6px;
-    gap: 4px;
+  #inspector .strip {
+    flex-wrap: wrap;
+    justify-content: center;
   }
-  #inspector .choices button {
-    padding: 3px;
+  #inspector .strip .token,
+  #inspector kbd {
+    display: none;
   }
-  #inspector .choices .token {
-    width: 30px;
+  #inspector .buy {
+    width: auto;
+  }
+  #inspector .change {
+    min-width: 0;
   }
 }
 @media (max-width: 650px) {
@@ -852,9 +909,6 @@ kbd {
   }
   small {
     font-size: 9px;
-  }
-  #inspector {
-    max-width: 96vw;
   }
   dialog {
     padding: 16px;
@@ -963,7 +1017,7 @@ kbd {
   font-size: 13px;
   color: var(--muted);
 }
-.graft, .mutation {
+.mutation {
   width: 100%;
   justify-content: flex-start;
   gap: 12px;
@@ -972,6 +1026,6 @@ kbd {
   font-size: 14px;
   line-height: 1.45;
 }
-.graft strong, .mutation strong {
+.mutation strong {
   color: var(--gold);
 }

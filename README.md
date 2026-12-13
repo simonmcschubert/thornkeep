@@ -60,7 +60,7 @@ In **Advanced**, set starting gold, nest health, gold income, enemy composition 
 Open **Custom Game → Garden**. Each mode works with any preset. Mix the switches yourself or choose **Wild Garden** for all four. **Classic** disables garden rules. Open **Garden** between waves to review the active effects.
 
 - **Mutations** offers three cards before every third wave by default. Change the interval to 2 or 5 waves, or use **Random** for automatic picks. Choices last until the run ends. Replaying a clearing with the same choices repeats the offers.
-- **Crossbreeding** gives each level 3 plant three possible graft partners. Click the plant to choose one for free. Disabling a tower in Advanced also removes it as a partner. The plant keeps its own skill and gains the partner’s trait. You can undo the graft during the same planning phase.
+- **Crossbreeding** gives each level 3 plant three possible graft partners. Select the plant and click **Graft** to choose one for free. Disabling a tower in Advanced also removes it as a partner. The plant keeps its own skill and gains the partner’s trait. You can undo the graft during the same planning phase.
 - **Living Ecosystem** grows a temporary seedling on the first death on a tile. Water next to a planting grows twins. Deaths next to rocks scatter damaging shards.
 - **Enemy Carriers** marks the first three enemies at each entrance. Seeds plant at bends, Nectar speeds nearby attacks by 60%, and Frost chills nearby enemies on death.
 - **Wild Garden** combines all of these. Try grafting Bloom onto Venom. A hit from the hybrid passes Bloom pollen to the enemy. With **Seed Trail**, poisoned enemies grow little Blooms as they turn, so a long route beside water can set up a chain reaction.
@@ -88,15 +88,16 @@ The twelve mutations are Seed Trail, Crystal Skin, Spring Fever, Briar Bends, Sp
 
 - Each clearing has an 18 × 11 grid. The burrows and nest sit outside it in different places on each map. Follow the gold arrows and keep the gold-outlined edge squares open.
 - Hover over a square to preview the new route. A red cross means you cannot plant there.
-- Click to plant a bud for 10 gold. Click the bud and hover over a form to preview its reach. You can plant, specialize and upgrade during combat, even while paused. Enemies reroute immediately. Keep the squares they are crossing clear and leave every enemy and entrance a path to the nest.
-- Tower details stay open across waves. Click another tower to switch. Right-click or press **Esc** to close the card. On an empty square, the first click closes the card and the next click plants a bud.
+- Click to plant a bud for 10 gold. Hover over the bud and press **U**, or click it and select **Choose form**. Hover over a form to preview its reach. You can plant, specialize and upgrade during combat, even while paused. Enemies reroute immediately. Keep the squares they are crossing clear and leave every enemy and entrance a path to the nest.
+- Click a tower to see its level, next improvement and price in the top strip. **Details** compares both levels. Press **U** to upgrade the tower under the pointer. If the pointer is elsewhere, **U** upgrades the selected tower.
+- The strip stays open across waves. Click another tower to switch. Right-click or press **Esc** to close it. On an empty square, the first click closes the strip and the next click plants a bud.
 - The planning strip shows incoming enemies and the bud price. **Undo** appears after your first change. Undo as often as you like until you start the wave. Changes made during combat are permanent. Kills pay immediately. Survivors deal full nest damage and pay at wave end.
 - In Campaign, sell a tower between waves to recover 100% of its cost, including upgrades.
 - Click the wave number to inspect every wave, including resistances. Hover over an entrance to isolate its route. Choose **Menu** → **Campaign** to view the campaign.
 
 ## Choosing a defense
 
-Specializing a bud gives it a level 1 skill. Levels 2 and 4 focus on basic stats. **Levels 3 and 5** strengthen the skill and give a smaller damage increase. Click a tower to compare its current and next levels.
+Specializing a bud gives it a level 1 skill. Levels 2 and 4 focus on basic stats. **Levels 3 and 5** strengthen the skill and give a smaller damage increase.
 
 - **Guard** picks off the leader. Each kill earns another shot, up to 1, 2 or 3 follow-ups per attack. Place it near the eggs to finish wounded enemies.
 - **Focus** locks onto the toughest enemy in reach. Damage builds over three seconds to 5×, 6× or 7× the first hit. Cover a bend to hold the lock. Its reach grows from 4.5 to 6.5 tiles.
@@ -120,11 +121,12 @@ Specializing a bud gives it a level 1 skill. Levels 2 and 4 focus on basic stats
 | Arrow keys, Enter | Select and apply a custom option. Space starts the custom game. |
 | Space | Start, pause or resume |
 | 1, 2, 4 | Change game speed |
+| U | Upgrade the hovered or selected tower, or open a bud’s form picker |
 | Z | Undo a planning change |
 | W | Inspect waves |
 | M, F | Toggle sound or fullscreen |
 | ? | Open help |
-| Esc | Close the top panel or tower card. With neither open, toggle the main menu. |
+| Esc | Close the top panel or tower strip. With neither open, toggle the main menu. |
 
 ## Development
 
