@@ -452,6 +452,7 @@
       ['Campaign', () => show('maps')],
       ['Settings', () => show('settings')],
       ['Help', () => show('help')],
+      ['Quit game', () => desktop.quit()],
     ];
     if (run) items.unshift(['Back to game', back]);
     return items;
@@ -512,9 +513,9 @@
     text(cx, cy - 190, 'T H O R N K E E P', 112, cream, 'center', false, 0, true);
     text(cx, cy - 88, 'T H E   L A S T   M O T H', 22, gold, 'center', true);
     const items = menuItems();
-    const top = cy + (run ? -16 : 12);
+    const top = cy - 32;
     items.forEach(([label, action], i) => {
-      const y = top + i * 104;
+      const y = top + i * 96;
       area(cx - 226, y, 452, 82, action);
       const focus = i === menuIndex;
       if (focus) screen.glow(cx, y + 41, 280, '#ffbb382e');

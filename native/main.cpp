@@ -107,6 +107,7 @@ public:
             prefs.sync();
         }
     }
+    Q_INVOKABLE void quit() { window->close(); }
     Q_INVOKABLE void fullscreen() {
         if (window->isFullScreen())
             window->showNormal();
