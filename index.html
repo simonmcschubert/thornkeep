@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#081715" />
+    <title>Thornkeep · The Last Moth</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="src/bundle.js"></script>
+    <script defer src="src/updates.js"></script>
+    <script defer src="src/campaign.js"></script>
+    <script defer src="src/game.js"></script>
+    <script defer src="src/forest.js"></script>
+    <script defer src="src/play.js"></script>
+  </head>
+  <body>
+    <svg width="0" height="0" aria-hidden="true" style="position: absolute">
+      <defs>
+        <symbol id="wing" viewBox="0 0 64 48">
+          <path
+            d="M32 17Q21 2 2 8q2 13 14 17c-6 10-1 16 6 19l-1-8c8-1 10-10 11-15 1 5 3 14 11 15l-1 8c7-3 12-9 6-19Q60 21 62 8 43 2 32 17Z"
+            fill="currentColor"
+            fill-opacity=".09"
+          />
+          <path
+            d="M26 4q6 3 6 15t-1 13M38 4q-6 3-6 15t1 13M5 10l23 10-12 5m43-15L36 20l12 5M21 36l7-12m15 12-7-12"
+          />
+          <circle cx="17" cy="14" r="2" />
+          <circle cx="47" cy="14" r="2" />
+        </symbol>
+        <symbol id="map-icon" viewBox="0 0 24 24">
+          <path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2Zm6-2v16m6-14v16" />
+        </symbol>
+        <symbol id="hp-icon" viewBox="0 0 24 24">
+          <path
+            d="M12 21C7 17 2 13 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 5-5 9-10 13Z"
+            fill="currentColor"
+            fill-opacity=".3"
+          />
+        </symbol>
+        <symbol id="coin" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".17" />
+          <path d="m12 6 4 6-4 6-4-6Z" fill="currentColor" />
+        </symbol>
+        <symbol id="sound-on" viewBox="0 0 24 24">
+          <path d="M3 9h4l5-5v16l-5-5H3Zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14" />
+        </symbol>
+        <symbol id="sound-off" viewBox="0 0 24 24">
+          <path d="M3 9h4l5-5v16l-5-5H3Zm13 0 6 6m-6 0 6-6" />
+        </symbol>
+        <symbol id="max" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6" /></symbol>
+        <symbol id="undo-icon" viewBox="0 0 24 24"><path d="M8 4 3 9l5 5M3 9h11a6 6 0 1 1 0 12h-4" /></symbol>
+        <symbol id="retry" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7" /></symbol>
+        <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" /></symbol>
+        <symbol id="preferences" viewBox="0 0 24 24">
+          <path d="M3 5h4m4 0h10M3 12h10m4 0h4M3 19h4m4 0h10" />
+          <circle cx="9" cy="5" r="2" />
+          <circle cx="15" cy="12" r="2" />
+          <circle cx="9" cy="19" r="2" />
+        </symbol>
+        <symbol id="go" viewBox="0 0 24 24"><path d="M6 4v16l14-8Z" fill="currentColor" /></symbol>
+        <symbol id="stop" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4" /></symbol>
+        <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+      </defs>
+    </svg>
+    <img id="grove" src="assets/grove.webp" hidden alt="" />
+    <main>
+      <div id="clearing">
+        <img src="assets/clearing.webp" alt="" draggable="false" />
+        <canvas
+          id="ground"
+          width="1672"
+          height="941"
+          aria-label="Thornkeep clearing. Select an open square to plant, or a tower to improve it."
+        ></canvas>
+        <canvas id="action" width="1672" height="941" aria-hidden="true"></canvas>
+      </div>
+      <header>
+        <div class="brand">
+          <svg><use href="#wing" /></svg>
+          <div>Thornkeep<small>The Last Moth</small></div>
+        </div>
+        <button id="maps" title="Campaign maps">
+          <svg><use href="#map-icon" /></svg><span></span><svg class="chevron"><use href="#down" /></svg>
+        </button>
+        <div class="wallet">
+          <div class="nest" title="Nest health">
+            <svg><use href="#hp-icon" /></svg><span id="health">100</span>
+          </div>
+          <div title="Gold" class="money">
+            <svg><use href="#coin" /></svg><span id="gold">50</span>
+          </div>
+        </div>
+        <div class="tools">
+          <button id="again" aria-label="Restart map" title="Restart map">
+            <svg><use href="#retry" /></svg>
+          </button>
+          <button id="sound" aria-label="Toggle sound" title="Toggle sound (M)">
+            <svg><use href="#sound-on" /></svg>
+          </button>
+          <button id="fullscreen" aria-label="Fullscreen" title="Fullscreen (F)">
+            <svg><use href="#max" /></svg>
+          </button>
+          <button id="settings" aria-label="Settings" title="Settings and updates">
+            <svg><use href="#preferences" /></svg>
+          </button>
+          <button id="help" aria-label="How to play" title="How to play (?)">?</button>
+        </div>
+      </header>
+      <div id="notice" role="status" hidden></div>
+      <div id="tooltip" hidden></div>
+      <section id="inspector" hidden aria-label="Tower details"></section>
+      <footer>
+        <button id="forecast" title="Inspect all 20 waves (W)">
+          <span
+            ><small id="phase">Planning</small
+            ><span class="wave">Wave <b id="wave">01</b><em> / 20</em></span></span
+          >
+          <span id="incoming"></span><svg class="chevron"><use href="#down" /></svg>
+        </button>
+        <div id="hint"></div>
+        <div class="actions">
+          <button id="undo" title="Undo (Z)" disabled>
+            <svg><use href="#undo-icon" /></svg><span>Undo</span>
+          </button>
+          <div id="speeds" aria-label="Game speed">
+            <button data-speed="1" aria-pressed="true">1×</button>
+            <button data-speed="2" aria-pressed="false">2×</button>
+            <button data-speed="4" aria-pressed="false">4×</button>
+          </div>
+          <button id="start" class="primary" title="Start or pause (Space)">
+            <svg><use href="#go" /></svg><strong>Start wave</strong>
+          </button>
+        </div>
+      </footer>
+    </main>
+    <dialog id="panel" aria-labelledby="heading"></dialog>
+    <noscript>Enable JavaScript to play Thornkeep.</noscript>
+  </body>
+</html>
