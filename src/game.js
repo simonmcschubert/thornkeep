@@ -73,20 +73,29 @@ const Thornkeep = ((data) => {
   }
 
   class Run {
-    constructor(mapId = 0, emit = () => {}, difficulty = data.normal) {
-      this.mapId = mapId;
-      this.difficulty = difficulty;
-      this.map = data.mapFor(mapId, difficulty);
+    constructor(source = 0, emit = () => {}, difficulty = data.normal) {
+      // A campaign index or an already generated clearing. Retain the latter for exact retries.
+      this.source = source;
+      this.mapId = Number.isInteger(source) ? source : null;
+      this.map = this.mapId === null ? source : data.mapFor(source, difficulty);
+      this.custom = this.map.custom;
+      this.difficulty = this.custom ? data.difficultyNamed(this.custom.difficulty) : difficulty;
+      this.forms = this.custom?.towers ?? towers.slice(1, this.map.forms + 1).map((t) => t.id);
+      this.selling = this.custom?.selling ?? 100;
       this.emit = emit;
       this.phase = 'plan';
       this.waveIndex = 0;
-      this.gold = 50;
-      this.hp = 100;
+      this.gold = this.custom?.gold ?? 50;
+      this.maxHp = this.custom?.health ?? 100;
+      this.hp = this.maxHp;
       this.history = [];
       this.plants = new Map();
       this.enemies = [];
       this.shells = [];
       this.refreshPaths();
+    }
+    get healthLabel() {
+      return this.custom ? this.hp + '/' + this.maxHp : this.hp + '%';
     }
     get wave() {
       return this.map.waves[this.waveIndex];
@@ -146,8 +155,7 @@ const Thornkeep = ((data) => {
     price(id, kind) {
       const t = this.plants.get(id);
       if (!t) return Infinity;
-      if (t.type === 0)
-        return Number.isInteger(kind) && kind > 0 && kind <= this.map.forms ? towers[kind].cost : Infinity;
+      if (t.type === 0) return this.forms.includes(kind) ? towers[kind].cost : Infinity;
       return t.type === kind ? (upgradeCosts[t.level] ?? Infinity) : Infinity;
     }
     upgrade(id, kind) {
@@ -163,10 +171,10 @@ const Thornkeep = ((data) => {
       return true;
     }
     refund(id) {
-      return this.plants.get(id).spent;
+      return Math.floor((this.plants.get(id).spent * this.selling) / 100);
     }
     sell(id) {
-      if (this.phase !== 'plan' || !this.plants.has(id)) return false;
+      if (!this.selling || this.phase !== 'plan' || !this.plants.has(id)) return false;
       this.remember();
       this.gold += this.refund(id);
       this.plants.delete(id);

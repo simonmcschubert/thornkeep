@@ -115,7 +115,7 @@
   function wallet() {
     $('gold').textContent = run.gold;
     $('health').textContent = run.hp;
-    $('health').parentNode.classList.toggle('danger', run.hp <= 35);
+    $('health').parentNode.classList.toggle('danger', run.hp <= run.maxHp * 0.35);
     for (const b of card.querySelectorAll('[data-buy]')) {
       b.disabled = run.price(selected, Number(b.dataset.buy)) > run.gold;
     }
@@ -123,7 +123,9 @@
   function hud() {
     const planning = run.phase === 'plan',
       paused = run.phase === 'pause';
-    $('map-name').textContent = run.mapId + 1 + ' · ' + run.map.name;
+    $('map-name').textContent = run.custom ? run.map.name : run.mapId + 1 + ' · ' + run.map.name;
+    $('maps').title = run.custom ? 'Custom game settings' : 'Campaign maps';
+    $('wave-total').textContent = ' / ' + run.map.waves.length;
     $('mode').textContent = run.difficulty.name;
     $('phase').textContent = {
       plan: 'Planning',
@@ -181,7 +183,7 @@
       (bonus ? '<br>Beacon +' + percent(bonus) : '') +
       '</div>';
     const sell =
-      run.phase === 'plan'
+      run.phase === 'plan' && run.selling
         ? '<button class="sell" data-sell>Sell tower' + coin(run.refund(id)) + '</button>'
         : '';
     let body;
@@ -189,7 +191,7 @@
       body =
         '<p>Hover to see reach. Your choice is permanent.</p><div class="choices">' +
         towers
-          .slice(1, run.map.forms + 1)
+          .filter((t) => run.forms.includes(t.id))
           .map(
             (k) =>
               '<button data-buy="' +
@@ -275,7 +277,7 @@
       tip = towers[t.type].name + (t.type ? ' · Level ' + (t.level + 1) : '') + '\n' + describe(t).join('\n');
     else if (door !== -1)
       tip = 'Entrance ' + String.fromCharCode(65 + door) + ' · ' + (run.paths[door].length - 1) + ' steps';
-    else if (id === run.map.gate) tip = 'The nest · ' + run.hp + '% health';
+    else if (id === run.map.gate) tip = 'The nest · ' + run.healthLabel + ' health';
     else if (plan && run.previews.has(id)) {
       if (!run.previews.get(id)) {
         const letters = run.blocked
@@ -363,7 +365,7 @@
   $('home').onclick = () => showMenu(true);
   $('return').onclick = () => showMenu(false);
   function load(id, mode = run?.difficulty || normal) {
-    if (Updates.applyPending(id, mode.name)) return;
+    if (Updates.applyPending(id?.custom ? null : id, mode.name, id?.custom)) return;
     if (panel.open) panel.close();
     run = new Run(id, event, mode);
     showMenu(false);
@@ -446,6 +448,97 @@
     if (!panel.open) panel.showModal();
     panel.scrollTop = 0;
   }
+  function custom(randomize = false) {
+    const setup = new Custom.Setup(run?.custom);
+    if (randomize) setup.reroll();
+    const presets = Object.keys(Custom.presets)
+      .map((name) => `<button data-preset="${name}">${name}</button>`)
+      .join('');
+    const fields = (rows) =>
+      rows
+        .map(
+          ([key, name, values]) =>
+            `<label>${name}<select id="custom-${key}">${values
+              .map((v) => `<option>${Custom.label(key, v)}</option>`)
+              .join('')}</select></label>`
+        )
+        .join('');
+    const choices = towers
+      .slice(1)
+      .map((t) => `<button data-tower="${t.id}">${token(t.id)}${t.name}</button>`)
+      .join('');
+    modal(
+      'The Last Moth',
+      'Custom Game',
+      `
+      <div class="presets">${presets}<button id="reset">Reset defaults</button></div>
+      <div class="campaign custom">
+        <div>
+          <div class="row"><button id="basic">Basic</button><button id="advanced">Advanced</button></div>
+          <div id="basic-options">${fields(Custom.basic)}</div>
+          <div id="advanced-options" hidden>${fields(Custom.advanced)}
+            <p>Available towers · Keep at least one form</p>
+            <div class="tower-options">${choices}</div>
+          </div>
+        </div>
+        <div class="setup">
+          <small>Opening routes</small>
+          <canvas id="preview" width="500" height="260" aria-label="Opening routes"></canvas>
+          <button id="randomize">Randomize map</button>
+          <div id="summary" aria-live="polite"></div>
+          <em>Campaign scores and unlocks stay separate.</em>
+          <button id="begin" class="primary">Start game</button>
+        </div>
+      </div>`
+    );
+    function tab(advanced) {
+      $('basic-options').hidden = advanced;
+      $('advanced-options').hidden = !advanced;
+      $('basic').setAttribute('aria-pressed', String(!advanced));
+      $('advanced').setAttribute('aria-pressed', String(advanced));
+    }
+    const options = Custom.basic.concat(Custom.advanced);
+    function refresh() {
+      const s = setup.settings;
+      for (const [key, , values] of options) $('custom-' + key).selectedIndex = values.indexOf(s[key]);
+      for (const b of panel.querySelectorAll('[data-tower]')) {
+        const on = s.towers.includes(+b.dataset.tower);
+        b.setAttribute('aria-pressed', String(on));
+        b.disabled = on && s.towers.length === 1;
+      }
+      for (const b of panel.querySelectorAll('[data-preset]'))
+        b.setAttribute('aria-pressed', String(b.dataset.preset === setup.presetName));
+      const [rules, start] = setup.summary;
+      $('summary').innerHTML = '<strong>' + rules.join(' · ') + '</strong><br>' + start.join(' · ');
+      $('preview').map = setup.preview;
+      Forest.preview($('preview'), setup.preview);
+    }
+    for (const [key, , values] of options) {
+      $('custom-' + key).onchange = (e) => {
+        setup.set(key, values[e.target.selectedIndex]);
+        refresh();
+      };
+    }
+    for (const b of panel.querySelectorAll('[data-tower]'))
+      b.onclick = () => {
+        setup.toggle(+b.dataset.tower);
+        refresh();
+      };
+    for (const b of panel.querySelectorAll('.presets button'))
+      b.onclick = () => {
+        setup.preset(b.dataset.preset);
+        refresh();
+      };
+    $('basic').onclick = () => tab(false);
+    $('advanced').onclick = () => tab(true);
+    $('randomize').onclick = () => {
+      setup.reroll();
+      refresh();
+    };
+    $('begin').onclick = () => confirmMap(setup.build());
+    tab(false);
+    refresh();
+  }
   function campaign() {
     let id = run?.mapId || 0,
       mode = run?.difficulty || normal;
@@ -492,7 +585,7 @@
         b.setAttribute('aria-pressed', String(b.dataset.mode === mode.name));
       $('health-scale').textContent = mode.health + '% enemy health';
       $('selection').textContent = maps[id].name + ' · ' + mode.name;
-      $('preview').dataset.preview = id;
+      $('preview').map = maps[id];
       Forest.preview($('preview'), maps[id]);
     }
     for (const tile of panel.querySelectorAll('[data-map]'))
@@ -527,7 +620,9 @@
     select();
     panel.querySelector('.tile[aria-pressed="true"]').focus({ preventScroll: true });
   }
-  $('campaign').onclick = $('maps').onclick = campaign;
+  $('campaign').onclick = campaign;
+  $('maps').onclick = () => (run.custom ? custom() : campaign());
+  $('custom').onclick = () => custom();
   function canRestart() {
     const fresh = !run || (run.phase === 'plan' && !run.waveIndex && !run.plants.size && !run.history.length);
     return fresh || run.phase === 'won' || run.phase === 'lost';
@@ -537,11 +632,15 @@
       load(id, mode);
       return;
     }
-    const same = run.mapId === id;
+    const same = run.source === id;
     showMenu(false);
     modal(
       'Leave this run?',
-      same ? 'Restart ' + run.map.name + '?' : 'Enter ' + maps[id].name + '?',
+      same
+        ? 'Restart ' + run.map.name + '?'
+        : id?.custom
+          ? 'Start a custom game?'
+          : 'Enter ' + maps[id].name + '?',
       '<p>This ends the current run. Your best scores stay saved.</p><div class="actions"><button data-dismiss>Keep playing</button>' +
         '<button class="primary" id="replace">' +
         (same ? 'Restart' : 'Change map') +
@@ -549,10 +648,10 @@
     );
     $('replace').onclick = () => load(id, mode);
   }
-  $('again').onclick = () => confirmMap(run.mapId, run.difficulty);
+  $('again').onclick = () => confirmMap(run.source, run.difficulty);
   $('preferences-menu').onclick = $('settings').onclick = () => {
     Updates.settings(modal, canRestart, () =>
-      Updates.applyPending(atMenu() ? null : run.mapId, run?.difficulty.name)
+      Updates.applyPending(atMenu() ? null : run.mapId, run?.difficulty.name, atMenu() ? null : run.custom)
     );
     $('audio').onclick = $('sound').onclick;
     $('display').onclick = $('fullscreen').onclick;
@@ -565,8 +664,11 @@
       '<p><strong>Shape the trail.</strong> Enemies take the shortest gold route. Hover over an outlined square to see the route a new bud would create. Click to plant for 10 gold.</p>' +
         '<p><strong>Grow your defenses.</strong> Click a bud to choose a permanent form. Levels 3 and 5 strengthen its special skill. Towers can shoot across other towers.</p>' +
         '<p><strong>Commit when ready.</strong> Undo freely during planning. Starting the wave locks the lanes. Defeats pay immediately. Survivors hurt the nest and pay at wave end.</p>' +
-        '<p><strong>Pause to upgrade.</strong> You can specialize or strengthen towers even during combat. Sell a tower between waves to recover 100% of its cost, including upgrades.</p>' +
-        '<p>Finish 20 waves to unlock the next map. Losing all nest health ends the run. There are no wave retries.</p><hr>' +
+        '<p><strong>Pause to upgrade.</strong> You can specialize or strengthen towers even during combat. ' +
+        (run?.selling === 0
+          ? 'Tower selling is disabled.'
+          : 'Selling between waves refunds ' + (run?.selling ?? 100) + '% of the tower and upgrade costs.') +
+        '</p><p>Finish 20 waves in Campaign to unlock the next map. Custom games have separate rules. Losing all nest health ends the run.</p><hr>' +
         '<p><kbd>Space</kbd> Start / pause &nbsp; <kbd>1</kbd> <kbd>2</kbd> <kbd>4</kbd> Speed &nbsp; <kbd>Z</kbd> Undo</p>' +
         '<p><kbd>W</kbd> Waves &nbsp; <kbd>M</kbd> Sound &nbsp; <kbd>F</kbd> Fullscreen &nbsp; <kbd>Esc</kbd> Close</p>'
     );
@@ -576,7 +678,7 @@
         const rows = roster
           .map((p) => {
             const resist = Object.entries(p.resist)
-              .filter(([id]) => Number(id) <= run.map.forms)
+              .filter(([id]) => run.forms.includes(Number(id)))
               .map(
                 ([id, f]) =>
                   '<span class="penalty">' +
@@ -617,7 +719,7 @@
           ' ' +
           stacks({ roster }) +
           '</summary>' +
-          (i === 19 ? '<h3>' + title + '</h3>' : '') +
+          (title !== 'Wave ' + (i + 1) ? '<h3>' + title + '</h3>' : '') +
           rows +
           '<em>' +
           counts.join(' · ') +
@@ -638,6 +740,29 @@
   };
   function results() {
     const won = run.phase === 'won';
+    if (run.custom) {
+      modal(
+        run.map.name +
+          ' · ' +
+          run.difficulty.name +
+          ' · Wave ' +
+          (run.waveIndex + 1) +
+          ' of ' +
+          run.map.waves.length,
+        won ? (run.hp === run.maxHp ? 'A perfect defense' : 'The eggs are safe') : 'The nest has fallen',
+        '<div class="record">' +
+          run.hp +
+          ' / ' +
+          run.maxHp +
+          '</div>Nest health remaining' +
+          '<div class="actions"><button id="edit">Edit settings</button><button id="retry-custom">Play again</button>' +
+          '<button class="primary" id="new-map">New map</button></div>'
+      );
+      $('edit').onclick = () => custom();
+      $('retry-custom').onclick = () => load(run.source);
+      $('new-map').onclick = () => custom(true);
+      return;
+    }
     const next = run.mapId + 1;
     const best = scores.get(run.difficulty)[run.mapId];
     modal(
@@ -712,7 +837,7 @@
       chime(659, 0.45);
       return;
     }
-    if (run.phase === 'won') {
+    if (run.phase === 'won' && !run.custom) {
       const records = scores.get(run.difficulty);
       records[run.mapId] = Math.max(records[run.mapId], run.hp);
       try {
@@ -749,10 +874,12 @@
   for (const image of [$('grove'), $('nest')])
     image.addEventListener('load', () => {
       paint();
-      if ($('preview')) Forest.preview($('preview'), maps[Number($('preview').dataset.preview)]);
+      if ($('preview')) Forest.preview($('preview'), $('preview').map);
     });
   const initial = Updates.initialRun();
-  if (Number.isInteger(initial?.mapId) && maps[initial.mapId] && unlocked(initial.mapId))
+  const restored = Custom.restore(initial?.custom);
+  if (restored) load(restored);
+  else if (Number.isInteger(initial?.mapId) && maps[initial.mapId] && unlocked(initial.mapId))
     load(initial.mapId, difficultyNamed(initial.difficulty));
   else showMenu(true);
   requestAnimationFrame(frame);

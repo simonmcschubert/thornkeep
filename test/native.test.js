@@ -37,10 +37,16 @@ function game(height = 1115, prefs = new Map()) {
       return true;
     },
   };
-  const code = ['src/campaign.js', 'src/game.js', 'src/forest.js', 'native/desktop.js']
+  const code = ['src/campaign.js', 'src/game.js', 'src/custom.js', 'src/forest.js', 'native/desktop.js']
     .map((name) => fs.readFileSync(path.resolve(__dirname, '..', name), 'utf8'))
     .join('\n');
-  const app = vm.runInNewContext(code, { desktop, screen: draw, trail: draw, board: draw });
+  // Keep the random nest reproducible for recorded custom-game placements.
+  const app = vm.runInNewContext('Math.random = () => 0;\n' + code, {
+    desktop,
+    screen: draw,
+    trail: draw,
+    board: draw,
+  });
   function paint(dt = 0) {
     commands.length = 0;
     rings.length = 0;
@@ -259,4 +265,98 @@ test('later maps preview specialization reach before purchase and show the next 
   press('Focus');
   label('4.5 reach');
   label('· 5 reach');
+});
+
+test('Custom Game offers a 200-wave Marathon with a paged forecast and a separate restart', () => {
+  const { press, key, label } = game(941);
+  press('Custom Game');
+  press('Marathon');
+  press('Start game');
+  label('Wave 01 / 200');
+  key('w');
+  for (let i = 0; i < 9; i++) press('Next');
+  press('200');
+  label('Crown eater');
+  key('escape');
+  press('Restart');
+  label('Wave 01 / 200');
+  press('Menu');
+  press('Campaign');
+  press('Start map');
+  label('Wave 01 / 20');
+});
+
+test('a custom win uses the chosen health, offers a retry and never writes a campaign score', () => {
+  const prefs = new Map();
+  const { press, key, label, tile, paint } = game(1115, prefs);
+  press('Custom Game');
+  press('Maze Builder');
+  press('5');
+  press('Advanced');
+  press('500');
+  press('200');
+  press('Start game');
+  label('200/200');
+  for (const [col, form] of [
+    [15, 'Guard'],
+    [16, 'Focus'],
+  ]) {
+    tile(col, 2);
+    tile(col, 2);
+    press(form);
+    for (let i = 0; i < 4; i++) press('Upgrade');
+    key('escape');
+  }
+  for (let i = 0; i < 5; i++) {
+    key(' ');
+    paint(60);
+  }
+  label('A perfect defense');
+  label('200/200 nest health');
+  assert.equal(prefs.size, 0);
+  press('Play again');
+  label('Wave 01 / 5');
+  label('500');
+  press('Menu');
+  press('Campaign');
+  label('Locked');
+});
+
+test('a custom run survives a declined replacement and carries its settings across an update', () => {
+  const { press, label, key, desktop, tile } = game();
+  key('down');
+  key('enter');
+  press('Maze Builder');
+  press('Advanced');
+  press('70%');
+  press('Guard');
+  press('Start game');
+  tile(10, 4);
+  tile(10, 4);
+  assert.throws(() => label('Guard'), /Expected label/);
+  press('Focus');
+  label('+28 gold');
+  press('Menu');
+  press('Custom Game');
+  press('Last Stand');
+  press('Start game');
+  press('Keep playing');
+  label('Normal');
+  label('160');
+  let saved;
+  desktop.ready = () => true;
+  desktop.restart = (id, name, raw) => {
+    saved = raw;
+    return true;
+  };
+  press('Restart');
+  press('Restart');
+  assert.equal(JSON.parse(saved).selling, 70);
+  const next = game();
+  next.app.loadCustom(saved);
+  next.paint();
+  next.label('200');
+  next.tile(10, 4);
+  next.tile(10, 4);
+  next.label('+7 gold');
 });
