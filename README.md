@@ -14,7 +14,7 @@ chmod +x ~/Downloads/Thornkeep-linux-x86_64
 ~/Downloads/Thornkeep-linux-x86_64 --install
 ```
 
-Open **Thornkeep** from the app launcher. You can also run the executable directly. Press **F** for fullscreen. The game pauses when its window loses focus.
+Open **Thornkeep** from the app launcher or run the executable directly. The main menu offers **Campaign**, **Settings** and **Help**. Settings includes sound, fullscreen and updates. The game pauses when its window loses focus.
 
 The launcher uses `~/.local/share/thornkeep/Thornkeep`. Scores, unlocks, sound and the update channel live in `~/.config/Thornkeep/Thornkeep.conf`. Both respect your XDG directories. A live run ends when you close the game. The Linux app starts with its own records, separate from the earlier browser version.
 
@@ -27,6 +27,14 @@ Open **Settings**, choose a channel and click **Update now**.
 
 The candidate runs an offline self-test before replacing the launcher copy. If you have started a run, the update opens on your next run. Otherwise it opens immediately. Only an explicit update contacts GitHub.
 
+## Start a campaign
+
+Choose **Campaign**, select an unlocked clearing and check its opening routes. Pick a difficulty and choose **Start map** to begin planning. Easy gives enemies 75% of their usual health, Normal keeps the original balance, Hard gives them 120% and Expert gives them 140%.
+
+Any win unlocks the next clearing on every difficulty. Each map records your best remaining nest health separately for each difficulty. Existing scores count toward Normal. A perfect run keeps all 100 health.
+
+Open **Menu** during a wave to pause. **Back to game** returns to the board. Restarting begins at wave one and keeps the selected difficulty.
+
 ## First wave
 
 - Follow the gold arrows from the burrow to the eggs. Hover over a square to preview the new route. A red cross means you cannot plant there.
@@ -35,18 +43,19 @@ The candidate runs an offline self-test before replacing the launcher copy. If y
 - Sell between waves for 70% of committed gold, rounded down, plus everything spent on that plant since the last wave.
 - Click the wave number to inspect every wave, including resistances. Hover over an entrance to isolate its route. Click the map name to view the campaign.
 
-Any win unlocks the next map. Six clearings have fixed layouts, enemy lineups and tower choices. Your best remaining nest health is your score. A perfect run keeps all 100 health. Restarting always begins at wave one.
-
 ## Keys
 
 | Key | Action |
 | --- | --- |
+| ↑, ↓, Enter | Choose a menu item or map and confirm |
+| ←, → | Change difficulty on the campaign screen |
 | Space | Start, pause or resume |
 | 1, 2, 4 | Change game speed |
 | Z | Undo a planning change |
 | W | Inspect waves |
 | M, F | Toggle sound or fullscreen |
-| ?, Esc | Help or close the current panel |
+| ? | Open help |
+| Esc | Close a panel or toggle the main menu |
 
 ## Development
 

@@ -154,8 +154,11 @@ public:
                                   "thornkeep", channel, REVISION, installedPath(),
                                   QCoreApplication::applicationFilePath()});
     }
-    Q_INVOKABLE bool restart(int map) {
-        if (pending && QProcess::startDetached(installedPath(), {"--map", QString::number(map)})) {
+    Q_INVOKABLE bool restart(int map, QString difficulty) {
+        QStringList args;
+        if (map >= 0)
+            args = {"--map", QString::number(map), difficulty};
+        if (pending && QProcess::startDetached(installedPath(), args)) {
             QCoreApplication::quit();
             return true;
         }
@@ -188,7 +191,7 @@ class Game : public QWidget {
     }
 
 public:
-    Game(const QImage &atlas, bool test, int map)
+    Game(const QImage &atlas, bool test, const QStringList &args)
         : desktop(this, test), board(atlas, true), trail(atlas, true), screen(atlas) {
         setWindowTitle("Thornkeep · The Last Moth");
         setWindowIcon(QPixmap::fromImage(icon(atlas)));
@@ -208,7 +211,8 @@ public:
         for (auto file : {":/campaign.js", ":/game.js", ":/forest.js", ":/desktop.js"})
             program += QString::fromUtf8(readFile(file)) + "\n";
         ui = checked(engine.evaluate(program, "Thornkeep"));
-        call("load", {map});
+        if (args.size() >= 3 && args[1] == "--map")
+            call("load", {args[2].toInt(), args.value(3)});
         connect(&timer, &QTimer::timeout, this, [this] {
             if (isVisible() && !isMinimized())
                 update();
@@ -219,6 +223,10 @@ public:
     }
     void checkGame() {
         resize(1440, 960);
+        grab();
+        call("key", {"enter"});
+        grab();
+        call("key", {"enter"});
         grab();
         call("check");
         QEvent away(QEvent::WindowDeactivate);
@@ -264,7 +272,17 @@ protected:
     void keyPressEvent(QKeyEvent *e) override {
         if (e->isAutoRepeat())
             return;
-        if (e->key() == Qt::Key_Escape)
+        if (e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter)
+            call("key", {"enter"});
+        else if (e->key() == Qt::Key_Up)
+            call("key", {"up"});
+        else if (e->key() == Qt::Key_Down)
+            call("key", {"down"});
+        else if (e->key() == Qt::Key_Left)
+            call("key", {"left"});
+        else if (e->key() == Qt::Key_Right)
+            call("key", {"right"});
+        else if (e->key() == Qt::Key_Escape)
             call("key", {"escape"});
         else if (e->key() == Qt::Key_F11)
             desktop.fullscreen();
@@ -299,8 +317,7 @@ int main(int argc, char **argv) {
         puts("Installed Thornkeep in your app launcher.");
         return 0;
     }
-    const auto args = app.arguments();
-    Game game(atlas, test, args.size() == 3 && args[1] == "--map" ? args[2].toInt() : 0);
+    Game game(atlas, test, app.arguments());
     if (test) {
         game.checkGame();
         puts("Thornkeep " REVISION " passed its native self-test.");

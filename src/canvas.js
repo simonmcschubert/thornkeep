@@ -80,6 +80,7 @@ function browserForest(grid, live, atlas) {
   trail.width = grid.width;
   trail.height = grid.height;
   const scene = createForest(brush(grid), brush(live), brush(trail));
+  scene.preview = (canvas, map) => previewMap(brush(canvas), map);
   const pick = scene.pick;
   scene.pick = (event) => {
     const b = grid.getBoundingClientRect();

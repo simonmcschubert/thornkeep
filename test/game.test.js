@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { Run, cell, gate, maps, stats, neighbors, routes } = require('../src/game.js');
+const { Run, cell, gate, maps, stats, neighbors, routes, difficulties, normal } = require('../src/game.js');
 
 function finish(g) {
   let ticks = 0;
@@ -29,6 +29,18 @@ test('all maps have 20 fixed waves, available forms and accurate rewards', () =>
       for (const e of wave) assert.ok(e.door < map.entrances.length && e.hp > 0);
     }
   }
+});
+
+test('difficulty changes forecast and combat health together without changing Normal', () => {
+  const expected = { Easy: 17, Normal: 22, Hard: 26, Expert: 31 };
+  for (const mode of difficulties) {
+    const g = new Run(0, undefined, mode);
+    assert.equal(g.wave.roster[0].hp, expected[mode.name]);
+    g.start();
+    while (!g.enemies.length) g.tick();
+    assert.equal(g.enemies[0].life, expected[mode.name]);
+  }
+  assert.equal(new Run().wave.roster[0].hp, 22);
 });
 
 test('preview agrees with four-way routing, including shared paths and blocked entrances', () => {
@@ -270,26 +282,27 @@ const solutions = [
   ],
 ];
 for (const [m, plan] of solutions.entries())
-  test(maps[m].name + ' is perfectible', () => {
-    const g = new Run(m);
-    let next = 0;
-    for (let i = 0; i < 20; i++) {
-      while (next < plan.length) {
-        const [c, r, type = 1, level = 4] = plan[next],
-          id = cell(c, r);
-        if (!g.plants.has(id) && !g.plant(id)) break;
-        if (!type) {
+  for (const mode of difficulties)
+    test(maps[m].name + ' can be cleared on ' + mode.name, () => {
+      const g = new Run(m, undefined, mode);
+      let next = 0;
+      for (let i = 0; i < 20; i++) {
+        while (next < plan.length) {
+          const [c, r, type = 1, level = 4] = plan[next],
+            id = cell(c, r);
+          if (!g.plants.has(id) && !g.plant(id)) break;
+          if (!type) {
+            next++;
+            continue;
+          }
+          const t = g.plants.get(id);
+          while ((!t.type || t.level < level) && g.upgrade(id, type)) {}
+          if (!t.type || t.level < level) break;
           next++;
-          continue;
         }
-        const t = g.plants.get(id);
-        while ((!t.type || t.level < level) && g.upgrade(id, type)) {}
-        if (!t.type || t.level < level) break;
-        next++;
+        assert.ok(g.start());
+        finish(g);
+        if (mode === normal) assert.equal(g.hp, 100, 'leak on wave ' + (i + 1));
       }
-      assert.ok(g.start());
-      finish(g);
-      assert.equal(g.hp, 100, 'leak on wave ' + (i + 1));
-    }
-    assert.equal(g.phase, 'won');
-  });
+      assert.equal(g.phase, 'won');
+    });

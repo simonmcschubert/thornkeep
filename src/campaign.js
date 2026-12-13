@@ -282,7 +282,16 @@ const Campaign = (() => {
       [2 + Math.floor(i / 11), 'b', 1.9],
     ],
   };
-  function makeWave(m, i) {
+  const difficulties = [
+    { name: 'Easy', health: 75 },
+    { name: 'Normal', health: 100 },
+    { name: 'Hard', health: 120 },
+    { name: 'Expert', health: 140 },
+  ];
+  const normal = difficulties[1];
+  const difficultyNamed = (name) => difficulties.find((d) => d.name === name) || normal;
+
+  function makeWave(m, i, difficulty) {
     const map = maps[m],
       last = i === 19;
     const packs = last
@@ -308,9 +317,10 @@ const Campaign = (() => {
         if (key === 'r' && m >= 3 && i >= 8) resist[4] = 0.3;
       }
       const openingFinale = last && m === 0;
-      const hp = Math.round(
+      const base = Math.round(
         (22 + 4.4 * i + 1.04 * i * i) * kind.hp * (1 + m * 0.085) * (openingFinale ? 0.85 : 1)
       );
+      const hp = Math.round((base * difficulty.health) / 100);
       const pack = Object.assign({}, kind, { hp, key, resist, size });
       roster.push(pack);
       for (let j = 0; j < size; j++) {
@@ -324,8 +334,28 @@ const Campaign = (() => {
     }
     return { wave, roster, budget, title: last ? map.title : 'Wave ' + (i + 1) };
   }
-  for (const [i, mapData] of maps.entries())
-    mapData.waves = Array.from({ length: 20 }, (_, w) => makeWave(i, w));
-  return { width, height, cell, x, y, gate, neighbors, maps, towers, upgradeCosts, stats };
+  const waves = (id, difficulty) => Array.from({ length: 20 }, (_, w) => makeWave(id, w, difficulty));
+  for (const [i, mapData] of maps.entries()) mapData.waves = waves(i, normal);
+  function mapFor(id, difficulty) {
+    if (difficulty === normal) return maps[id];
+    return Object.assign({}, maps[id], { waves: waves(id, difficulty) });
+  }
+  return {
+    width,
+    height,
+    cell,
+    x,
+    y,
+    gate,
+    neighbors,
+    maps,
+    towers,
+    upgradeCosts,
+    stats,
+    difficulties,
+    normal,
+    difficultyNamed,
+    mapFor,
+  };
 })();
 if (typeof module !== 'undefined') module.exports = Campaign;

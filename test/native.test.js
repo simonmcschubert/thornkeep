@@ -26,8 +26,8 @@ function game(height = 1115, prefs = new Map()) {
     updating: () => false,
     status: () => '',
     download: (channel) => updates.push(channel),
-    restart: (id) => {
-      restarts.push(id);
+    restart: (id, mode) => {
+      restarts.push([id, mode]);
       return true;
     },
   };
@@ -35,7 +35,6 @@ function game(height = 1115, prefs = new Map()) {
     .map((name) => fs.readFileSync(path.resolve(__dirname, '..', name), 'utf8'))
     .join('\n');
   const app = vm.runInNewContext(code, { desktop, screen: draw, trail: draw, board: draw });
-  app.load(0);
   function paint(dt = 0) {
     commands.length = 0;
     return app.frame(dt, height);
@@ -64,9 +63,44 @@ function game(height = 1115, prefs = new Map()) {
   return { app, paint, press, tile, key, label, desktop, updates, restarts };
 }
 
+test('launch waits for a map and difficulty, with settings and help available before play', () => {
+  const { press, key, label, tile, paint } = game();
+  key('escape');
+  key(' ');
+  tile(10, 4);
+  press('Settings');
+  press('Sound on');
+  label('Sound off');
+  key('escape');
+  press('Help');
+  label('Protect the eggs');
+  press('×');
+  press('Campaign');
+  label('Last Light');
+  label('Locked');
+  for (const mode of ['Easy', 'Normal', 'Hard', 'Expert']) press(mode);
+  label('140% enemy health');
+  press('Start map');
+  label('50');
+  label('Expert');
+  press('Start wave');
+  press('Menu');
+  paint(60);
+  press('Campaign');
+  press('Easy');
+  press('Start map');
+  press('Keep playing');
+  label('PAUSED');
+  label('Expert');
+  key('w');
+  label('31 health');
+});
+
 test('native controls keep placement aligned, pause on blur and upgrade during combat', () => {
   for (const height of [941, 1115]) {
     const { app, tile, press, key, label, paint } = game(height);
+    press('Campaign');
+    press('Start map');
     tile(10, 4);
     tile(10, 4);
     press('Guard');
@@ -100,6 +134,9 @@ test('native controls keep placement aligned, pause on blur and upgrade during c
 test('native preferences survive a relaunch and pending updates wait for a new run', () => {
   const prefs = new Map();
   const g = game(1115, prefs);
+  g.press('Campaign');
+  g.press('Hard');
+  g.press('Start map');
   g.tile(10, 4);
   g.press('Settings');
   g.press('Experimental');
@@ -111,19 +148,48 @@ test('native preferences survive a relaunch and pending updates wait for a new r
   assert.deepEqual(g.restarts, []);
   g.press('Restart');
   g.press('Restart');
-  assert.deepEqual(g.restarts, [0]);
+  assert.deepEqual(g.restarts, [[0, 'Hard']]);
   const next = game(941, prefs);
   next.press('Settings');
   next.press('Update now');
   next.press('Stable');
   next.press('Update now');
   assert.deepEqual(next.updates, ['experimental', 'stable']);
+  next.desktop.ready = () => true;
+  next.paint();
+  assert.deepEqual(next.restarts, [[-1, '']]);
+});
+
+test('scores are separate but unlocks are shared, including keyboard navigation and retries', () => {
+  const prefs = new Map([
+    ['score/Easy/0', '98'],
+    ['score/1', '52'],
+  ]);
+  const { key, press, label, paint } = game(941, prefs);
+  key('enter');
+  label('Best 52%');
+  key('left');
+  label('Best 98%');
+  key('down');
+  key('down');
+  key('down');
+  label('Split Root   ·   Easy');
+  key('enter');
+  label('Split Root');
+  for (let i = 0; i < 3; i++) {
+    key(' ');
+    paint(60);
+  }
+  press('Play again');
+  label('Easy');
+  label('Wave 01');
 });
 
 test('native campaign uses persisted wins for unlocks, with all eight forms on later maps', () => {
   const { press, tile, label } = game(1115, new Map([['score/4', '100']]));
-  press('First Hollow');
+  press('Campaign');
   press('Last Light');
+  press('Start map');
   tile(15, 3);
   tile(15, 3);
   label('Beacon');
