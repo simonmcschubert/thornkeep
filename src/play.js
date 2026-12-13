@@ -115,7 +115,7 @@
   }
   function wallet() {
     $('gold').textContent = run.gold;
-    $('health').textContent = run.hp;
+    $('health').textContent = run.healthLabel;
     $('health').parentNode.classList.toggle('danger', run.hp <= run.maxHp * 0.35);
     for (const b of card.querySelectorAll('[data-buy]')) {
       b.disabled = run.price(selected, Number(b.dataset.buy)) > run.gold;
@@ -124,35 +124,20 @@
   function hud() {
     const planning = run.phase === 'plan',
       paused = run.phase === 'pause';
-    $('map-name').textContent = run.custom ? run.map.name : run.mapId + 1 + ' · ' + run.map.name;
-    $('maps').title = run.custom ? 'Custom game settings' : 'Campaign maps';
-    $('wave-total').textContent = ' / ' + run.map.waves.length;
-    $('mode').textContent = run.difficulty.name;
-    $('phase').textContent = {
-      plan: 'Planning',
-      fight: 'In flight',
-      pause: 'Paused',
-      lost: 'Fallen',
-      won: 'Safe',
-    }[run.phase];
+    $('planning').hidden = !planning;
+    $('paused').hidden = !paused;
     $('wave').textContent = pad(run.waveIndex + 1);
-    $('incoming').innerHTML = stacks(run.wave);
-    $('undo').disabled = !planning || !run.history.length;
+    $('wave-total').textContent = ' / ' + run.map.waves.length;
+    $('undo').hidden = !planning || !run.history.length;
+    if (planning) {
+      $('incoming').innerHTML = stacks(run.wave);
+      $('hint').innerHTML = token(0) + 'Bud · ' + towers[0].cost + ' gold';
+    }
     $('start').innerHTML =
       icon(run.phase === 'fight' ? 'stop' : 'go') +
       '<strong>' +
       (planning ? 'Start wave' : paused ? 'Resume' : run.active ? 'Pause' : 'Results') +
       '</strong>';
-    $('hint').innerHTML = planning
-      ? token(0) +
-        '<span><strong>Plant a bud</strong> ' +
-        coin(towers[0].cost) +
-        '<br>' +
-        (run.plants.size ? 'Click a tower to improve' : 'Click a square to grow') +
-        '</span>'
-      : '<span><strong>' +
-        (paused ? 'Paused' : 'Lanes fixed') +
-        '</strong><br>Click a tower to upgrade</span>';
     wallet();
   }
   function inspect(id) {
@@ -359,7 +344,8 @@
     if (selected !== -1) inspect(-1);
     notify('');
     $('menu').hidden = !visible;
-    $('return').hidden = !run;
+    $('return').hidden = $('again').hidden = !run;
+    if (run) $('subtitle').textContent = run.map.name + ' · ' + run.difficulty.name;
     document.querySelector('main').classList.toggle('home', visible);
     if (visible) $(run ? 'return' : 'campaign').focus();
   }
@@ -396,15 +382,12 @@
   $('start').onclick = advance;
   function setSpeed(n) {
     speed = n;
-    for (const b of $('speeds').children)
-      b.setAttribute('aria-pressed', String(Number(b.dataset.speed) === speed));
+    $('rate').textContent = n + '×';
+    $('speed').setAttribute('aria-label', 'Cycle game speed, currently ' + n + '×');
   }
-  $('speeds').onclick = (e) => {
-    if (e.target.dataset.speed) setSpeed(Number(e.target.dataset.speed));
-  };
+  $('speed').onclick = () => setSpeed(speed === 4 ? 1 : speed * 2);
+  setSpeed(speed);
   function soundLabel() {
-    $('sound').innerHTML = icon(sound ? 'sound-on' : 'sound-off');
-    $('sound').setAttribute('aria-pressed', String(sound));
     if ($('audio')) $('audio').textContent = sound ? 'Sound on' : 'Sound off';
   }
   const soundKey = 'thornkeep.sound';
@@ -413,8 +396,7 @@
   } catch {
     // Audio still works without browser storage.
   }
-  soundLabel();
-  $('sound').onclick = () => {
+  function toggleSound() {
     sound = !sound;
     soundLabel();
     try {
@@ -423,15 +405,15 @@
       // Keep the setting for this session.
     }
     chime(523);
-  };
-  $('fullscreen').onclick = async () => {
+  }
+  async function toggleFullscreen() {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
       else await document.documentElement.requestFullscreen();
     } catch {
       notify('Use your browser’s fullscreen shortcut.');
     }
-  };
+  }
 
   function modal(label, title, body, close = true) {
     if (run?.phase === 'fight') advance();
@@ -622,7 +604,6 @@
     panel.querySelector('.tile[aria-pressed="true"]').focus({ preventScroll: true });
   }
   $('campaign').onclick = campaign;
-  $('maps').onclick = () => (run.custom ? custom() : campaign());
   $('custom').onclick = () => custom();
   function canRestart() {
     const fresh = !run || (run.phase === 'plan' && !run.waveIndex && !run.plants.size && !run.history.length);
@@ -650,15 +631,16 @@
     $('replace').onclick = () => load(id, mode);
   }
   $('again').onclick = () => confirmMap(run.source, run.difficulty);
-  $('preferences-menu').onclick = $('settings').onclick = () => {
-    Updates.settings(modal, canRestart, () =>
-      Updates.applyPending(atMenu() ? null : run.mapId, run?.difficulty.name, atMenu() ? null : run.custom)
-    );
-    $('audio').onclick = $('sound').onclick;
-    $('display').onclick = $('fullscreen').onclick;
+  $('preferences-menu').onclick = () => {
+    Updates.settings(modal, canRestart, () => {
+      const current = run?.phase === 'plan' ? run : null;
+      Updates.applyPending(current?.mapId, current?.difficulty.name, current?.custom);
+    });
+    $('audio').onclick = toggleSound;
+    $('display').onclick = toggleFullscreen;
     soundLabel();
   };
-  $('guide').onclick = $('help').onclick = () =>
+  $('guide').onclick = () =>
     modal(
       'Thornkeep',
       'Protect the eggs',
@@ -802,6 +784,9 @@
   document.addEventListener('keydown', (e) => {
     if (panel.open || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
     const key = e.key.toLowerCase();
+    if (key === 'm') return toggleSound();
+    if (key === 'f') return toggleFullscreen();
+    if (key === '?') return $('guide').click();
     if (atMenu()) {
       if (key === 'escape' && run) showMenu(false);
       if (key === 'arrowup' || key === 'arrowdown') {
@@ -809,9 +794,6 @@
         const next = items.indexOf(document.activeElement) + (key === 'arrowup' ? -1 : 1);
         items[(next + items.length) % items.length].focus();
       }
-      if (key === '?') $('guide').click();
-      if (key === 'm') $('sound').click();
-      if (key === 'f') $('fullscreen').click();
     } else if (key === ' ') {
       e.preventDefault();
       advance();
@@ -819,8 +801,8 @@
       if (selected === -1) showMenu(true);
       else inspect(-1);
     } else if (['1', '2', '4'].includes(key)) setSpeed(Number(key));
-    else if (['z', 'w', 'm', 'f', '?'].includes(key))
-      $({ z: 'undo', w: 'forecast', m: 'sound', f: 'fullscreen', '?': 'help' }[key]).click();
+    else if (key === 'z') $('undo').click();
+    else if (key === 'w') $('forecast').click();
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && run?.phase === 'fight') advance();

@@ -33,7 +33,9 @@ Choose **Campaign**, select an unlocked clearing and check its opening routes. P
 
 Any win unlocks the next clearing on every difficulty. Each map records your best remaining nest health separately for each difficulty. Existing scores count toward Normal. A perfect run keeps all 100 health.
 
-Open **Menu** during a wave to pause. **Back to game** returns to the board. Restarting begins at wave one and keeps the selected difficulty.
+The bottom dock shows the wave, nest health, gold and speed. Click the speed to cycle through 1×, 2× and 4×. **Start wave** becomes **Pause** during combat and **Resume** when paused.
+
+Open **Menu** to pause and see your map and difficulty. **Back to game** returns to the board. **Restart** begins at wave one and keeps the selected difficulty.
 
 ## Start a custom game
 
@@ -49,16 +51,16 @@ Each preset replaces the current settings. In **Basic**, choose a difficulty, 5,
 
 In **Advanced**, set starting gold, nest health, gold income, enemy composition and resistances. Choose whether the Crown eater appears every 5 or 10 waves, only in the final wave or never. All twelve tower forms are available by default. Keep at least one enabled. Tower selling can be disabled or refund 100% (default), 70%, 50% or 25% of the total spent, rounded down to whole gold. Undo still reverses the full planning action.
 
-**Restart** and **Play again** repeat the same layout and enemies. Click **Custom Game** above the board to edit the rules. After a run, **New map** previews a fresh layout.
+**Restart** and **Play again** repeat the same layout and enemies. Choose **Menu** → **Custom Game** to edit the rules. After a run, **New map** previews a fresh layout.
 
 ## First wave
 
 - Each clearing has an 18 × 11 grid. The burrows and nest sit outside it in different places on each map. Follow the gold arrows and keep the gold-outlined edge squares open.
 - Hover over a square to preview the new route. A red cross means you cannot plant there.
 - Click to plant a bud for 10 gold. Click the bud and hover over a form to preview its reach. The choice is permanent once you start the wave.
-- Undo as often as you like until you start the wave. During combat you can pause and buy upgrades. Kills pay immediately. Survivors deal full nest damage and pay at wave end.
+- The planning strip shows incoming enemies and the bud price. **Undo** appears after your first change. Undo as often as you like until you start the wave. During combat you can pause and buy upgrades. Kills pay immediately. Survivors deal full nest damage and pay at wave end.
 - In Campaign, sell a tower between waves to recover 100% of its cost, including upgrades.
-- Click the wave number to inspect every wave, including resistances. Hover over an entrance to isolate its route. Click the map name to view the campaign or custom settings.
+- Click the wave number to inspect every wave, including resistances. Hover over an entrance to isolate its route. Choose **Menu** → **Campaign** to view the campaign.
 
 ## Choosing a defense
 
