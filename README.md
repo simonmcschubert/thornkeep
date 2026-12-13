@@ -37,7 +37,8 @@ Open **Menu** during a wave to pause. **Back to game** returns to the board. Res
 
 ## First wave
 
-- Follow the gold arrows from the burrow to the eggs. Hover over a square to preview the new route. A red cross means you cannot plant there.
+- Each clearing has an 18 × 11 grid. The burrows and nest sit outside it in different places on each map. Follow the gold arrows and keep the gold-outlined edge squares open.
+- Hover over a square to preview the new route. A red cross means you cannot plant there.
 - Click to plant a bud for 10 gold. Click the bud and hover over a form to preview its reach. The choice is permanent once you start the wave.
 - Undo as often as you like until you start the wave. During combat you can pause and buy upgrades. Kills pay immediately. Survivors deal full nest damage and pay at wave end.
 - Sell a tower between waves to recover 100% of its cost, including upgrades.
@@ -90,6 +91,6 @@ Run `node --test` from the repository root with Node.js 22 for gameplay, interfa
 
 - [Campaign](src/campaign.js) defines the maps, wave schedules and tower stats.
 - [Simulation](src/game.js) steps at 30 ticks per game second. Reverse flood fill supplies the same routes for planning and combat. Upgrades can change damage and reach while the active paths stay fixed.
-- [Forest](src/forest.js) draws the clearing, grid and moving units. The WebP background and transparent sprite atlas in [assets](assets) are original images generated for Thornkeep with OpenAI ImageGen.
+- [Forest](src/forest.js) draws the clearing, grid and moving units. The WebP backgrounds and sprites in [assets](assets) are original images generated for Thornkeep with OpenAI ImageGen.
 - [Linux](native/main.cpp) handles window events, storage, sound, installation and [updates](native/update.sh). The Qt scripting engine runs the [interface](native/desktop.js) and shared game logic. [QPainter](native/brush.h) renders the scene directly.
 - The previous browser client remains buildable from source with `node build.mjs` for existing players.

@@ -11,7 +11,6 @@
     step,
     x,
     y,
-    gate,
     difficulties,
     normal,
     difficultyNamed,
@@ -30,7 +29,7 @@
   const panel = $('panel'),
     card = $('inspector'),
     ground = $('ground');
-  const Forest = browserForest(ground, $('action'), $('grove'));
+  const Forest = browserForest(ground, $('action'), $('grove'), $('nest'));
   const saveKey = (mode) => 'thornkeep.records.v1' + (mode === normal ? '' : '.' + mode.name);
   const scores = new Map();
   let saved = true;
@@ -267,7 +266,7 @@
     }
   };
   ground.onpointermove = (e) => {
-    const id = Forest.pick(e);
+    const id = Forest.pick(e, run.map);
     const t = run.plants.get(id),
       door = run.map.entrances.indexOf(id);
     const plan = run.phase === 'plan';
@@ -276,7 +275,7 @@
       tip = towers[t.type].name + (t.type ? ' · Level ' + (t.level + 1) : '') + '\n' + describe(t).join('\n');
     else if (door !== -1)
       tip = 'Entrance ' + String.fromCharCode(65 + door) + ' · ' + (run.paths[door].length - 1) + ' steps';
-    else if (id === gate) tip = 'The nest · ' + run.hp + '% health';
+    else if (id === run.map.gate) tip = 'The nest · ' + run.hp + '% health';
     else if (plan && run.previews.has(id)) {
       if (!run.previews.get(id)) {
         const letters = run.blocked
@@ -317,7 +316,7 @@
     paint();
   };
   ground.onclick = (e) => {
-    const id = Forest.pick(e);
+    const id = Forest.pick(e, run.map);
     tooltip('');
     if (run.plants.has(id)) {
       inspect(selected === id ? -1 : id);
@@ -747,10 +746,11 @@
     }
     Forest.frame(run, now / 1000, animationTime);
   }
-  $('grove').addEventListener('load', () => {
-    paint();
-    if ($('preview')) Forest.preview($('preview'), maps[Number($('preview').dataset.preview)]);
-  });
+  for (const image of [$('grove'), $('nest')])
+    image.addEventListener('load', () => {
+      paint();
+      if ($('preview')) Forest.preview($('preview'), maps[Number($('preview').dataset.preview)]);
+    });
   const initial = Updates.initialRun();
   if (Number.isInteger(initial?.mapId) && maps[initial.mapId] && unlocked(initial.mapId))
     load(initial.mapId, difficultyNamed(initial.difficulty));

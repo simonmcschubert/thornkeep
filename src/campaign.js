@@ -1,37 +1,29 @@
 // Both the game and its tests use this campaign. No network or module loader required.
 const Campaign = (() => {
-  const width = 19,
-    height = 12;
-  const cell = (x, y) => x + width * y;
-  const x = (id) => id % width;
-  const y = (id) => Math.floor(id / width);
-  const gate = cell(18, 1);
-  // The cutouts follow the roots, the water and the moth's wings.
-  const contour = [
-    [4, 14],
-    [2, 18],
-    [2, 18],
-    [1, 18],
-    [1, 18],
-    [1, 18],
-    [1, 18],
-    [1, 18],
-    [1, 18],
-    [2, 17],
-    [0, 16],
-    [1, 15],
-  ];
+  const width = 18,
+    height = 11;
+  // The forest margins fit two steps on each side and one above and below.
+  // Off-board trails run straight to the edge, never along it.
+  const left = -2,
+    right = width + 1;
+  const stride = width + 4;
+  const cell = (x, y) => x + 2 + stride * (y + 1);
+  const x = (id) => (id % stride) - 2;
+  const y = (id) => Math.floor(id / stride) - 1;
+  const edgeTile = (id) =>
+    cell(Math.max(0, Math.min(width - 1, x(id))), Math.max(0, Math.min(height - 1, y(id))));
   const flatten = (rows, fn) => [].concat(...rows.map(fn));
-  const field = flatten(contour, ([l, r], row) =>
-    Array.from({ length: r - l + 1 }, (_, i) => cell(l + i, row))
-  );
-  const neighbors = Array.from({ length: width * height }, (_, i) =>
-    [i + 1, i - width, i - 1, i + width].filter(
-      (n) => field.includes(n) && Math.abs(x(i) - x(n)) + Math.abs(y(i) - y(n)) === 1
-    )
-  );
+  const field = Array.from({ length: width * height }, (_, i) => cell(i % width, Math.floor(i / width)));
+  const neighbors = Array.from({ length: stride * (height + 2) }, (_, i) => {
+    if (y(i) === -1) return [i + stride];
+    if (y(i) === height) return [i - stride];
+    if (x(i) === left) return [i + 1];
+    if (x(i) === right) return [i - 1];
+    if (x(i) === -1 || x(i) === width) return [i - 1, i + 1];
+    return [i + 1, i - stride, i - 1, i + stride];
+  });
   // Beacons reach diagonally. Enemy routes still use only the four edges.
-  const surrounding = Array.from({ length: width * height }, (_, i) =>
+  const surrounding = neighbors.map((_, i) =>
     field.filter((n) => Math.max(Math.abs(x(i) - x(n)), Math.abs(y(i) - y(n))) === 1)
   );
 
@@ -150,16 +142,19 @@ const Campaign = (() => {
   };
 
   // A line of water or fallen stones is a natural anchor for a turn.
-  function map(name, title, forms, doors, rocks, pools, order, finale, tint) {
+  function map(name, title, forms, doors, nest, rocks, pools, order, finale, tint) {
     const line = (groups) =>
       flatten(groups, ([c, r, n = 1, dy = 0]) =>
         Array.from({ length: n }, (_, i) => cell(c + (dy ? 0 : i), r + dy * i))
       );
-    const entrances = [cell(0, 10), ...doors.map(([c, r]) => cell(c, r))];
+    const entrances = doors.map(([c, r]) => cell(c, r));
+    const gate = cell(...nest);
+    const trails = [...entrances, gate]
+      .filter((id) => x(id) === left || x(id) === right)
+      .map((id) => neighbors[id][0]);
     const stone = line(rocks),
       water = line(pools);
-    const open = field.filter((i) => !stone.includes(i) && !water.includes(i));
-    const build = open.filter((i) => !entrances.includes(i) && i !== gate);
+    const build = field.filter((i) => !stone.includes(i) && !water.includes(i));
     return {
       name,
       title,
@@ -167,7 +162,8 @@ const Campaign = (() => {
       entrances,
       stone,
       water,
-      open,
+      gate,
+      open: [...build, ...entrances, gate, ...trails],
       build,
       order: order.split(' '),
       finale,
@@ -179,7 +175,8 @@ const Campaign = (() => {
       'First Hollow',
       'The iron procession',
       3,
-      [],
+      [[left, 9]],
+      [right, 1],
       [
         [3, 3, 2],
         [8, 4, 3, 1],
@@ -197,7 +194,8 @@ const Campaign = (() => {
       'Glasswater',
       'A white tide',
       5,
-      [],
+      [[right, 1]],
+      [left, 9],
       [
         [3, 7, 3],
         [8, 5, 4],
@@ -217,7 +215,11 @@ const Campaign = (() => {
       'Split Root',
       'The twin hunt',
       7,
-      [[1, 3]],
+      [
+        [left, 8],
+        [3, -1],
+      ],
+      [right, 4],
       [
         [5, 3, 3, 1],
         [6, 9, 2],
@@ -237,7 +239,11 @@ const Campaign = (() => {
       'Emberfen',
       'The crown eater',
       8,
-      [[9, 11]],
+      [
+        [right, 9],
+        [12, -1],
+      ],
+      [left, 3],
       [
         [3, 6, 3],
         [7, 4, 3, 1],
@@ -258,9 +264,11 @@ const Campaign = (() => {
       'The long night',
       8,
       [
-        [2, 2],
-        [18, 6],
+        [right, 2],
+        [12, height],
+        [left, 2],
       ],
+      [left, 8],
       [
         [5, 5, 2, 1],
         [10, 8, 2],
@@ -283,9 +291,11 @@ const Campaign = (() => {
       'The eclipse',
       8,
       [
-        [7, 0],
-        [10, 11],
+        [left, 10],
+        [4, -1],
+        [8, height],
       ],
+      [right, 6],
       [
         [5, 3, 2, 1],
         [8, 8, 3],
@@ -402,9 +412,9 @@ const Campaign = (() => {
     width,
     height,
     cell,
+    edgeTile,
     x,
     y,
-    gate,
     neighbors,
     surrounding,
     maps,

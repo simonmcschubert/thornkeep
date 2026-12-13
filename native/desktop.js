@@ -12,7 +12,6 @@
     describe,
     upgradeLabel,
     step,
-    gate,
     cell,
     difficulties,
     normal,
@@ -262,7 +261,7 @@
       .slice()
       .reverse()
       .find((a) => inside(a.x, a.y, a.w, a.h));
-    const at = hit || panel || home ? -1 : forest.pick(px, py - (height - 941) / 2);
+    const at = hit || panel || home ? -1 : forest.pick(px, py - (height - 941) / 2, run.map);
     const form = hit?.form || 0;
     if (at !== hover || form !== previewForm) {
       hover = at;
@@ -762,7 +761,7 @@
     if (door >= 0)
       message =
         'Entrance ' + String.fromCharCode(65 + door) + '   ·   ' + (run.paths[door].length - 1) + ' steps';
-    if (hover === gate) message = 'Nest   ·   ' + run.hp + '% health';
+    if (hover === run.map.gate) message = 'Nest   ·   ' + run.hp + '% health';
     if (run.phase === 'plan' && run.previews.has(hover)) {
       const paths = run.previews.get(hover);
       if (!paths) message = 'Keep a path open from every entrance';
@@ -825,7 +824,8 @@
   }
   function check() {
     const id = cell(10, 4);
-    pointer(874, 383 + (height - 941) / 2, true);
+    const [px, py] = forest.center(id);
+    pointer(px, py + (height - 941) / 2, true);
     if (!run.plants.has(id) || run.gold !== 40) throw Error('Planting failed');
     select(id);
     buy(1);
@@ -839,6 +839,7 @@
     show('forecast');
   }
   return {
+    atMenu: () => home,
     load: (id, name) => load(id, difficultyNamed(name)),
     frame,
     key,
