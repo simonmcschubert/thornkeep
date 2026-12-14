@@ -14,7 +14,9 @@ chmod +x ~/Downloads/Thornkeep-linux-x86_64
 ~/Downloads/Thornkeep-linux-x86_64 --install
 ```
 
-Open **Thornkeep** from the app launcher or run the executable directly. The main menu offers **Campaign**, **Custom Game**, **Settings**, **Help** and **Quit game**. Settings includes sound, fullscreen and updates. The game pauses when its window loses focus.
+Open **Thornkeep** from the app launcher or run the executable directly. The main menu offers **Campaign**, **Custom Game**, **Settings**, **Help** and **Quit game**. Settings includes landscape, sound, fullscreen and updates. The game pauses when its window loses focus.
+
+Choose **Settings → Landscape** or press **L** to cycle through Terrace, Moonveil (the default) and Eclipse. You can switch during a wave without changing the map or interrupting the battle. The game remembers your choice on this device. Existing saved landscapes take precedence over the default.
 
 The launcher uses `~/.local/share/thornkeep/Thornkeep`. Scores, unlocks, sound and the update channel live in `~/.config/Thornkeep/Thornkeep.conf`. Both respect your XDG directories. A live run ends when you close the game. The Linux app starts with its own records, separate from the earlier browser version.
 
@@ -99,7 +101,8 @@ Watch the dock icons light up when a mutation triggers. Press **V** to pause and
 
 - Each clearing has an 18 × 11 grid. The burrows and nest sit outside it in different places on each map. Follow the gold arrows and keep the gold-outlined edge squares open.
 - Hover over a square to preview the new route. A red cross means you cannot plant there.
-- Point at a free square and press **E** to plant a Bud for 10 gold. **R** opens the form grid. Press **1** to preview Guard and **1** again to buy it. Press **R** and choose **A** for Volley or **B** for Heavy. That uses the starting 50 gold in First Hollow.
+- Point at a free square and press **E** to plant a Bud for 10 gold. **R** opens the form grid. Hover over a form to see it on the tile. With the keyboard, press **1** to preview Guard and **1** again to buy it. Press **R** and choose **A** for Volley or **B** for Heavy. That uses the starting 50 gold in First Hollow.
+- Each upgrade adds a gold diamond at the roots. Previewing a form leaves your current plant fighting until you confirm.
 - Point at a tower to act on it. Press **E** or click the tower to pin it in the top strip. The range and upgrades stay on that tower even if the pointer moves. Select another tower to switch, or press **Esc** to release it. **D** compares the current and next levels.
 - You can plant, specialize and upgrade during combat or pause. Enemies reroute immediately. Keep the squares they are crossing clear and leave every enemy and entrance a path to the nest.
 - Mouse controls still work. Click an empty square to plant, or a tower to inspect it. With the strip open, the first click on an empty square dismisses it. Right-click also dismisses it.
@@ -238,6 +241,6 @@ Run `node --test` from the repository root with Node.js 22 for gameplay, interfa
 - [Simulation](src/game.js) steps at 30 ticks per game second. Reverse flood fill supplies routes for planning and combat. Building during a wave reroutes affected enemies from their current positions.
 - [Statistics](src/statistics.js) records each placement’s contribution and prepares the same comparisons for both clients.
 - [Controls](src/controls.js) handles tower selection and form shortcuts in both clients.
-- [Forest](src/forest.js) draws the clearing, grid and moving units. The WebP backgrounds and sprites in [assets](assets) are original images generated for Thornkeep with OpenAI ImageGen.
+- [Forest](src/forest.js) draws the clearing, grid and moving units. Both clients interpolate between simulation ticks and read pre-rendered poses from the same [animation sheet](assets/README.md). Linux decodes the three landscapes at startup, caches the board and reuses a copy at the display resolution when it stays unchanged. The browser refreshes foliage and lighting at 20 Hz on a separate canvas while combat follows the display.
 - [Linux](native/main.cpp) handles window events, storage, sound, installation and [updates](native/update.sh). The Qt scripting engine runs the [interface](native/desktop.js) and shared game logic. [QPainter](native/brush.h) renders the scene directly.
 - The previous browser client remains buildable from source with `node build.mjs` for existing players.

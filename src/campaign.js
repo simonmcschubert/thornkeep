@@ -28,7 +28,7 @@ const Campaign = ((enemy, clearings) => {
     field.filter((n) => Math.max(Math.abs(x(i) - x(n)), Math.abs(y(i) - y(n))) === 1)
   );
 
-  // Slots 9–15 in grove.webp are terrain and enemies. The second sheet starts at 16.
+  // The plants occupy the first thirteen slots of the botanical sheet.
   const towers = [
     ['Bud', 10, 'Hits the enemy closest to the eggs. Choose a permanent form or keep this small bud.'],
     ['Guard', 20, 'Fires at the leader. Each kill earns a shot at the next enemy until the chain ends.'],
@@ -71,27 +71,23 @@ const Campaign = ((enemy, clearings) => {
       'Reaper',
       20,
       'Targets the enemy with the least health. Wounded enemies take extra damage at half health or less.',
-      16,
     ],
     [
       'Thunder',
       30,
       'Strikes the leader. Lightning jumps to the nearest unhit enemy, even across lanes or beyond reach.',
-      17,
     ],
     [
       'Flytrap',
       30,
       'Swallows one Cinder mite or Pale runner whole, then digests it. Ignores larger enemies.',
-      18,
     ],
     [
       'Hawkeye',
       30,
       'Targets the farthest enemy on the map. Every tile of distance adds damage. Try a distant corner.',
-      19,
     ],
-  ].map(([name, cost, info, sprite], id) => ({ name, cost, info, id, sprite: sprite ?? id }));
+  ].map(([name, cost, info], id) => ({ name, cost, info, id, sprite: id }));
 
   const upgradeCosts = [20, 30, 40, 60];
   // The first branch keeps the original specialization. Both cost the same.

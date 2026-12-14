@@ -31,8 +31,18 @@
   const panel = $('panel'),
     card = $('inspector'),
     ground = $('ground');
-  const sheets = { grove: $('grove'), towers: $('towers'), enemies: $('enemies'), bosses: $('bosses'), spirits: $('spirits'), mutations: $('mutations') };
-  const Forest = browserForest(ground, $('action'), sheets, $('nest'));
+  const sheets = {
+    bosses: $('bosses'),
+    spirits: $('spirits'),
+    mutations: $('mutations'),
+    court: $('court-art'),
+    botany: $('botany'),
+    magic: $('magic'),
+    motion: $('motion'),
+    turns: $('turns'),
+    ruins: $('ruins'),
+  };
+  const Forest = browserForest(ground, $('action'), sheets, $('nest'), $('air'));
   const { basic, modes, pages, Progress, Selection, byId } = CampaignModes;
   const saveKey = (id, difficulty) =>
     'thornkeep.records.v1' + (id === basic.id ? '' : '.' + id) + (difficulty === normal ? '' : '.' + difficulty.name);
@@ -66,8 +76,11 @@
     audio;
   let last = performance.now(),
     lastNote = 0;
-  for (const [name, image] of Object.entries(sheets))
-    document.documentElement.style.setProperty('--' + name, 'url("' + image.src + '")');
+  for (const name of ['botany', 'motion', 'mutations', 'spirits', 'bosses'])
+    document.documentElement.style.setProperty('--' + name, 'url("' + sheets[name].src + '")');
+
+  for (const name of ['frieze', 'wings', 'action', 'jade', 'corner', 'flourish', 'hint', 'treasury'])
+    document.documentElement.style.setProperty('--' + name, 'url("' + $(name + '-art').src + '")');
 
   // A quiet set of plucked tones. Audio starts only after a gesture.
   function chime(hz, length = 0.24, gain = 0.042) {
@@ -123,6 +136,8 @@
   function wallet() {
     $('gold').textContent = run.gold;
     $('health').textContent = run.healthLabel;
+    $('health').classList.toggle('compact', run.healthLabel.length > 5);
+    $('gold').classList.toggle('compact', run.gold > 9999);
     $('health').parentNode.classList.toggle('danger', run.hp <= run.maxHp * 0.35);
     for (const b of card.querySelectorAll('[data-buy]')) {
       b.disabled = run.price(controls.selected, Number(b.dataset.buy)) > run.gold;
@@ -136,11 +151,16 @@
       bonus.innerHTML = haste ? '<br>Attack speed ' + (haste > 0 ? '+' : '') + percent(haste) : '';
     }
   }
+  function waveTrack() {
+    $('wave-track').style.setProperty('--sent', (100 * run.spawned) / run.wave.wave.length + '%');
+  }
   function hud() {
     const planning = run.phase === 'plan',
       paused = run.phase === 'pause';
     $('planning').hidden = !planning;
     $('paused').hidden = !paused;
+    $('wave-track').hidden = run.phase !== 'fight';
+    if (run.phase === 'fight') waveTrack();
     $('hint').hidden = !!controls.tower || !(planning || run.active);
     const p = run.planner;
     const recap = planning && !p.mode && run.garden?.recap.length;
@@ -166,6 +186,7 @@
     }
     $('wave').textContent = pad(run.waveIndex + 1);
     $('wave-total').textContent = ' / ' + run.map.waves.length;
+    $('forecast').classList.toggle('compact', run.map.waves.length > 99);
     $('undo').hidden = !planning || !run.history.length;
     const g = run.garden;
     $('garden').hidden = !g;
@@ -178,6 +199,7 @@
     if (planning) $('incoming').innerHTML = stacks(run.wave);
     $('auto').textContent = (run.autoStart ? 'Auto on' : 'Auto off') + '  A';
     $('auto').setAttribute('aria-pressed', run.autoStart);
+    $('start').classList.toggle('fighting', run.phase === 'fight');
     $('start').innerHTML =
       icon(run.phase === 'fight' ? 'stop' : 'go') + '<strong>' + run.waveAction + '</strong><kbd>Space</kbd>';
     wallet();
@@ -229,6 +251,7 @@
     } else {
       const t = towers[id];
       preview.innerHTML =
+        token(t.sprite) +
         '<strong>' +
         t.name +
         ' · ' +
@@ -530,12 +553,12 @@
       return;
     }
     if (run.start()) {
+      accumulator = 0;
       notify('');
       chime(330, 0.55);
       chime(494, 0.7, 0.021);
     } else run.pause();
     last = performance.now();
-    accumulator = 0;
     hud();
     paint();
   }
@@ -555,11 +578,36 @@
     if ($('audio')) $('audio').textContent = sound ? 'Sound on' : 'Sound off';
   }
   const soundKey = 'thornkeep.sound';
+  const landscapeKey = 'thornkeep.landscape';
+  function chooseLandscape(id, save = true) {
+    Forest.setLandscape(id);
+    document.body.style.setProperty('--canopy', 'url("' + $(Forest.landscape.id).src + '")');
+    for (const item of landscapes) $(item.id).hidden = item !== Forest.landscape;
+    for (const button of panel.querySelectorAll('[data-landscape]'))
+      button.setAttribute('aria-pressed', String(button.dataset.landscape === Forest.landscape.id));
+    paint();
+    if (save) {
+      try {
+        localStorage.setItem(landscapeKey, Forest.landscape.id);
+      } catch {
+        // Keep the landscape for this session when storage is disabled.
+      }
+    }
+  }
   try {
     sound = localStorage.getItem(soundKey) !== 'off';
+    chooseLandscape(localStorage.getItem(landscapeKey), false);
   } catch {
-    // Audio still works without browser storage.
+    // Both settings work without browser storage.
+    chooseLandscape(Forest.landscape.id, false);
   }
+  // Give the browser a chance to decode hidden paintings before a mid-wave switch.
+  window.addEventListener('load', () => {
+    for (const { id } of landscapes) {
+      const image = $(id);
+      if (image.hidden) image.decode().catch(() => {}); // The browser can retry when shown.
+    }
+  });
   function toggleSound() {
     sound = !sound;
     soundLabel();
@@ -839,6 +887,17 @@
     });
     $('audio').onclick = toggleSound;
     $('display').onclick = toggleFullscreen;
+    for (const item of landscapes) {
+      const button = document.createElement('button');
+      button.dataset.landscape = item.id;
+      button.setAttribute('aria-pressed', String(item === Forest.landscape));
+      const image = new Image();
+      image.alt = '';
+      image.src = $(item.id).src;
+      button.append(image, item.name);
+      button.onclick = () => chooseLandscape(item.id);
+      $('landscapes').append(button);
+    }
     soundLabel();
   };
   $('guide').onclick = () =>
@@ -855,7 +914,7 @@
         '</p><p>Defeats pay immediately. Survivors hurt the nest and pay at wave end. Finish 20 waves in Campaign to unlock the next map. Custom games have separate rules. Losing all nest health ends the run.</p><hr>' +
         '<p>D Details · X Sell · V Garden · A Auto · T Statistics</p><p>Tab changes sections. Use the arrows and Enter to choose.</p>' +
         '<p><kbd>Space</kbd> Start / pause &nbsp; <kbd>1</kbd> <kbd>2</kbd> <kbd>4</kbd> Speed &nbsp; <kbd>Z</kbd> Undo</p>' +
-        '<p><kbd>W</kbd> Waves &nbsp; <kbd>M</kbd> Sound &nbsp; <kbd>F</kbd> Fullscreen &nbsp; <kbd>Esc</kbd> Close</p>'
+        '<p><kbd>W</kbd> Waves &nbsp; <kbd>M</kbd> Sound &nbsp; <kbd>L</kbd> Landscape &nbsp; <kbd>F</kbd> Fullscreen &nbsp; <kbd>Esc</kbd> Close</p>'
     );
   $('forecast').onclick = () => {
     const list = run.map.waves
@@ -1120,8 +1179,9 @@
       (b) => b.getClientRects().length
     );
     const group = (b) =>
-      b.closest('.presets, .row, .maps, .modes, .actions, .channels, .tower-options, .performance, label') ||
-      (b.matches('summary, [data-pick]') ? panel : b);
+      b.closest(
+        '.presets, .row, .maps, .modes, .actions, .channels, #landscapes, .tower-options, .performance, label'
+      ) || (b.matches('summary, [data-pick]') ? panel : b);
     const sections = [...new Set(items.map(group))];
     const current = group(e.target);
     if (key === 'tab') {
@@ -1152,6 +1212,7 @@
       if (!panel.open || $('review-run') || panel.querySelector('[data-pick], details.current'))
         return statistics();
     }
+    if (key === 'l' && (!panel.open || $('landscapes'))) return chooseLandscape(Forest.nextLandscape());
     if (panel.open) return navigatePanel(e, key);
     if (key === 'enter' && e.target.matches('[data-back]')) return;
     if (
@@ -1226,6 +1287,7 @@
     if (run.phase === 'pause') animationTime = 0;
     if (run.phase === 'fight') {
       const gold = run.gold,
+        sent = run.spawned,
         hp = run.hp;
       animationTime = dt * speed;
       accumulator += animationTime;
@@ -1236,6 +1298,7 @@
       if (run.phase !== 'fight') endWave();
       else {
         if (gold !== run.gold || hp !== run.hp) wallet();
+        if (sent !== run.spawned) waveTrack();
         if (hover >= 0 && pointer && !controls.tower && run.placement(hover)?.error !== hoverError)
           ground.onpointermove(pointer);
       }
@@ -1249,10 +1312,11 @@
       run.garden.picks.forEach((card, i) => icons[i]?.classList.toggle('lit',
         run.elapsed - run.garden.scores[card.id].pulse < 0.6));
     }
-    Forest.frame(run, now / 1000, animationTime);
+    Forest.frame(run, now / 1000, animationTime, accumulator / step);
   }
-  for (const image of [...Object.values(sheets), $('nest')])
+  for (const image of [...Object.values(sheets), $('nest'), ...landscapes.map(({ id }) => $(id))])
     image.addEventListener('load', () => {
+      Forest.invalidateTrail();
       paint();
       if ($('preview')) Forest.preview($('preview'), $('preview').map);
     });

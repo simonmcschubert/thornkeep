@@ -311,6 +311,7 @@ const Thornkeep = ((data, Garden, Planning, Reports, Effects, modes) => {
       const e = Object.assign(position(path[0]), spec, {
         life: spec.hp,
         path,
+        facing: parent ? parent.facing : path[1] - path[0],
         walked: 0,
         left: path.length - 1,
         age: 0,
@@ -401,6 +402,7 @@ const Thornkeep = ((data, Garden, Planning, Reports, Effects, modes) => {
         multiplier *= 0.2;
       }
       e.life -= amount * multiplier;
+      if (e.life < before) e.hit = 0.12;
       let removed = before - Math.max(0, e.life);
       // Cashing in another tower's poison remains a single hit for enemy phases.
       if (poison) {
@@ -609,6 +611,12 @@ const Thornkeep = ((data, Garden, Planning, Reports, Effects, modes) => {
     }
     move(e, dt) {
       if (e.life <= 0) return;
+      // Interpolate the last two completed poses without predicting through
+      // a turn, speed change or live reroute. Combat still uses x/y directly.
+      e.prevX = e.x;
+      e.prevY = e.y;
+      e.prevTraveled = e.traveled;
+      if (e.hit > 0) e.hit -= dt;
       e.age += dt;
       if (e.poisonTime > 0) {
         this.strike(e, e.venom * Math.min(dt, e.poisonTime), 5, e.poisonRecord);
@@ -659,7 +667,7 @@ const Thornkeep = ((data, Garden, Planning, Reports, Effects, modes) => {
         enemy.arrive(this, e, i, bend);
       }
       if (e.key === 'F' && !e.hatched && e.traveled >= e.left) enemy.hatch(this, e);
-      if (x(a) !== x(b)) e.facing = Math.sign(x(b) - x(a)) * (advance < 0 ? -1 : 1);
+      e.facing = (b - a) * (advance < 0 ? -1 : 1);
     }
     tick() {
       if (this.phase !== 'fight') return;

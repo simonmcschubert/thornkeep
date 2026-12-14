@@ -27,18 +27,6 @@
   <body>
     <svg width="0" height="0" aria-hidden="true" style="position: absolute">
       <defs>
-        <symbol id="wing" viewBox="0 0 64 48">
-          <path
-            d="M32 17Q21 2 2 8q2 13 14 17c-6 10-1 16 6 19l-1-8c8-1 10-10 11-15 1 5 3 14 11 15l-1 8c7-3 12-9 6-19Q60 21 62 8 43 2 32 17Z"
-            fill="currentColor"
-            fill-opacity=".09"
-          />
-          <path
-            d="M26 4q6 3 6 15t-1 13M38 4q-6 3-6 15t1 13M5 10l23 10-12 5m43-15L36 20l12 5M21 36l7-12m15 12-7-12"
-          />
-          <circle cx="17" cy="14" r="2" />
-          <circle cx="47" cy="14" r="2" />
-        </symbol>
         <symbol id="menu-icon" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18" /></symbol>
         <symbol id="fast" viewBox="0 0 24 24"><path d="m3 6 6 6-6 6m10-12 6 6-6 6" /></symbol>
         <symbol id="hp-icon" viewBox="0 0 24 24">
@@ -58,28 +46,40 @@
         <symbol id="stop" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4" /></symbol>
       </defs>
     </svg>
-    <img id="grove" src="assets/grove.webp" hidden alt="" />
-    <img id="enemies" src="assets/enemies.webp" hidden alt="" />
     <img id="mutations" src="assets/mutations.webp" hidden alt="" />
     <img id="spirits" src="assets/spirits.webp" hidden alt="" />
     <img id="bosses" src="assets/boss-levels.webp" hidden alt="" />
-    <img id="towers" src="assets/towers.webp" hidden alt="" />
+    <img id="botany" src="assets/botany.webp" hidden alt="" />
+    <img id="magic" src="assets/magic.webp" hidden alt="" />
+    <img id="motion" src="assets/motion.webp" hidden alt="" />
+    <img id="turns" src="assets/turns.webp" hidden alt="" />
+    <img id="court-art" src="assets/terrain.webp" hidden alt="" />
+    <img id="frieze-art" src="assets/frieze.webp" hidden alt="" />
+    <img id="treasury-art" src="assets/treasury.webp" hidden alt="" />
+    <img id="hint-art" src="assets/hint.webp" hidden alt="" />
+    <img id="wings-art" src="assets/wings.webp" hidden alt="" />
+    <img id="action-art" src="assets/action.webp" hidden alt="" />
+    <img id="jade-art" src="assets/jade.webp" hidden alt="" />
+    <img id="flourish-art" src="assets/flourish.webp" hidden alt="" />
+    <img id="corner-art" src="assets/corner.webp" hidden alt="" />
+    <img id="ruins" src="assets/relics.webp" hidden alt="" />
     <img id="nest" src="assets/nest.webp" hidden alt="" />
     <main class="home">
       <div id="clearing">
-        <img src="assets/clearing.webp" alt="" draggable="false" />
-        <img id="field" src="assets/field.webp" alt="" draggable="false" />
+        <img id="terrace" src="assets/terrace.webp" alt="" draggable="false" hidden />
+        <img id="moonveil" src="assets/moonveil-garden.webp" alt="" draggable="false" />
+        <img id="eclipse" src="assets/eclipse.webp" alt="" draggable="false" hidden />
         <canvas
           id="ground"
           width="1672"
           height="941"
           aria-label="Thornkeep clearing. Select an open square to plant, or a tower to improve it."
         ></canvas>
+        <canvas id="air" width="1254" height="706" aria-hidden="true"></canvas>
         <canvas id="action" width="1672" height="941" aria-hidden="true"></canvas>
       </div>
       <nav id="menu" aria-label="Main menu">
-        <svg aria-hidden="true"><use href="#wing" /></svg>
-        <h1>Thornkeep</h1>
+        <h1><img src="assets/wordmark.webp" alt="Thornkeep" /></h1>
         <small id="subtitle">The Last Moth</small>
         <button id="return" hidden>Back to game</button>
         <button id="again" hidden>Restart</button>
@@ -94,8 +94,10 @@
           <strong>Bud · 10 gold</strong>
           <kbd>E</kbd> Plant / select <kbd>R</kbd> Grow <kbd>?</kbd> Help
         </span>
-        <button id="blueprint" title="Draw a blueprint (P)">Blueprint</button>
-        <button id="heat" title="Placement heatmap (H)">Heatmap</button>
+        <span id="map-tools">
+          <button id="blueprint" title="Draw a blueprint (P)">Blueprint</button>
+          <button id="heat" title="Placement heatmap (H)">Heatmap</button>
+        </span>
         <span id="draft" hidden></span>
         <button id="clear-plan" hidden>Clear</button>
         <button id="build-plan" hidden>Build</button>
@@ -124,16 +126,17 @@
               <svg><use href="#undo-icon" /></svg><span>Undo Z</span>
             </button>
           </div>
+          <span id="wave-track" hidden aria-hidden="true"></span>
           <small id="paused" hidden>Paused</small>
+          <button id="garden" hidden>Garden V</button>
         </div>
-        <button id="garden" hidden>Garden V</button>
         <button id="statistics" title="Tower statistics (T)">Stats <kbd>T</kbd></button>
         <div class="wallet">
           <div class="nest" title="Nest health">
-            <svg><use href="#hp-icon" /></svg><span id="health"></span>
+            <span id="health"></span>
           </div>
           <div class="money" title="Gold">
-            <svg><use href="#coin" /></svg><span id="gold"></span>
+            <span id="gold"></span>
           </div>
         </div>
         <button id="speed" title="Cycle speed (1, 2, 4)">
