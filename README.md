@@ -203,7 +203,7 @@ make -j2
 
 For a stable release, pass the version to qmake6, for example `qmake6 ../native/Thornkeep.pro REVISION=v0.2.0`. Publish the tested binary as `Thornkeep-linux-x86_64` on the matching GitHub release.
 
-Run `bash test/linux.sh build/Thornkeep` from the repository root to test desktop installation, offline launch and update verification in an isolated home directory.
+Run `bash test/linux.sh build/Thornkeep` from the repository root to test desktop installation, offline launch and update verification in an isolated home directory. With Cage and wtype installed, append `--wayland` to test an in-game update and restart in a headless Wayland session.
 
 Run `node --test` from the repository root with Node.js 22 for gameplay, interface, update and balance tests. The campaign tests include complete solutions.
 
