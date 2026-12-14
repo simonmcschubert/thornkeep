@@ -12,6 +12,7 @@
     <script defer src="src/garden.js"></script>
     <script defer src="src/game.js"></script>
     <script defer src="src/custom.js"></script>
+    <script defer src="src/controls.js"></script>
     <script defer src="src/forest.js"></script>
     <script defer src="src/canvas.js"></script>
     <script defer src="src/play.js"></script>
@@ -48,7 +49,6 @@
         <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" /></symbol>
         <symbol id="go" viewBox="0 0 24 24"><path d="M6 4v16l14-8Z" fill="currentColor" /></symbol>
         <symbol id="stop" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4" /></symbol>
-        <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
       </defs>
     </svg>
     <img id="grove" src="assets/grove.webp" hidden alt="" />
@@ -77,26 +77,31 @@
         <button id="preferences-menu">Settings</button>
         <button id="guide">Help</button>
       </nav>
-      <header id="planning" hidden>
-        <span id="incoming"></span>
-        <span id="hint"></span>
-        <button id="undo" title="Undo (Z)" hidden>
-          <svg><use href="#undo-icon" /></svg><span>Undo</span>
-        </button>
-        <button id="garden" hidden>Garden</button>
+      <header id="hint" hidden>
+        <strong>Bud · 10 gold</strong>
+        <kbd>E</kbd> Plant / select <kbd>R</kbd> Grow <kbd>?</kbd> Help
       </header>
-      <small id="paused" hidden>Paused</small>
       <div id="notice" role="status" hidden></div>
       <div id="tooltip" hidden></div>
       <section id="inspector" hidden aria-label="Tower details"></section>
       <footer>
         <button id="home" title="Menu (Esc)" aria-label="Menu">
-          <svg><use href="#menu-icon" /></svg><span>Menu</span>
+          <svg><use href="#menu-icon" /></svg><span>Menu</span><kbd>Esc</kbd>
         </button>
         <button id="forecast" title="Inspect waves (W)">
           <span class="wave">Wave <b id="wave">01</b><em id="wave-total"></em></span>
-          <svg class="chevron"><use href="#down" /></svg>
+          <kbd>W</kbd>
         </button>
+        <div class="wave-tools">
+          <div id="planning" hidden>
+            <span id="incoming"></span>
+            <button id="undo" title="Undo (Z)" hidden>
+              <svg><use href="#undo-icon" /></svg><span>Undo Z</span>
+            </button>
+            <button id="garden" hidden>Garden V</button>
+          </div>
+          <small id="paused" hidden>Paused</small>
+        </div>
         <div class="wallet">
           <div class="nest" title="Nest health">
             <svg><use href="#hp-icon" /></svg><span id="health"></span>

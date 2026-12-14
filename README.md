@@ -92,12 +92,12 @@ The twelve mutations are Seed Trail, Crystal Skin, Spring Fever, Briar Bends, Sp
 
 - Each clearing has an 18 × 11 grid. The burrows and nest sit outside it in different places on each map. Follow the gold arrows and keep the gold-outlined edge squares open.
 - Hover over a square to preview the new route. A red cross means you cannot plant there.
-- Click to plant a bud for 10 gold. Hover over the bud and press **U**, or click it and select **Choose form**. Hover over a form to preview its reach. You can plant, specialize and upgrade during combat, even while paused. Enemies reroute immediately. Keep the squares they are crossing clear and leave every enemy and entrance a path to the nest.
-- Click a tower to see its level, next improvement and price in the top strip. **Details** compares both levels. Press **U** to upgrade the tower under the pointer. If the pointer is elsewhere, **U** upgrades the selected tower.
-- The strip stays open across waves. Click another tower to switch. Right-click or press **Esc** to close it. On an empty square, the first click closes the strip and the next click plants a bud.
-- The planning strip shows incoming enemies and the bud price. **Undo** appears after your first change. Undo as often as you like until you start the wave. Changes made during combat are permanent. Kills pay immediately. Survivors deal full nest damage and pay at wave end.
-- In Campaign, sell a tower between waves to recover 100% of its cost, including upgrades.
-- Click the wave number to inspect every wave, including resistances. Hover over an entrance to isolate its route. Choose **Menu** → **Campaign** to view the campaign.
+- Point at a free square and press **E** to plant a Bud for 10 gold. **R** opens the form grid. Press **1** to preview Guard and **1** again to buy it. Press **R** once more to reach level 2. That uses the starting 50 gold in First Hollow.
+- Point at a tower to act on it. Press **E** or click the tower to pin it in the top strip. The range and upgrades stay on that tower even if the pointer moves. Select another tower to switch, or press **Esc** to release it. **D** compares the current and next levels.
+- You can plant, specialize and upgrade during combat or pause. Enemies reroute immediately. Keep the squares they are crossing clear and leave every enemy and entrance a path to the nest.
+- Mouse controls still work. Click an empty square to plant, or a tower to inspect it. With the strip open, the first click on an empty square dismisses it. Right-click also dismisses it.
+- The bottom dock shows incoming enemies, gold, health and wave controls. **Z** undoes a planning change. You can undo repeatedly until the wave starts. Changes during combat are permanent. Kills pay immediately. Survivors deal full nest damage and pay at wave end.
+- Press **X** to sell between waves. Campaign refunds the full cost including upgrades. **W** opens the wave forecast, including resistances. Hover over an entrance to isolate its route.
 
 ## Choosing a defense
 
@@ -120,17 +120,28 @@ Specializing a bud gives it a level 1 skill. Levels 2 and 4 focus on basic stats
 
 | Key | Action |
 | --- | --- |
-| ↑, ↓, Enter | Choose a menu item or map and confirm |
-| ←, → | Change campaign difficulty or browse the wave forecast |
-| Arrow keys, Enter | Select and apply a custom option. Space starts the custom game. |
-| Space | Start, pause or resume |
+| Tab, Shift+Tab | Jump between sections in a dialog |
+| Arrows, Enter | Move within a section and confirm. In Campaign, use ↑ ↓ for maps and ← → for difficulty. |
+| E | Plant on a free square or pin the tower under the cursor |
+| R or U | Choose a Bud’s form or upgrade the pinned or hovered tower |
+| D, G, X | Toggle details, choose a graft or sell |
+| Space | Start, pause or resume. In Custom Game, start the previewed map. |
 | 1, 2, 4 | Change game speed |
-| U | Upgrade the hovered or selected tower, or open a bud’s form picker |
+| A | Toggle automatic waves |
 | Z | Undo a planning change |
 | W | Inspect waves |
+| V | Open the Garden between waves. Use 1, 2 or 3 for a mutation. |
 | M, F | Toggle sound or fullscreen |
 | ? | Open help |
-| Esc | Close the top panel or tower strip. With neither open, toggle the main menu. |
+| Esc | Back out of a picker or dialog, release a tower or toggle the menu |
+
+While choosing a form or graft, these keys take over from the board shortcuts. Press once to preview, then repeat the key or press **Enter** to confirm. Unavailable forms leave gaps so the others keep their keys.
+
+| | | | |
+| --- | --- | --- | --- |
+| **1** Guard | **2** Focus | **3** Mortar | **4** Beam |
+| **Q** Venom | **W** Frost | **E** Bloom | **R** Beacon |
+| **A** Reaper | **S** Thunder | **D** Flytrap | **F** Hawkeye |
 
 ## Development
 
@@ -154,6 +165,7 @@ Run `node --test` from the repository root with Node.js 22 for gameplay, interfa
 - [Garden](src/garden.js) defines the optional rules, graft partners, carriers, seedlings and mutation draws.
 - [Custom Game](src/custom.js) defines the presets, random clearings and custom wave schedules.
 - [Simulation](src/game.js) steps at 30 ticks per game second. Reverse flood fill supplies routes for planning and combat. Building during a wave reroutes affected enemies from their current positions.
+- [Controls](src/controls.js) handles tower selection and form shortcuts in both clients.
 - [Forest](src/forest.js) draws the clearing, grid and moving units. The WebP backgrounds and sprites in [assets](assets) are original images generated for Thornkeep with OpenAI ImageGen.
 - [Linux](native/main.cpp) handles window events, storage, sound, installation and [updates](native/update.sh). The Qt scripting engine runs the [interface](native/desktop.js) and shared game logic. [QPainter](native/brush.h) renders the scene directly.
 - The previous browser client remains buildable from source with `node build.mjs` for existing players.
