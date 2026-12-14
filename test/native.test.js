@@ -40,6 +40,7 @@ function game(height = 1115, prefs = new Map()) {
   const code = [
     'src/campaign.js',
     'src/garden.js',
+    'src/planning.js',
     'src/game.js',
     'src/custom.js',
     'src/controls.js',
@@ -243,6 +244,7 @@ test('native controls keep placement aligned, pause on blur and upgrade during c
     paint();
     label('PAUSED');
     press('Upgrade');
+    press('Volley');
     label('LEVEL 2');
     label('LEVEL 3 · SKILL UPGRADE');
     press('Details');
@@ -290,12 +292,14 @@ test('a pinned tower takes precedence over hover and U never picks a form', () =
     paint();
     key(' ');
     key('u');
+    key('a');
     label('LEVEL 2 / 5');
     label('120');
     tile(10, 4);
     label('LEVEL 1 / 5');
     key(' ');
     key('u');
+    key('a');
     label('LEVEL 2 / 5');
     label('100');
     key('escape');
@@ -329,6 +333,7 @@ test('a tower stays ready to upgrade across combat, planning and automatic wave 
   assert.deepEqual(label('Upgrade'), upgrade);
   label('Sell');
   press('Upgrade');
+  press('Volley');
   label('LEVEL 2 / 5');
   label('Start in 5s');
   paint(5);
@@ -448,7 +453,9 @@ test('a campaign win offers the next map on the same difficulty', () => {
     press(form);
     for (let i = 0; i < waves; i++) {
       key('u');
+      if (visible('Permanent')) key('a');
       key('u');
+      if (visible('Permanent')) key('a');
       key(' ');
       paint(60);
     }
@@ -571,6 +578,7 @@ test('all four new forms can be toggled, previewed, planted and upgraded in Cust
     label(skill);
     press(name);
     press('Upgrade');
+    key('a');
     label('LEVEL 3 · SKILL UPGRADE');
     key('escape');
   }
@@ -615,7 +623,10 @@ test('a custom win offers a new map with the same rules and never writes a campa
     tile(col, 2);
     press('Choose form');
     press(form);
-    for (let i = 0; i < 4; i++) press('Upgrade');
+    for (let i = 0; i < 4; i++) {
+      press('Upgrade');
+      if (!i) key('a');
+    }
     key('escape');
   }
   for (let i = 0; i < 5; i++) {
@@ -717,6 +728,7 @@ test('Wild Garden offers level-three grafts, a required draft and an in-game lis
   press('Choose form');
   press('Focus');
   press('Upgrade');
+  press('Surge');
   press('Upgrade');
   press('Graft');
   label('CHOOSE ONE FREE GRAFT');
@@ -750,7 +762,7 @@ test('Wild Garden offers level-three grafts, a required draft and an in-game lis
 });
 
 test('keyboard and pointer movement alone can win a campaign map and continue to the next', () => {
-  const { tile, key, paint, label } = game(941);
+  const { tile, key, paint, label, visible } = game(941);
   key('enter');
   key('tab');
   key('left');
@@ -768,7 +780,9 @@ test('keyboard and pointer movement alone can win a campaign map and continue to
     key(form);
     for (let i = 0; i < waves; i++) {
       key('r');
+      if (visible('Permanent')) key('a');
       key('u');
+      if (visible('Permanent')) key('a');
       key(' ');
       paint(60);
     }
@@ -838,6 +852,7 @@ test('E pins and switches, Esc releases and the range follows the upgrade target
   tile(9, 4, false);
   assert.deepEqual(rings, [[2.7 * 70, 2.7 * 57]]);
   key('r');
+  key('a');
   label('Guard');
   label('LEVEL 2 / 5');
   key('e');
@@ -850,6 +865,7 @@ test('E pins and switches, Esc releases and the range follows the upgrade target
   label('LEVEL 3 / 5');
   tile(9, 4, false);
   key('r');
+  key('a');
   label('Focus');
   label('LEVEL 2 / 5');
 });
@@ -861,7 +877,7 @@ test('Tab navigates setup sections and shortcuts reach grafts, the Garden and re
   label('Garden');
   label('200');
   tile(15, 2, false);
-  keys('e', 'r', '2', '2', 'r', 'r', 'g', 'f');
+  keys('e', 'r', '2', '2', 'r', 'a', 'r', 'g', 'f');
   label('HAWKEYE');
   keys('f', 'd');
   label('GRAFTED WITH HAWKEYE');
@@ -888,4 +904,56 @@ test('keyboard focus reaches settings and the losing screen without clicking', (
   label('The nest has fallen');
   keys('right', 'enter');
   assert.ok(app.atMenu());
+});
+
+test('blueprint gestures, heatmap keys and the level 2 picker respect planning and gold', () => {
+  const { app, tile, key, label, press, paint, visible } = game(941);
+  press('Campaign');
+  press('Start map');
+  press('Blueprint');
+  tile(10, 4);
+  app.pointer(1431, 413, false, true);
+  paint();
+  label('8 planned  ·  80 gold');
+  label('50');
+  press('Heatmap');
+  key('right');
+  tile(12, 4, false);
+  label('longest lock');
+  key('p');
+  key('b');
+  label('3 planned');
+  label('0');
+  press('Undo');
+  label('8 planned');
+  key('escape');
+  tile(10, 4);
+  key('r');
+  press('Guard');
+  key('r');
+  label('Heavy');
+  label('20');
+  key('escape');
+  label('LEVEL 1 / 5');
+  key('r');
+  key('b');
+  key('d');
+  label('HEAVY');
+  label('0');
+  key('escape');
+  key('z');
+  tile(10, 4);
+  key('r');
+  press('Volley');
+  key('d');
+  label('VOLLEY');
+  key(' ');
+  key('p');
+  assert.equal(visible('Blueprint'), false);
+  paint(60);
+  key('p');
+  label('7 planned');
+  key('w');
+  press('03');
+  label('rests, then sprints');
 });

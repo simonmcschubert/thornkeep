@@ -9,6 +9,8 @@
     describe,
     upgradeLabel,
     upgradeChange,
+    branches,
+    branchInfo,
     step,
     x,
     y,
@@ -138,6 +140,23 @@
     $('planning').hidden = !planning;
     $('paused').hidden = !paused;
     $('hint').hidden = !!controls.tower || !(planning || run.active);
+    const p = run.planner;
+    $('build-hint').hidden = !!p.mode;
+    $('blueprint').hidden = $('heat').hidden = !planning;
+    $('done').hidden = !p.mode;
+    $('blueprint').setAttribute('aria-pressed', p.mode === 'draw');
+    $('heat').setAttribute('aria-pressed', p.mode === 'heat');
+    for (const id of ['draft', 'build-plan', 'clear-plan']) $(id).hidden = p.mode !== 'draw';
+    for (const id of ['previous-form', 'heat-form', 'next-form', 'heat-key'])
+      $(id).hidden = p.mode !== 'heat';
+    if (p.mode === 'draw') {
+      $('draft').textContent = p.cells.size + ' planned · ' + p.cost + ' gold · ' + p.summary;
+      $('build-plan').textContent = 'Build ' + p.count + ' · ' + p.count * towers[0].cost + 'g';
+      $('build-plan').disabled = !p.count;
+      $('clear-plan').disabled = !p.cells.size;
+    } else if (p.mode === 'heat') {
+      $('heat-form').textContent = towers[p.type].name + (p.cells.size ? ' · planned layout' : ' · Level 1');
+    }
     $('wave').textContent = pad(run.waveIndex + 1);
     $('wave-total').textContent = ' / ' + run.map.waves.length;
     $('undo').hidden = !planning || !run.history.length;
@@ -152,6 +171,40 @@
       icon(run.phase === 'fight' ? 'stop' : 'go') + '<strong>' + run.waveAction + '</strong><kbd>Space</kbd>';
     wallet();
   }
+  function tool(mode) {
+    clearHover();
+    run.planner.open(mode);
+    controls.select(-1);
+    inspect();
+    notify(
+      mode === 'draw'
+        ? 'Drag to draw or erase. Choose Done to plant individual Buds.'
+        : mode
+          ? 'Hover a tile to estimate reach. Arrows switch towers.'
+          : ''
+    );
+  }
+  function cycle(delta) {
+    run.planner.cycle(delta);
+    hud();
+    paint();
+    if (pointer && hover >= 0) ground.onpointermove(pointer);
+  }
+  $('blueprint').onclick = () => tool('draw');
+  $('heat').onclick = () => tool('heat');
+  $('done').onclick = () => tool('');
+  $('previous-form').onclick = () => cycle(-1);
+  $('next-form').onclick = () => cycle(1);
+  $('build-plan').onclick = () => {
+    run.planner.build();
+    hud();
+    paint();
+  };
+  $('clear-plan').onclick = () => {
+    run.planner.clear();
+    hud();
+    paint();
+  };
   function previewChoice() {
     const id = controls.preview;
     const graft = !!controls.tower.type;
@@ -171,7 +224,13 @@
         ' · ' +
         controls.previewHint +
         '</strong><br>' +
-        (graft ? Garden.traits[id] : t.info + '<br>' + describe(stats(id)).join(' · '));
+        (graft
+          ? Garden.traits[id]
+          : t.info +
+            '<br>' +
+            describe(stats(id)).join(' · ') +
+            '<br>' +
+            run.planner.preview(controls.selected, Object.assign({ type: id }, stats(id))).label);
     }
   }
   function choices(t) {
@@ -196,12 +255,29 @@
         paint();
       };
   }
+  function branchChoices(t) {
+    card.innerHTML =
+      '<div class="branches"><strong>' +
+      towers[t.type].name +
+      ' · Level 2 · Permanent · ' +
+      run.price(t.id, t.type) +
+      ' gold</strong>' +
+      branches[t.type]
+        .map(
+          ([name, info], i) =>
+            `<button data-buy="${t.type}" data-key="${i ? 'b' : 'a'}"><span><strong>${i ? 'B' : 'A'} · ${name}</strong> · ${info}
+        <em>${describe(stats(t.type, 1, i + 1)).join(' · ')}</em></span></button>`
+        )
+        .join('') +
+      '<button data-back>Back</button></div>';
+  }
   function inspect() {
     tooltip('');
     const t = controls.tower;
     card.hidden = !t;
-    card.classList.toggle('picking', controls.view === 'choices');
+    card.classList.toggle('picking', controls.picking);
     if (!t) card.innerHTML = '';
+    else if (controls.view === 'branch') branchChoices(t);
     else if (controls.view === 'choices') {
       if (!card.querySelector('.picker')) choices(t);
     } else strip(t);
@@ -221,13 +297,13 @@
     const partners = run.garden?.partners(t);
     const heading = t.type ? 'Level ' + (t.level + 1) + ' / 5' : 'Basic tower';
     const change = next
-      ? `<small>${upgradeLabel(t)}</small>${upgradeChange(t)}`
+      ? `<small>${t.level ? upgradeLabel(t) : 'Level 2 · Choose path'}</small>${upgradeChange(t)}`
       : t.type
         ? 'Fully grown'
         : 'Pick a permanent form';
-    const about = t.graft
-      ? `<small>Grafted with ${towers[t.graft].name}</small>${Garden.traits[t.graft]}`
-      : `<small>${kind.name}</small>${kind.info}`;
+    const [branch, info] = branchInfo(t);
+    const about = `<small>${branch}${t.graft ? ' · Grafted with ' + towers[t.graft].name : ''}</small>${info}
+      ${t.graft ? Garden.traits[t.graft] : ''}`;
     card.innerHTML = `
       <div class="strip">
         ${token(kind.sprite)}
@@ -243,7 +319,7 @@
       <div class="info" ${controls.view === 'details' ? '' : 'hidden'}>
         <div>${about}</div>
         <div><small>Current</small>${describe(t).join('<br>')}<span data-bonus></span></div>
-        ${next ? `<div><small>${upgradeLabel(t)}</small>${describe(stats(t.type, t.level + 1)).join('<br>')}</div>` : ''}
+        ${next ? `<div><small>${upgradeLabel(t)}</small>${describe(stats(t.type, t.level + 1, t.branch)).join('<br>')}</div>` : ''}
       </div>`;
   }
   function clearHover() {
@@ -267,8 +343,33 @@
   // A dialog can cover the board and close without another move over the canvas.
   document.addEventListener('pointermove', (e) => (pointer = e));
   document.addEventListener('pointerleave', () => (pointer = null));
+  function drawPlan(id, first) {
+    const error = run.planner.draw(id, first);
+    if (error) notify(error);
+    hud();
+    paint();
+  }
+  ground.onpointerdown = (e) => {
+    if (e.button === 0 && run.planner.mode === 'draw') {
+      ground.setPointerCapture(e.pointerId);
+      drawPlan(Forest.pick(e, run.map), true);
+    }
+  };
   ground.onpointermove = (e) => {
     const id = Forest.pick(e, run.map);
+    const p = run.planner;
+    if (p.mode) {
+      ground.style.cursor = 'crosshair';
+      if (p.mode === 'heat') {
+        const info = p.heatmap().entries.get(id);
+        tooltip(!p.paths ? p.summary : info ? 'Estimate · ' + info.label : '', e);
+      }
+      if (hover === id) return;
+      hover = id;
+      if (p.mode === 'draw' && e.buttons & 1 && ground.hasPointerCapture(e.pointerId)) drawPlan(id, false);
+      else paint();
+      return;
+    }
     const previous = controls.selected;
     controls.aim(id);
     if (previous !== controls.selected) inspect();
@@ -286,6 +387,7 @@
       tip =
         towers[t.type].name +
         (t.type ? ' · Level ' + (t.level + 1) : '') +
+        (t.branch ? ' · ' + branchInfo(t)[0] : '') +
         '\n' +
         describe(t).join('\n') +
         '\n' +
@@ -334,6 +436,7 @@
     paint();
   };
   ground.onclick = (e) => {
+    if (run.planner.mode) return;
     const id = Forest.pick(e, run.map);
     tooltip('');
     controls.place(id, true);
@@ -342,6 +445,7 @@
   };
   ground.oncontextmenu = card.oncontextmenu = (e) => {
     e.preventDefault();
+    if (run.planner.mode) return tool('');
     controls.select(-1);
     inspect();
   };
@@ -712,8 +816,8 @@
     modal(
       'Thornkeep',
       'Protect the eggs',
-      '<p><strong>Shape the trail.</strong> Enemies take the shortest gold route. Hover over an outlined square to see the route a new bud would create. Press E to plant for 10 gold or pin a tower.</p>' +
-        '<p><strong>Grow your defenses.</strong> Press R or U to grow the pinned or hovered tower. Preview a form with 1234 / QWER / ASDF, then repeat the key or press Enter to confirm. Levels 3 and 5 strengthen its special skill. Towers can shoot across other towers. Right-click or press Esc to close tower details.</p>' +
+      '<p><strong>Shape the trail.</strong> Enemies take the shortest gold route. Hover over an outlined square to see the route a new bud would create. Press E to plant for 10 gold or pin a tower. P draws blueprints. H estimates placement. Switch forms with the arrow keys.</p>' +
+        '<p><strong>Grow your defenses.</strong> Press R or U to grow the pinned or hovered tower. Preview a form with 1234 / QWER / ASDF, then repeat the key or press Enter to confirm. At level 2 choose a permanent path with A or B. Levels 3 and 5 strengthen it. Towers can shoot across other towers. Right-click or press Esc to close tower details.</p>' +
         '<p><strong>Plant anytime.</strong> Build and upgrade during combat or pause. Enemies reroute immediately. Leave every enemy and entrance a path to the nest.</p>' +
         '<p><strong>Plan ahead.</strong> Auto starts the next wave after five seconds. Undo freely between waves. ' +
         (run?.selling === 0
@@ -755,6 +859,7 @@
               ' tiles/s · ' +
               p.harm +
               ' nest damage</em>' +
+              (p.phase ? '<em>' + p.phase + '</em>' : '') +
               resist +
               '</div></div>'
             );
@@ -890,9 +995,10 @@
       document.elementFromPoint(pointer.clientX, pointer.clientY) === ground
     )
       ground.onpointermove(pointer);
-    if (!atMenu() && controls.key(key, hover)) {
+    if (!atMenu() && controls.key(key.replace(/^arrow/, ''), hover)) {
       e.preventDefault();
       inspect();
+      if (run.planner.mode === 'heat' && pointer && hover >= 0) ground.onpointermove(pointer);
       return;
     }
     if (key === 'm') return toggleSound();
@@ -909,7 +1015,8 @@
       e.preventDefault();
       advance();
     } else if (key === 'escape') {
-      if (!controls.tower) showMenu(true);
+      if (run.planner.mode) tool('');
+      else if (!controls.tower) showMenu(true);
       else {
         controls.back();
         inspect();
