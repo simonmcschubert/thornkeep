@@ -194,18 +194,18 @@ test('Pierce increases damage in distance order, Barrage lands early and Spores 
   assert.equal(other.venom, venom.dot);
 });
 
-test('runner stops then sprints once, Ironhorn sheds resistance once, summons keep route and budget', () => {
+test('runner sprints then stops once, Ironhorn sheds resistance once, summons keep route and budget', () => {
   const g = new Run(5);
   g.start();
   const runner = enemy(g, 'r');
-  for (let i = 0; i < 152; i++) g.move(runner, step);
+  for (let i = 0; i < 51; i++) g.move(runner, step);
+  assert.ok(runner.dash > 0);
+  while (runner.dash > 0) g.move(runner, step);
   const stopped = runner.walked;
   for (let i = 0; i < 10; i++) g.move(runner, step);
   assert.equal(runner.walked, stopped);
-  for (let i = 0; i < 10; i++) g.move(runner, step);
-  assert.ok(runner.sprinting);
-  for (let i = 0; i < 60; i++) g.move(runner, step);
-  assert.equal(runner.sprinting, false);
+  for (let i = 0; i < 20; i++) g.move(runner, step);
+  assert.ok(runner.walked > stopped && runner.dash <= 0);
   const iron = enemy(g, 'b');
   assert.ok(iron.resist[3]);
   const speed = iron.speed;
@@ -218,7 +218,7 @@ test('runner stops then sprints once, Ironhorn sheds resistance once, summons ke
   const gold = g.gold;
   g.strike(boss, 500, 1);
   g.strike(boss, 5, 1);
-  assert.equal(g.enemies.length, 5);
+  assert.equal(g.enemies.length, 7);
   for (const child of g.enemies.slice(3)) {
     assert.equal(child.walked, boss.walked);
     assert.deepEqual(child.path, boss.path);
@@ -307,18 +307,18 @@ const mazes = [
     ],
   ],
   [
-    { D3: 2, N5: 2, D7: 3, C8: 6 },
+    { D3: 2, E3: 2, D7: 3, C8: 6 },
     [
       'D3 +D3 C2',
       '+D3',
-      'N5 B1 A4',
-      '+N5',
-      '+N5 D7',
+      'E3 B1 A4',
+      '+E3',
+      '+E3 D7',
       '+D7 K0',
       '+D7 C8 L1',
       '+C8 B3',
       '+C8 I3 G6',
-      'E3 F3 G2 B8 D0',
+      'N5 F3 G2 B8 D0',
       'E1 G1 B5 C3',
       'B4 D5 G5 A6 M2',
       'H9 I5 B6 K8',
@@ -384,8 +384,21 @@ const mazes = [
 ];
 for (const [m, [forms, orders]] of mazes.entries()) {
   test(maps[m].name + ' clears Normal with 64 Buds and four level 2 forms', () => {
-    const g = new Run(m);
+    // These builds have no poison. Health gained during movement belongs to
+    // regenerating snails, and projections carry no real health or kill credit.
+    class TrackedRun extends Run {
+      move(e, dt) {
+        const before = e.life;
+        super.move(e, dt);
+        if (e.life > before) health += e.life - before;
+      }
+    }
+    let health;
+    const g = new TrackedRun(m, (kind, e) => {
+      if (kind === 'kill') health += e.hp;
+    });
     for (const order of orders) {
+      health = 0;
       const { wave } = g.wave;
       for (const token of order.split(' ')) {
         const name = token.replace('+', '');
@@ -397,10 +410,11 @@ for (const [m, [forms, orders]] of mazes.entries()) {
       assert.equal(g.hp, 100, 'wave ' + (g.waveIndex + 1));
       const { last } = g.statistics;
       const summoned = last.reduce((n, r) => n + r.kills, 0) - wave.length;
-      const boss = wave.find((e) => e.key === 'k');
-      assert.ok(summoned === 0 || (boss && summoned === 2));
-      const health = wave.reduce((n, e) => n + e.hp, 0) + (summoned ? 2 * Math.round(boss.hp / 58) : 0);
-      assert.equal(Math.round(last.reduce((n, r) => n + r.damage, 0)), health);
+      const boss = wave.find((e) => e.boss);
+      assert.ok(
+        summoned === 0 || (boss?.key === 'k' && summoned === 4) || (boss?.key === 'F' && summoned === 24)
+      );
+      assert.equal(Math.round(last.reduce((n, r) => n + r.damage, 0)), Math.round(health));
     }
     assert.equal(g.phase, 'won');
     assert.equal(g.statistics.wave, 20);

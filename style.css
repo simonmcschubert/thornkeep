@@ -468,6 +468,9 @@ footer svg,
   background-repeat: no-repeat;
   filter: drop-shadow(0 2px 3px #0007);
 }
+.token.enemies {
+  background-image: var(--enemies);
+}
 .token.towers {
   background-image: var(--towers);
   background-size: 200% 200%;

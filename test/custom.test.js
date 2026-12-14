@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { Run, routes, edgeTile, field, maps } = require('../src/game.js');
+const { Run, routes, edgeTile, field, maps, bosses, species, baseHealth } = require('../src/game.js');
 const { Setup, restore } = require('../src/custom.js');
 
 test('custom previews always have the requested terrain and open paths to the nest', () => {
@@ -67,19 +67,24 @@ test('each preset replaces the previous rules, and randomizing and editing prese
 test('Marathon keeps campaign pacing through 20, then increases health through 200 with bounded packs', () => {
   const draft = new Setup();
   draft.preset('Marathon');
+  draft.set('seed', 7);
   const { waves } = draft.build();
   assert.equal(waves.length, 200);
   for (let i = 0; i < 20; i++) {
     assert.equal(waves[i].budget, maps[0].waves[i].budget);
-    if (i < 19) assert.equal(waves[i].wave[0].hp, maps[0].waves[i].wave[0].hp);
+    for (const e of waves[i].wave) assert.equal(e.hp, Math.round(baseHealth(i) * species[e.key].hp));
   }
   for (let i = 20; i < 200; i++) {
     assert.ok(waves[i].wave.length <= 30);
-    assert.ok(waves[i].wave[0].hp > waves[i - 20].wave[0].hp);
+    const unit = waves[i].wave[0],
+      earlier = waves[i - 20].wave[0];
+    assert.ok(unit.hp / species[unit.key].hp > earlier.hp / species[earlier.key].hp);
   }
-  const bosses = waves.filter((w) => w.wave.some((e) => e.key === 'k'));
-  assert.equal(bosses.length, 20);
-  assert.equal(bosses.at(-1), waves.at(-1));
+  const rotation = waves.flatMap((w) => w.roster.filter((p) => p.boss).map((p) => p.key));
+  assert.equal(rotation.length, 20);
+  assert.deepEqual(new Set(rotation.slice(0, 10)), new Set(bosses));
+  assert.deepEqual(rotation.slice(10), rotation.slice(0, 10));
+  assert.ok(waves.at(-1).wave.some((e) => e.boss));
 });
 
 test('boss intervals, composition, difficulty, resistances and income apply to the actual spawns', () => {
@@ -108,7 +113,7 @@ test('boss intervals, composition, difficulty, resistances and income apply to t
     const bosses = [];
     assert.equal(g.wave.wave[0].hp, 26);
     for (const [i, { wave, budget }] of g.map.waves.entries()) {
-      if (wave.some((e) => e.key === 'k')) bosses.push(i + 1);
+      if (wave.some((e) => e.boss)) bosses.push(i + 1);
       assert.equal(budget, Math.round((26 + 2 * i) * 0.75));
       assert.equal(
         wave.reduce((sum, e) => sum + e.bounty, 0),

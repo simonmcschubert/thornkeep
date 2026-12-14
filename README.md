@@ -53,7 +53,7 @@ Choose **Custom Game** for a random clearing. The preview shows the routes enemi
 
 Each preset replaces the Basic and Advanced settings and keeps your Garden rules. In **Basic**, choose a difficulty, 5, 10, 15, 20, 30, 50, 100 or 200 waves, one to four entrances, obstacle density and terrain (rocks, water or both). The first 20 waves follow campaign health and gold growth. After that, enemy health keeps climbing while the base payout stays at 64 gold per wave.
 
-In **Advanced**, set starting gold, nest health, gold income, enemy composition and resistances. Choose whether the Crown eater appears every 5 or 10 waves, only in the final wave or never. All twelve tower forms are available by default. Keep at least one enabled. Tower selling can be disabled or refund 100% (default), 70%, 50% or 25% of the total spent, rounded down to whole gold. Undo still reverses the full planning action.
+In **Advanced**, set starting gold, nest health, gold income, enemy composition and resistances. Choose a boss every 5 or 10 waves, only in the final wave or never. The map seed picks the first boss. All ten appear before any repeats. To face each once, choose 50 waves and a boss every 5. All twelve tower forms are available by default. Keep at least one enabled. Tower selling can be disabled or refund 100% (default), 70%, 50% or 25% of the total spent, rounded down to whole gold. Undo still reverses the full planning action.
 
 **Restart** repeats the same layout and enemies. Choose **Menu** → **Custom Game** to edit the rules. After a run, **New map** previews a fresh layout with the same rules.
 
@@ -122,9 +122,24 @@ Damage counts health removed after resistance, capped at remaining health. The f
 
 Gold includes the Bud, form and upgrades at wave end. For **All waves**, damage per gold divides total damage by the sum of those costs across the waves each tower played. A tower keeps its Bud history under its latest form. Sold towers remain in the totals. Replanting on the same square starts a new history.
 
-## Enemy phases
+## Enemy families
 
-Open **W** to see phase changes in the forecast. A Pale runner rests for 0.6 seconds after five seconds, then sprints 40% faster for 1.5 seconds. An Ironhorn that survives a hit at half health loses its resistances and speeds up by 30%. A Crown eater that reaches half health alive calls two mites at its current position. Each can damage the nest for 5 and pays no bounty.
+Press **W** to see each group's entrance, launch time, abilities and resistances. While planning, orange stretches mark sprints, turquoise rings mark leaps and purple rings mark decoys or crystal refills. The gold marker shows where the Hive Queen checks her health.
+
+| Enemy | Boss |
+| --- | --- |
+| **Cinder mite** marches at a steady pace. | **Ember chain** has six targets. Each surviving segment costs the nest 6 health. |
+| **Pale runner** sprints once after four straight steps. A bend ends the 40% boost early. After at most 1.5 seconds it rests for 0.6 seconds. | **Moonchaser** can sprint again on each new straight. |
+| **Briar stag** cuts damage to mites within two tiles by 25%. | **Old Hart** halves damage to runners within three tiles. Delay the runners so they miss his cover. |
+| **Ironhorn** drops its armor and gains 30% speed at half health. | **Crown eater** sheds its armor and releases four mites at 70% health. At 30% it accelerates to 3.5 times its speed over 1.5 seconds. |
+| **Glowflies** emerge in groups of 24. Each costs one nest health. | **Hive Queen** hatches 24 glowflies halfway along her route if she still has more than half her health. |
+| **Mossback** recovers 1% of its maximum health per second after three seconds without damage. Each hit or poison tick restarts the wait. | **Grove elder** shares that rule. Once at half health, it roots for three seconds and recovers 4% per second even under fire. |
+| **Trail spider** leaves silk that speeds mites by 45% for three seconds on each tile. | **Silk Matriarch** keeps her entire trail active until she dies or leaves. |
+| **Lantern toad** leaps at its first bend. It stays in the lane and can still be hit. | **Marsh king** leaps at every bend. |
+| **Mirror fox** creates a decoy one step ahead at its first bend. It draws fire for up to two seconds and cannot damage the nest. | **Mist vixen** casts two decoys at each bend. |
+| **Quartz crab** has three crystals. Each absorbs 80% of one hit. | **Geode king** regrows all three crystals at every bend. |
+
+Summoned mites, hatchlings and decoys pay no gold. Each campaign map ends with one boss encounter. The Crown eater returns in Last Light with runners from another entrance.
 
 ## Choosing a defense
 
@@ -207,6 +222,7 @@ Run `bash test/linux.sh build/Thornkeep` from the repository root to test deskto
 
 Run `node --test` from the repository root with Node.js 22 for gameplay, interface, update and balance tests. The campaign tests include complete solutions.
 
+- [Enemies](src/enemies.js) defines the ten families, their abilities and the boss rotation.
 - [Campaign](src/campaign.js) defines the maps, wave schedules and tower stats.
 - [Planning](src/planning.js) tracks blueprints and scores placement previews for both clients.
 - [Garden](src/garden.js) defines the optional rules, graft partners, carriers, seedlings and mutation draws.

@@ -1,6 +1,6 @@
 // A run owns all mutable rules. Rendering observes it and consumes optional effects.
 const Thornkeep = ((data, Garden, Planning, Reports) => {
-  const { towers, upgradeCosts, stats, neighbors, surrounding, x, y, width, height, edgeTile } = data;
+  const { enemy, towers, upgradeCosts, stats, neighbors, surrounding, x, y, width, height, edgeTile } = data;
   const step = 1 / 30;
   const planningSeconds = 5;
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -120,6 +120,7 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
       this.statistics = new Reports.Ledger();
       this.plants = new Map();
       this.enemies = [];
+      this.silk = new Map();
       this.shells = [];
       this.planner = new Planning(this, routes);
       this.refreshPaths();
@@ -196,6 +197,7 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
       if (this.gold < towers[0].cost) return { error: 'A bud costs 10 gold' };
       let dist;
       for (const e of this.enemies) {
+        if (e.decoy) continue;
         const i = Math.floor(e.walked);
         if (e.path[i] === id || e.path[Math.ceil(e.walked)] === id)
           return { error: 'An enemy is crossing this square' };
@@ -213,7 +215,7 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
       this.addBud(id);
       if (placement.dist)
         for (const e of this.enemies)
-          if (e.path.includes(id, Math.floor(e.walked))) reroute(this.map, placement.dist, e);
+          if (!e.decoy && e.path.includes(id, Math.floor(e.walked))) reroute(this.map, placement.dist, e);
       this.refreshPaths();
       return true;
     }
@@ -317,23 +319,52 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
     pause() {
       if (this.active) this.phase = this.phase === 'pause' ? 'fight' : 'pause';
     }
-    spawn(spec) {
-      const path = this.paths[spec.door];
-      this.enemies.push(
-        Object.assign(position(path[0]), spec, {
-          life: spec.hp,
-          path,
-          walked: 0,
-          left: path.length - 1,
-          age: 0,
-          venom: 0,
-          poisonTime: 0,
-          slow: 0,
-          slowTime: 0,
-          hit: 0,
-        })
+    spawn(spec, parent) {
+      const path = parent ? parent.path : this.paths[spec.door];
+      const e = Object.assign(position(path[0]), spec, {
+        life: spec.hp,
+        path,
+        walked: 0,
+        left: path.length - 1,
+        age: 0,
+        traveled: 0,
+        plates: spec.key === 'c' || spec.key === 'C' ? 3 : 0,
+        venom: 0,
+        poisonTime: 0,
+        slow: 0,
+        slowTime: 0,
+        hit: 0,
+      });
+      this.enemies.push(e);
+      if (!parent) this.garden?.spawn(e);
+      return e;
+    }
+    // Children inherit the live route but never a bounty, carrier or spawn slot.
+    summon(parent, key, speed, decoyAt, index) {
+      const kind = data.species[key];
+      const base = parent.hp / data.species[parent.key].hp;
+      const decoy = decoyAt !== undefined;
+      const hp = Math.max(1, Math.round(base * (decoy ? 1 : kind.hp)));
+      const e = this.spawn(
+        Object.assign({}, kind, {
+          key,
+          speed,
+          hp,
+          index,
+          door: parent.door,
+          resist: {},
+          bounty: 0,
+        }),
+        parent
       );
-      this.garden?.spawn(this.enemies[this.enemies.length - 1]);
+      e.walked = decoy ? decoyAt : parent.walked;
+      e.left = e.path.length - 1 - e.walked;
+      if (decoy) {
+        Object.assign(e, position(e.path[decoyAt]), { decoy: true, harm: 0, sprite: parent.sprite });
+      } else {
+        e.x = parent.x;
+        e.y = parent.y;
+      }
     }
     soloTarget(source) {
       let best;
@@ -371,46 +402,19 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
       const extra = this.garden ? this.garden.haste(t) : 0;
       return this.beaconBonus(t, dt, extra) + extra;
     }
-    transform(e) {
-      e.transformed = true;
-      if (e.key === 'b') {
-        e.resist = {};
-        e.speed *= 1.3;
-      } else {
-        // Reinforcements inherit the exact live route and fractional step. They
-        // carry no bounty or seeds and do not consume scheduled spawn slots.
-        const hp = Math.max(1, Math.round(e.hp / 58));
-        for (const speed of [1.1, 1.45]) {
-          this.enemies.push({
-            key: 'a',
-            sprite: 12,
-            door: e.door,
-            path: e.path,
-            walked: e.walked,
-            left: e.left,
-            x: e.x,
-            y: e.y,
-            age: 0,
-            speed,
-            hp,
-            life: hp,
-            harm: 5,
-            bounty: 0,
-            resist: {},
-            venom: 0,
-            poisonTime: 0,
-            slow: 0,
-            slowTime: 0,
-            hit: 0,
-          });
-        }
-      }
-      this.emit('grow', e);
-    }
     strike(e, amount, type, record, bloom = null, poison = null) {
       if (e.life <= 0) return;
       const before = e.life;
-      const multiplier = 1 - (e.resist[type] || 0);
+      if (e.decoy) {
+        e.life -= amount;
+        return;
+      }
+      let multiplier = 1 - (e.resist[type] || 0);
+      if (type !== 11) multiplier *= 1 - enemy.shield(this, e);
+      if (e.plates && amount > 0) {
+        e.plates--;
+        multiplier *= 0.2;
+      }
       e.life -= amount * multiplier;
       let removed = before - Math.max(0, e.life);
       // Cashing in another tower's poison remains a single hit for enemy phases.
@@ -428,7 +432,7 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
       }
       e.hit = 0.11;
       if (e.life > 0) {
-        if (!e.transformed && e.life <= e.hp / 2 && (e.key === 'b' || e.key === 'k')) this.transform(e);
+        if (e.life < before) enemy.damaged(this, e);
         return;
       }
       if (e.spread && e.poisonTime > 0) {
@@ -440,6 +444,7 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
           this.emit('venom', other);
         }
       }
+      if (e.key === 'W') this.silk.clear();
       this.gold += e.bounty;
       this.emit('kill', e, null, e.bounty);
       this.garden?.death(e);
@@ -631,7 +636,7 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
       } else {
         let target = near.reduce(leader);
         this.shot(t, target);
-        for (let left = t.followUps || 0; left > 0 && target.life <= 0; left--) {
+        for (let left = t.followUps || 0; left > 0 && target.life <= 0 && !target.decoy; left--) {
           const survivors = near.filter((e) => e.life > 0);
           if (!survivors.length) break;
           target = survivors.reduce(leader);
@@ -650,6 +655,7 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
     }
     move(e, dt) {
       if (e.life <= 0) return;
+      e.age += dt;
       e.hit = Math.max(0, e.hit - dt);
       if (e.poisonTime > 0) {
         this.strike(e, e.venom * Math.min(dt, e.poisonTime), 5, e.poisonRecord);
@@ -658,19 +664,21 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
       }
       const previous = Math.floor(e.walked);
       const slowed = Math.min(dt, e.slowTime);
-      e.age += dt;
-      if (e.key === 'r') {
-        e.resting = e.age >= 5 && e.age < 5.6;
-        e.sprinting = e.age >= 5.6 && e.age < 7.1;
+      if (e.decoy) {
+        if (e.age >= 2) e.life = 0;
+        return;
       }
-      const pace = e.resting ? 0 : e.sprinting ? 1.4 : 1;
+      const pace = enemy.pace(this, e, dt);
       if (slowed && pace && e.slowRecord) e.slowRecord.chill += slowed;
-      e.walked += pace * e.speed * (dt - slowed * e.slow);
+      const advance = pace * e.speed * (dt - slowed * e.slow);
+      e.walked += advance;
+      e.traveled += advance;
       this.statistics.visited.add(e.path[Math.min(Math.round(e.walked), e.path.length - 1)]);
       e.slowTime -= slowed;
       if (e.slowTime <= 0) e.slow = 0;
       e.left = e.path.length - 1 - e.walked;
       if (e.left <= 0) {
+        if (e.key === 'W') this.silk.clear();
         this.hp = Math.max(0, this.hp - e.harm);
         this.paidLater += e.bounty;
         this.emit('leak', position(this.map.gate), null, e.harm);
@@ -683,7 +691,13 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
         p = e.walked - i;
       e.x = x(a) + (x(b) - x(a)) * p;
       e.y = y(a) + (y(b) - y(a)) * p;
-      if (this.garden && i !== previous && a - e.path[i - 1] !== b - a) this.garden.turn(e, a);
+      if (i !== previous) {
+        const bend = a - e.path[i - 1] !== b - a;
+        if (bend) this.garden?.turn(e, a);
+        if (e.life <= 0) return;
+        enemy.arrive(this, e, i, bend);
+      }
+      if (e.key === 'F' && !e.hatched && e.traveled >= e.left) enemy.hatch(this, e);
       if (x(a) !== x(b)) e.facing = Math.sign(x(b) - x(a));
     }
     tick() {
@@ -692,7 +706,10 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
       const queue = this.wave.wave;
       while (this.spawned < queue.length && queue[this.spawned].time <= this.elapsed)
         this.spawn(queue[this.spawned++]);
-      for (const e of this.enemies) this.move(e, step);
+      for (const [id, until] of this.silk) if (until <= this.elapsed) this.silk.delete(id);
+      // A hatch or projection created during movement takes its first step next tick.
+      const moving = this.enemies.length;
+      for (let i = 0; i < moving; i++) this.move(this.enemies[i], step);
       if (!this.hp) {
         this.phase = 'lost';
         this.statistics.finish(this);
@@ -709,7 +726,9 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
       }
       if (this.garden) for (const t of this.garden.sprouts) this.fire(t, step);
       this.enemies = this.enemies.filter((e) => e.life > 0);
-      if (this.spawned === queue.length && !this.enemies.length) {
+      if (this.spawned === queue.length && !this.enemies.some((e) => !e.decoy)) {
+        this.enemies.length = 0;
+        this.silk.clear();
         this.statistics.finish(this);
         this.gold += this.paidLater;
         this.shells.length = 0;

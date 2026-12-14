@@ -1,5 +1,6 @@
 // Both the game and its tests use this campaign. No network or module loader required.
-const Campaign = (() => {
+const Campaign = ((enemy) => {
+  const { species, bosses, swarmSize } = enemy;
   const width = 18,
     height = 11;
   // The forest margins fit two steps on each side and one above and below.
@@ -335,14 +336,6 @@ const Campaign = (() => {
     return change('damage', 'damage');
   }
 
-  const species = {
-    a: { name: 'Cinder mite', sprite: 12, hp: 1, speed: 1.32, harm: 5 },
-    r: { name: 'Pale runner', sprite: 13, hp: 0.72, speed: 2.36, harm: 6 },
-    s: { name: 'Briar stag', sprite: 14, hp: 3.75, speed: 1.06, harm: 14 },
-    b: { name: 'Ironhorn', sprite: 15, hp: 9, speed: 0.83, harm: 25 },
-    k: { name: 'Crown eater', sprite: 15, hp: 29, speed: 0.67, harm: 55 },
-  };
-
   function openTiles(build, entrances, gate) {
     const trails = [...entrances, gate]
       .filter((id) => x(id) === left || x(id) === right)
@@ -379,7 +372,7 @@ const Campaign = (() => {
   const maps = [
     map(
       'First Hollow',
-      'The iron procession',
+      'The Ember chain',
       3,
       [[left, 9]],
       [right, 1],
@@ -392,13 +385,13 @@ const Campaign = (() => {
         [5, 8, 2],
         [11, 2, 2],
       ],
-      'a a r a ar s a rs b ar as r rb as ss b rr ab br',
-      '2s 2b 3s 1b',
+      'a a r a ar s a escort b ar f r rb escort ss b rr ab br',
+      'A',
       '#183325'
     ),
     map(
       'Glasswater',
-      'A white tide',
+      'The Hive Queen',
       5,
       [[right, 1]],
       [left, 9],
@@ -413,13 +406,13 @@ const Campaign = (() => {
         [9, 9, 3],
         [13, 1, 2, 1],
       ],
-      'r a ar r s a rr as b rs ab rr rb s ss ar br a rb',
-      '14r 5s 18r',
+      'r a ar r s a rr escort b n ab f rb s c ar br n f',
+      'F',
       '#14557c'
     ),
     map(
       'Split Root',
-      'The twin hunt',
+      'The Old Hart',
       7,
       [
         [left, 8],
@@ -437,13 +430,13 @@ const Campaign = (() => {
         [9, 1, 2],
         [11, 9, 2],
       ],
-      'a r ar s a rs r as b rr ss ab r rb a br rs ab ss',
-      '7s 12a 8r 2b',
+      'a r ar s a rs r escort b rr t ab f flank a br n ab ss',
+      'S',
       '#324070'
     ),
     map(
       'Emberfen',
-      'The crown eater',
+      'The Crown eater',
       9,
       [
         [right, 9],
@@ -461,13 +454,13 @@ const Campaign = (() => {
         [8, 2, 3],
         [13, 7, 2],
       ],
-      'ar a s r as rs b a rr ab ss r b rb as br a ss ab',
-      '3s 1k 9r 9a',
+      'ar a s r escort rs b a rr ab v r b flank c br f ss n',
+      'k',
       '#924923'
     ),
     map(
       'Hush Lake',
-      'The long night',
+      'The Silk Matriarch',
       11,
       [
         [right, 2],
@@ -488,8 +481,8 @@ const Campaign = (() => {
         [13, 7, 2],
         [12, 1, 2],
       ],
-      'ar r s a as rr b rs a rb ss ab r br a ar b rs rb',
-      '15a 8r 5s 3b 12r',
+      'ar r s a escort rr b rs w rb t ab r br f n b w c',
+      'W',
       '#134661'
     ),
     map(
@@ -514,14 +507,34 @@ const Campaign = (() => {
         [11, 5, 3, 1],
         [14, 8, 2],
       ],
-      'r ar s rs a b rr as ab ss rb a b br rs ab r ss br',
-      '2b 12r 1k 5s 12a',
+      'r ar s rs a b rr escort ab ss flank n w br t f v c br',
+      'k',
       '#642556'
     ),
   ];
 
   // Each map has a fixed score. Group symbols are expanded before planning starts.
+  // Packs specify count, species and spacing. Coordinated groups also set
+  // a launch delay from the start of the wave and a lane relative to its lead.
   const groups = {
+    f: () => [[swarmSize, 'f', 0, 0, 0]],
+    n: (i) => [[3 + Math.floor(i / 4), 'n', 1.8]],
+    t: (i) => [[4 + Math.floor(i / 3), 't', 1.2]],
+    v: (i) => [[4 + Math.floor(i / 4), 'v', 1.55]],
+    c: (i) => [[4 + Math.floor(i / 3), 'c', 1.4]],
+    w: (i) => [
+      [1, 'w', 0, 0, 0],
+      [6 + Math.floor(i / 3), 'a', 0.52, 0.7, 0],
+    ],
+    escort: () => [
+      [2, 's', 4, 0, 0],
+      [3, 'a', 0.55, 0.55, 0],
+      [3, 'a', 0.55, 4.55, 0],
+    ],
+    flank: () => [
+      [1, 'b', 0, 0, 0],
+      [7, 'r', 0.55, 7.7, 1],
+    ],
     a: (i) => [[9 + Math.floor(i * 0.55), 'a', 0.91]],
     r: (i) => [[8 + Math.floor(i * 0.52), 'r', 1.18]],
     s: (i) => [[3 + Math.floor(i / 4), 's', 2.4]],
@@ -536,10 +549,6 @@ const Campaign = (() => {
     rs: (i) => [
       [2 + Math.floor(i / 5), 's', 1.55],
       [5 + Math.floor(i / 3), 'r', 0.72],
-    ],
-    as: (i) => [
-      [6 + Math.floor(i / 2), 'a', 0.49],
-      [2 + Math.floor(i / 6), 's', 1.65],
     ],
     rr: (i) => [[8 + i, 'r', 0.67]],
     rb: (i) => [
@@ -567,12 +576,34 @@ const Campaign = (() => {
 
   const baseHealth = (i) => 22 + 4.4 * i + 1.04 * i * i;
 
+  function bossPacks(key, flank = false) {
+    switch (key) {
+      case 'A':
+        return [[6, 'A', 0.48, 0, 0]];
+      case 'S':
+        return [
+          [1, 'S', 0, 0, 0],
+          [9, 'r', 0.6, 7.6, 1],
+        ];
+      case 'W':
+        return [
+          [1, 'W', 0, 0, 0],
+          [10, 'a', 0.7, 1.1, 0],
+        ];
+      case 'k':
+        if (flank)
+          return [
+            [1, 'k', 0, 0, 0],
+            [10, 'r', 0.6, 10, 1],
+          ];
+    }
+    return [[1, key, 0, 0, 0]];
+  }
+
   function makeWave(m, i, difficulty) {
     const map = maps[m],
       last = i === 19;
-    const packs = last
-      ? map.finale.split(' ').map((g) => [parseInt(g), g.slice(-1), g.endsWith('r') ? 0.46 : 0.91])
-      : groups[map.order[i]](i);
+    const packs = last ? bossPacks(map.finale, m === 5) : groups[map.order[i]](i);
     const scale = (1 + m * 0.085) * (last && m === 0 ? 0.85 : 1);
     return expandWave(
       map,
@@ -592,7 +623,8 @@ const Campaign = (() => {
     const wave = [],
       roster = [];
     let time = 0.4;
-    for (const [size, key, spacing] of packs) {
+    for (const [size, key, spacing, delay, lane] of packs) {
+      if (delay !== undefined) time = 0.4 + delay;
       const kind = species[key];
       const resist = {};
       if (tier >= 0 && (i >= 4 || tier >= 2)) {
@@ -608,20 +640,27 @@ const Campaign = (() => {
       }
       const base = Math.round(health * kind.hp);
       const hp = Math.round((base * difficulty.health) / 100);
-      const pack = Object.assign({}, kind, { hp, key, resist, size });
-      if (key === 'b') pack.phase = resist[3] ? '50% HP · loses armor, +30% speed' : '50% HP · +30% speed';
-      if (key === 'r') pack.phase = 'After 5s · rests, then sprints';
-      if (key === 'k') pack.phase = '50% HP · calls two mites';
+      const entry = lane === undefined ? undefined : (i + lane) % map.entrances.length;
+      const pack = Object.assign({}, kind, { hp, key, resist, size, entry, time });
+      const laneName =
+        entry === undefined && map.entrances.length > 1 ? 'Rotating' : String.fromCharCode(65 + (entry ?? 0));
+      pack.speedLabel = key === 'f' ? '1.65–2' : String(kind.speed);
+      pack.arrival = laneName + ' · ' + Number(time.toFixed(2)) + 's';
+      if (key === 'b' && !resist[3]) pack.phase = '50% HP · +30% speed';
       roster.push(pack);
       for (let j = 0; j < size; j++) {
         const n = wave.length;
-        const door = (i + n) % map.entrances.length;
+        const door = entry ?? (i + n) % map.entrances.length;
         const bounty = Math.floor(((n + 1) * budget) / count) - Math.floor((n * budget) / count);
-        wave.push(Object.assign({}, pack, { door, bounty, time }));
+        const unit = Object.assign({}, pack, { door, bounty, time });
+        if (key === 'f') Object.assign(unit, { speed: enemy.glowflySpeed(j), index: j });
+        if (key === 'A') unit.index = j;
+        wave.push(unit);
         time += spacing;
       }
       time += 1.2;
     }
+    wave.sort((a, b) => a.time - b.time);
     return { wave, roster, budget, title };
   }
   const waves = (id, difficulty) => Array.from({ length: 20 }, (_, w) => makeWave(id, w, difficulty));
@@ -642,6 +681,10 @@ const Campaign = (() => {
     left,
     right,
     openTiles,
+    enemy,
+    species,
+    bosses,
+    bossPacks,
     groups,
     baseHealth,
     expandWave,
@@ -660,5 +703,5 @@ const Campaign = (() => {
     difficultyNamed,
     mapFor,
   };
-})();
+})(typeof module !== 'undefined' ? require('./enemies.js') : Enemies);
 if (typeof module !== 'undefined') module.exports = Campaign;

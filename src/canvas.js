@@ -1,5 +1,6 @@
 // Browser drawing backend for the shared clearing and combat effects.
 function spriteFrame(id) {
+  if (id >= 20) return { sheet: 'enemies', cols: 4, col: (id - 20) % 4, row: Math.floor((id - 20) / 4) };
   const cols = id < 16 ? 4 : 2;
   return { sheet: id < 16 ? 'grove' : 'towers', cols, col: id % cols, row: Math.floor((id % 16) / cols) };
 }

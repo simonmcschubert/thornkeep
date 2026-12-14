@@ -38,6 +38,7 @@ function game(height = 1115, prefs = new Map()) {
     },
   };
   const code = [
+    'src/enemies.js',
     'src/campaign.js',
     'src/garden.js',
     'src/planning.js',
@@ -262,7 +263,8 @@ test('native controls keep placement aligned, pause on blur and upgrade during c
     label('76');
     key('w');
     press('20');
-    label('The iron procession');
+    label('6 × Ember chain');
+    press('09');
     label('Mortar −45%');
   }
 });
@@ -956,7 +958,7 @@ test('blueprint gestures, heatmap keys and the level 2 picker respect planning a
   label('7 planned');
   key('w');
   press('03');
-  label('rests, then sprints');
+  label('Sprints after 4 straight tiles');
 });
 
 test('statistics pause combat and countdown, compare Buds on the map and return to results', () => {

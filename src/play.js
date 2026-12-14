@@ -31,7 +31,7 @@
   const panel = $('panel'),
     card = $('inspector'),
     ground = $('ground');
-  const sheets = { grove: $('grove'), towers: $('towers') };
+  const sheets = { grove: $('grove'), towers: $('towers'), enemies: $('enemies') };
   const Forest = browserForest(ground, $('action'), sheets, $('nest'));
   const saveKey = (mode) => 'thornkeep.records.v1' + (mode === normal ? '' : '.' + mode.name);
   const scores = new Map();
@@ -852,10 +852,12 @@
               p.size +
               ' × ' +
               p.name +
+              ' · ' +
+              p.arrival +
               '<em>' +
               p.hp +
               ' health · ' +
-              p.speed +
+              p.speedLabel +
               ' tiles/s · ' +
               p.harm +
               ' nest damage</em>' +
@@ -889,7 +891,7 @@
     modal(
       run.map.name,
       'Wave forecast',
-      '<p>Groups arrive in order, rotating between entrances. Penalties show which attacks each creature resists.</p>' +
+      '<p>Each group shows its entrance and start time. Rotating groups alternate between entrances.</p>' +
         list
     );
     const current = panel.querySelector('.current');
