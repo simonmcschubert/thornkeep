@@ -12,6 +12,7 @@
 #include <QSaveFile>
 #include <QScreen>
 #include <QSettings>
+#include <QShortcut>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTimer>
@@ -219,6 +220,13 @@ public:
                           ":/custom.js", ":/controls.js", ":/forest.js", ":/desktop.js"})
             program += QString::fromUtf8(readFile(file)) + "\n";
         ui = checked(engine.evaluate(program, "Thornkeep"));
+        // Match the keys before Shift turns them into layout-specific punctuation.
+        auto speedShortcut = [this](Qt::Key key, const char *action) {
+            auto *shortcut = new QShortcut(Qt::SHIFT | key, this, [this, action] { call("key", {action}); });
+            shortcut->setAutoRepeat(false);
+        };
+        speedShortcut(Qt::Key_Period, "faster");
+        speedShortcut(Qt::Key_Comma, "slower");
         if (args.size() >= 3 && args[1] == "--map")
             call("load", {args[2].toInt(), args.value(3), args.value(4)});
         if (args.size() == 3 && args[1] == "--custom")

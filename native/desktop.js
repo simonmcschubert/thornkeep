@@ -344,7 +344,7 @@
       return;
     }
     if (k === ' ') advance();
-    if (['1', '2', '4'].includes(k)) speed = Number(k);
+    speed = speedForKey(speed, k) ?? speed;
     if (k === 'z') undo();
     if (k === 'w') show('forecast');
     if (k === 'a') run.toggleAutoStart();
@@ -550,7 +550,7 @@
     hudButton(1090, cy, 104, 'Stats  T', () => show('statistics'));
     const overSpeed = area(1148, cy - 28, 95, 56, () => (speed = speed === 4 ? 1 : speed * 2));
     text(1196, cy - 8, speed + '×', 22, overSpeed ? cream : gold, 'center', true);
-    text(1196, cy + 13, '1  2  4', 14, pale, 'center');
+    text(1196, cy + 13, 'Shift+,  Shift+.', 12, pale, 'center');
     hudButton(
       1305,
       cy,
@@ -1109,7 +1109,7 @@
       forecast: 720,
       statistics: 830,
       settings: 738,
-      help: 704,
+      help: 732,
       confirm: 318,
       results: run?.garden ? 490 : 388,
     }[panel];
@@ -1240,16 +1240,11 @@
         text(l, y + 142 + i * 100, name, 21, gold, 'left', true);
         wrap(l, y + 162 + i * 100, w - 72, desc);
       });
+      text(l, y + 640, 'Shift+,  Slower     Shift+.  Faster     1, 2, 4  Set speed', 18, cream);
+      text(l, y + 668, 'Space   Start / pause     A   Auto     Z   Undo     W   Waves     T   Stats', 18, cream);
       text(
         l,
-        y + 640,
-        'Space   Start / pause     1, 2, 4   Speed     A   Auto     Z   Undo     W   Waves',
-        18,
-        cream
-      );
-      text(
-        l,
-        y + 668,
+        y + 696,
         'D  Details    X  Sell    V  Garden    F  Fullscreen    M  Sound    L  Landscape',
         18,
         cream

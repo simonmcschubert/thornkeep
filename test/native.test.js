@@ -162,6 +162,39 @@ test('the dock keeps wave controls in place and only offers Undo for planning ch
   }
 });
 
+test('speed shortcuts step between 1× and 4× only on the board', () => {
+  const { press, key, label } = game();
+  key('faster');
+  press('Campaign');
+  press('Start map');
+  label('1×');
+  key('faster');
+  label('2×');
+  key('.');
+  label('2×');
+  key(',');
+  label('2×');
+  key('?');
+  label('Shift+,');
+  label('Shift+.');
+  key('faster');
+  key('escape');
+  label('2×');
+  key(' ');
+  key('faster');
+  label('4×');
+  key('faster');
+  label('4×');
+  key('slower');
+  label('2×');
+  key(' ');
+  key('slower');
+  label('1×');
+  key('slower');
+  label('1×');
+  label('Resume');
+});
+
 test('auto-start leaves five real seconds to plan and waits for the board to be active', () => {
   const { press, key, tile, label, paint } = game();
   press('Campaign');
