@@ -154,7 +154,7 @@ const Custom = ((game) => {
       const extra = i - level;
       const health = baseHealth(level) * (1 + extra / 12 + (extra / 100) ** 2);
       const budget = Math.round(((26 + 2 * level) * s.income) / 100);
-      const packs = boss ? bossPacks(boss.key, false, boss.segments) : groups[group](level);
+      const packs = boss ? bossPacks(boss) : groups[group](level);
       return expandWave(
         map,
         i,

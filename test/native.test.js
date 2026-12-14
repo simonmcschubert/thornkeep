@@ -32,17 +32,19 @@ function game(height = 1115, prefs = new Map()) {
     updating: () => false,
     status: () => '',
     download: (channel) => updates.push(channel),
-    restart: (id, mode) => {
-      restarts.push([id, mode]);
+    restart: (id, difficulty, custom, modeId) => {
+      restarts.push([id, difficulty, modeId]);
       return true;
     },
   };
   const code = [
     'src/enemies.js',
+    'src/clearings.js',
     'src/campaign.js',
     'src/effects.js',
     'src/spirits.js',
     'src/garden.js',
+    'src/campaign-modes.js',
     'src/planning.js',
     'src/statistics.js',
     'src/game.js',
@@ -407,7 +409,7 @@ test('updating from Menu keeps the selected clearing before the first placement'
   press('Update now');
   desktop.ready = () => true;
   paint();
-  assert.deepEqual(restarts, [[0, 'Hard']]);
+  assert.deepEqual(restarts, [[0, 'Hard', 'basic']]);
 });
 
 test('native preferences survive a relaunch and pending updates wait for a new run', () => {
@@ -430,7 +432,7 @@ test('native preferences survive a relaunch and pending updates wait for a new r
   g.press('Menu');
   g.press('Restart');
   g.press('Restart');
-  assert.deepEqual(g.restarts, [[0, 'Hard']]);
+  assert.deepEqual(g.restarts, [[0, 'Hard', 'basic']]);
   const next = game(941, prefs);
   next.press('Settings');
   next.press('Update now');
@@ -439,7 +441,7 @@ test('native preferences survive a relaunch and pending updates wait for a new r
   assert.deepEqual(next.updates, ['experimental', 'stable']);
   next.desktop.ready = () => true;
   next.paint();
-  assert.deepEqual(next.restarts, [[-1, '']]);
+  assert.deepEqual(next.restarts, [[-1, '', '']]);
 });
 
 test('a campaign win offers the next map on the same difficulty', () => {
@@ -487,13 +489,19 @@ test('scores are separate but unlocks are shared, including keyboard navigation 
   label('Best 52%');
   key('left');
   label('Best 98%');
+  key('up');
+  key('up');
   key('down');
   key('down');
   key('down');
-  label('Split Root   ·   Easy');
+  label('Clear Split Root to unlock');
+  key('enter');
+  label('Clear Split Root to unlock');
+  key('up');
+  label('Old Hart   ·   Level 1');
   key('enter');
   press('Menu');
-  label('Split Root');
+  label('Split Root   ·   Easy');
   press('Back to game');
   for (let i = 0; i < 3; i++) {
     key(' ');
@@ -773,33 +781,42 @@ test('Wild Garden starts with cards, preserves planning controls and reports the
   label('Start in 5s');
 });
 
-test('keyboard and pointer movement alone can win a campaign map and continue to the next', () => {
-  const { tile, key, paint, label, visible } = game(941);
-  key('enter');
-  key('tab');
-  key('left');
-  key('enter');
-  for (const [col, form, waves] of [
-    [10, '1', 6],
-    [12, '2', 5],
-    [14, '3', 4],
-    [16, '1', 5],
-  ]) {
-    tile(col, 4, false);
+const firstHollow = [
+  [10, 4, '1', 6],
+  [12, 4, '2', 5],
+  [14, 4, '3', 4],
+  [16, 4, '1', 5],
+];
+
+function defend({ tile, key, paint, visible }, plan) {
+  for (const [i, [col, row, form, waves]] of plan.entries()) {
+    if (i) key('escape');
+    tile(col, row, false);
     key('e');
     key('r');
     key(form);
     key(form);
-    for (let i = 0; i < waves; i++) {
+    for (let wave = 0; wave < waves; wave++) {
       key('r');
       if (visible('Permanent')) key('a');
       key('u');
       if (visible('Permanent')) key('a');
       key(' ');
       paint(60);
+      if (visible('Choose a mutation')) key('1');
+      if (visible('Keep or swap')) key('k');
     }
-    if (col !== 16) key('escape');
   }
+}
+
+test('keyboard and pointer movement alone can win a campaign map and continue to the next', () => {
+  const ui = game(941);
+  const { key, label } = ui;
+  key('enter');
+  key('tab');
+  key('left');
+  key('enter');
+  defend(ui, firstHollow);
   label('A perfect defense');
   key('enter');
   key('escape');
@@ -1008,4 +1025,131 @@ test('statistics pause combat and countdown, compare Buds on the map and return 
   label('(lost)');
   key('t');
   label('The nest has fallen');
+});
+
+test('campaign pages preview locked bosses, preserve all six old clears and reject unavailable launches', () => {
+  const prefs = new Map(Array.from({ length: 6 }, (_, i) => ['score/' + i, '100']));
+  const { app, key, press, label, visible, paint } = game(941, prefs);
+  app.load(0, 'Normal', 'unknown');
+  paint();
+  assert.ok(app.atMenu());
+  press('Campaign');
+  label('6 / 30 cleared');
+  label('Marsh king   ·   Level 1');
+  press('Mutation');
+  label('0 / 30 cleared');
+  label('Choose three mutations');
+  press('Living Map');
+  label('0 / 30 cleared');
+  label('A spirit may visit');
+  press('Basic');
+  label('6 / 30 cleared');
+  press('07');
+  key('up');
+  label('Moonchaser   ·   Level 1');
+  key('down');
+  label('Marsh king   ·   Level 1');
+  press('13–18');
+  label('Amber Queen   ·   Level 2');
+  press('25–30');
+  press('Thornkeep');
+  label('Kingsbane   ·   Level 3');
+  label('Clear Hollow Prism to unlock');
+  key('enter');
+  assert.equal(visible('Start wave'), false);
+  press('07–12');
+  press('Hard');
+  press('Start map');
+  press('Menu');
+  label('Reed Steps   ·   Hard');
+});
+
+test('a Basic victory on the last page finishes the campaign, keeps the score and replays map 30', () => {
+  const prefs = new Map(Array.from({ length: 29 }, (_, i) => ['score/' + i, '100']));
+  const ui = game(941, prefs);
+  const { press, label, visible } = ui;
+  press('Campaign');
+  label('29 / 30 cleared');
+  label('Kingsbane   ·   Level 3');
+  press('Start map');
+  defend(ui, [
+    [8, 0, '1', 6],
+    [10, 0, 'w', 5],
+    [10, 1, '3', 4],
+    [3, 1, '2', 3],
+    [6, 3, '2', 2],
+  ]);
+  label('Campaign complete');
+  assert.equal(visible('Next map'), false);
+  assert.equal(prefs.get('score/29'), '100');
+  press('Play again');
+  press('Menu');
+  label('Thornkeep   ·   Normal');
+});
+
+test('Mutation keeps its rules and save slot through Next map, Restart and updates', () => {
+  const prefs = new Map([['score/0', '90']]);
+  const ui = game(941, prefs);
+  const { press, key, paint, label, desktop, restarts } = ui;
+  press('Campaign');
+  label('1 / 30 cleared');
+  press('Mutation');
+  label('0 / 30 cleared');
+  press('Easy');
+  press('Start map');
+  label('Choose a mutation');
+  label('The Moon Blinks');
+  key('1');
+  defend(ui, firstHollow);
+  press('Next map');
+  assert.equal(prefs.get('score/mutation/Easy/0'), '100');
+  assert.equal(prefs.get('score/0'), '90');
+  assert.equal(prefs.has('score/Easy/0'), false);
+  label('Choose a mutation');
+  key('1');
+  press('Menu');
+  label('Glasswater   ·   Easy');
+  press('Campaign');
+  press('Basic');
+  press('Start map');
+  label('Change map');
+  press('Keep playing');
+  press('Menu');
+  press('Restart');
+  press('Restart');
+  label('Choose a mutation');
+  desktop.ready = () => true;
+  paint();
+  assert.deepEqual(restarts, [[1, 'Easy', 'mutation']]);
+});
+
+test('Living Map shows spirits, recaps and separate scores without mutation prompts', () => {
+  const prefs = new Map();
+  const ui = game(941, prefs);
+  const { press, key, paint, label, visible } = ui;
+  press('Campaign');
+  press('Living Map');
+  press('Start map');
+  label('Garden  V');
+  key('v');
+  label('Hungry Mushroom');
+  label('Moon Weaver');
+  key('escape');
+  defend(ui, firstHollow);
+  label('Next map');
+  assert.equal(prefs.get('score/living-map/0'), '100');
+  assert.equal(prefs.has('score/0'), false);
+  press('Next map');
+  label('Garden  V');
+  press('Menu');
+  label('Glasswater   ·   Normal');
+  press('Campaign');
+  label('1 / 30 cleared');
+  press('Basic');
+  label('0 / 30 cleared');
+  press('Start map');
+  assert.equal(visible('Garden  V'), false);
+  key(' ');
+  paint(60);
+  label('Wave 02');
 });

@@ -123,11 +123,11 @@ const Updates = ((bundle) => {
   }
 
   // Carry the chosen map and mode across a version change, never live simulation data.
-  function applyPending(mapId, difficulty, custom) {
+  function applyPending(mapId, difficulty, custom, modeId) {
     if (!pending) return false;
     try {
       if (mapId != null || custom)
-        host.sessionStorage.setItem(mapKey, JSON.stringify({ mapId, difficulty, custom }));
+        host.sessionStorage.setItem(mapKey, JSON.stringify({ mapId, difficulty, custom, modeId }));
     } catch {
       /* Without session storage the game opens at the main menu. */
     }

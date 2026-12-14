@@ -13,7 +13,7 @@ function finish(g) {
 test('all maps have 20 fixed waves, available forms and accurate rewards', () => {
   assert.deepEqual(
     maps.map((m) => m.forms),
-    [3, 5, 7, 9, 11, 12]
+    [3, 5, 7, 9, 11, ...Array(25).fill(12)]
   );
   for (const map of maps) {
     assert.equal(map.waves.length, 20);
@@ -653,12 +653,39 @@ const solutions = [
     [16, 5, 3],
     [16, 7, 2],
   ],
+  [[2, 1, 1], [4, 1, 2], [1, 1, 6], [1, 2, 3], [3, 1, 2]],
+  [[12, 5, 1], [10, 5, 2], [14, 5, 6], [15, 5, 3], [12, 4, 2]],
+  [[2, 6, 1], [3, 6, 2], [1, 6, 6], [2, 5, 3], [4, 6, 2]],
+  [[14, 8, 1], [12, 8, 2], [15, 8, 6], [16, 8, 3], [13, 7, 2]],
+  [[8, 9, 1], [9, 7, 2], [10, 9, 6], [9, 9, 3], [9, 8, 2]],
+  [[4, 5, 1], [5, 5, 6], [3, 5, 2], [6, 5, 2], [2, 6, 2]],
+  [[11, 1, 1], [10, 3, 2], [12, 2, 6], [11, 2, 3], [11, 0, 2]],
+  [[12, 2, 1], [13, 1, 2], [14, 2, 6], [13, 2, 3], [11, 4, 2]],
+  [[5, 8, 1], [6, 9, 2], [6, 10, 6], [4, 8, 3], [3, 7, 2]],
+  [[2, 2, 1], [5, 3, 2], [4, 4, 6], [2, 4, 3], [5, 4, 2]],
+  [[6, 2, 1], [5, 1, 6], [7, 3, 2], [5, 0, 2], [4, 2, 2]],
+  [[14, 9, 1], [13, 9, 2], [16, 9, 6], [15, 9, 3], [14, 10, 2]],
+  [[14, 9, 1], [13, 9, 2], [13, 8, 2], [13, 10, 6], [15, 8, 1]],
+  [[3, 7, 1], [5, 7, 2], [4, 7, 6], [1, 7, 3], [2, 8, 2]],
+  [[14, 7, 1], [12, 7, 2], [15, 7, 6], [13, 7, 3], [14, 6, 2]],
+  [[1, 4, 1], [3, 4, 2], [2, 4, 6], [0, 3, 3], [5, 5, 2]],
+  [[9, 1, 1], [8, 1, 6], [7, 0, 2], [11, 2, 2], [10, 2, 2]],
+  [[11, 0, 1], [12, 0, 2], [12, 1, 6], [11, 3, 3], [14, 3, 2]],
+  [[4, 9, 1], [5, 7, 2], [3, 8, 6], [4, 10, 3], [3, 7, 2]],
+  [[1, 0, 1], [4, 0, 2], [2, 2, 1], [1, 1, 6], [4, 4, 2]],
+  [[15, 2, 1], [14, 1, 6], [14, 3, 2], [13, 3, 2], [12, 3, 2]],
+  [[0, 9, 1], [3, 8, 2], [1, 9, 6], [1, 8, 3], [3, 7, 2]],
+  [[10, 3, 1], [12, 3, 2], [11, 3, 6], [14, 3, 3], [13, 3, 2]],
+  [[8, 0, 1], [10, 0, 6], [10, 1, 3], [3, 1, 2], [6, 3, 2]],
 ];
+assert.equal(solutions.length, maps.length);
 
-function clearMap(m, plan, mode) {
-  const g = new Run(m, undefined, mode);
+function clearMap(m, plan, difficulty, modeId = 'basic') {
+  const g = new Run(m, undefined, difficulty, modeId);
   let next = 0;
   for (let i = 0; i < 20; i++) {
+    if (g.garden?.choices.length)
+      assert.ok(g.garden.choose(g.garden.swapping ? 'keep' : g.garden.choices[0].id));
     while (next < plan.length) {
       const [c, r, type = 1, level = 4] = plan[next],
         id = cell(c, r);
@@ -674,17 +701,18 @@ function clearMap(m, plan, mode) {
     }
     assert.ok(g.start());
     finish(g);
-    if (mode === normal) assert.equal(g.hp, 100, 'leak on wave ' + (i + 1));
+    if (difficulty === normal && modeId === 'basic') assert.equal(g.hp, 100, 'leak on wave ' + (i + 1));
   }
   assert.equal(g.phase, 'won');
   return g;
 }
 
-for (const [m, plan] of solutions.entries())
-  for (const mode of difficulties)
-    test(maps[m].name + ' can be cleared on ' + mode.name, () => {
-      clearMap(m, plan, mode);
-    });
+for (const { id, name } of require('../src/campaign-modes.js').modes)
+  for (const [m, plan] of solutions.entries())
+    for (const difficulty of difficulties)
+      test(name + ' · ' + maps[m].name + ' can be cleared on ' + difficulty.name, () => {
+        clearMap(m, plan, difficulty, id);
+      });
 
 test('Split Root also supports a Frost and Mortar defense without Beam or Focus', () => {
   const plan = [

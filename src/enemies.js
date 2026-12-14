@@ -77,12 +77,14 @@ const Enemies = (() => {
 
   function customBoss(seed, encounter) {
     const index = ((seed % bosses.length) + encounter) % bosses.length;
-    const key = bosses[index];
-    const bossLevel = Math.min(3, 1 + Math.floor(encounter / bosses.length));
+    return bossVariant(bosses[index], Math.min(3, 1 + Math.floor(encounter / bosses.length)));
+  }
+
+  function bossVariant(key, bossLevel) {
     const boss = Object.assign({}, species[key], { key, bossLevel });
     if (bossLevel === 1) return boss;
     // The two halves of boss-levels.webp follow the same order as the rotation.
-    boss.sprite = 36 + (bossLevel - 2) * bosses.length + index;
+    boss.sprite = 36 + (bossLevel - 2) * bosses.length + bosses.indexOf(key);
     return Object.assign(boss, upgrades[key][bossLevel - 2]);
   }
 
@@ -224,6 +226,6 @@ const Enemies = (() => {
     g.emit('grow', e);
   }
 
-  return { species, bosses, customBoss, swarmSize, glowflySpeed, shield, damaged, pace, arrive, hatch };
+  return { species, bosses, bossVariant, customBoss, swarmSize, glowflySpeed, shield, damaged, pace, arrive, hatch };
 })();
 if (typeof module !== 'undefined') module.exports = Enemies;

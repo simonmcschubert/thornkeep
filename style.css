@@ -756,10 +756,46 @@ dialog:has(.campaign) {
   grid-template-columns: 1.05fr 1fr;
   gap: 24px;
 }
+.campaign:not(.custom) {
+  margin-top: 16px;
+  row-gap: 14px;
+}
+.campaigns,
+.campaign-progress {
+  grid-column: 1 / -1;
+}
+.campaign-progress {
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 14px;
+}
+.campaign-progress .end {
+  flex-shrink: 1;
+}
+#cleared,
+#selection strong {
+  color: var(--gold);
+}
 .maps,
+#map-list,
 .setup {
   display: grid;
   gap: 8px;
+}
+.maps {
+  grid-template-rows: auto 1fr;
+}
+#selection {
+  text-align: left;
+  line-height: 1.5;
+}
+#selection em {
+  display: block;
+  font-size: 14px;
+}
+#selection strong {
+  display: block;
+  margin-top: 6px;
 }
 .setup {
   align-items: center;
@@ -774,6 +810,13 @@ dialog:has(.campaign) {
   grid-template-columns: repeat(4, 1fr);
   gap: 6px;
 }
+.modes.campaigns {
+  grid-template-columns: repeat(3, 1fr);
+}
+.modes.pages {
+  grid-template-columns: repeat(5, 1fr);
+  font-size: 14px;
+}
 .modes button {
   padding: 11px 4px;
 }
@@ -781,9 +824,18 @@ dialog .tile {
   align-items: center;
   justify-content: flex-start;
   width: 100%;
-  padding: 12px;
+  padding: 7px 12px;
   text-align: left;
-  gap: 16px;
+  gap: 12px;
+}
+dialog .tile .token {
+  width: 48px;
+}
+dialog .tile.locked:not([aria-pressed='true']) {
+  color: var(--muted);
+}
+dialog .tile.locked span:last-child {
+  color: var(--muted);
 }
 dialog .tile span:last-child {
   margin-left: auto;
@@ -974,6 +1026,15 @@ footer kbd, #hint kbd, #inspector kbd {
     gap: 9px;
     padding: 8px;
   }
+  dialog .tile .token {
+    width: 35px;
+  }
+  .maps, .modes, .setup {
+    min-width: 0;
+  }
+  .campaign:not(.custom) button {
+    font-size: 14px;
+  }
 }
 @media (min-width: 621px) and (max-height: 650px) {
   #clearing {
@@ -1024,6 +1085,9 @@ footer kbd, #hint kbd, #inspector kbd {
 @media (max-width: 650px) {
   .campaign {
     grid-template-columns: 1fr;
+  }
+  .campaign-progress .end {
+    margin-left: 0;
   }
   small {
     font-size: 9px;
