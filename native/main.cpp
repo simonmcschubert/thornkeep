@@ -175,13 +175,14 @@ public:
 class Game : public QWidget {
     Desktop desktop;
     Brush board, trail, screen;
-    QImage menu{":/clearing.webp"}, field{":/field.webp"};
     QJSEngine engine;
     QJSValue ui;
     QTimer timer;
     QElapsedTimer clock;
     QTransform transform;
     double stageHeight = 941;
+    QImage menuBackdrop;
+    qint64 menuField = 0;
     static QJSValue checked(QJSValue r) {
         if (r.isError())
             qFatal("%s\n%s", qPrintable(r.toString()), qPrintable(r.property("stack").toString()));
@@ -197,13 +198,13 @@ class Game : public QWidget {
 
 public:
     Game(const QImage &atlas, bool test, const QStringList &args)
-        : desktop(this, test), board(atlas, true), trail(atlas, true), screen(atlas) {
+        : desktop(this, test), board(atlas, true, Brush::landscape("moonveil")), trail(atlas, true), screen(atlas) {
         setWindowTitle("Thornkeep · The Last Moth");
         setWindowIcon(QPixmap::fromImage(icon(atlas)));
         setAttribute(Qt::WA_OpaquePaintEvent);
         setMouseTracking(true);
         setMinimumSize(820, 520);
-        if (menu.isNull() || field.isNull() || atlas.isNull())
+        if (!board.hasGround() || atlas.isNull())
             qFatal("Missing Qt WebP support. Install qt6-imageformats.");
         auto global = engine.globalObject();
         for (QObject *object : QList<QObject *>{&desktop, &board, &trail, &screen})
@@ -233,10 +234,20 @@ public:
     void checkGame() {
         resize(1440, 960);
         grab();
-        call("key", {"enter"});
+        call("updates"); // Open Settings and render all landscape thumbnails.
+        grab();
+        call("key", {"escape"});
         grab();
         call("key", {"enter"});
         grab();
+        call("key", {"enter"});
+        grab();
+        for (int i = 0; i < 3; ++i) {
+            call("key", {"l"});
+            if (!board.hasGround())
+                qFatal("Missing landscape artwork.");
+            grab();
+        }
         call("check");
         QEvent away(QEvent::WindowDeactivate);
         QCoreApplication::sendEvent(this, &away);
@@ -252,12 +263,46 @@ protected:
             QTransform::fromTranslate((width() - 1672 * scale) / 2., (height() - stageHeight * scale) / 2.);
         transform.scale(scale, scale);
         QPainter target(this);
-        target.fillRect(rect(), QColor("#040f0d"));
+        // The menu and the cached board are opaque. Only clear the margins.
+        const int mx = qCeil((width() - 1672 * scale) / 2.);
+        const int my = qCeil((height() - 941 * scale) / 2.);
+        const QColor edge("#040f0d");
+        if (mx > 0) {
+            target.fillRect(0, 0, mx, height(), edge);
+            target.fillRect(width() - mx, 0, mx, height(), edge);
+        }
+        if (my > 0) {
+            target.fillRect(0, 0, width(), my, edge);
+            target.fillRect(0, height() - my, width(), my, edge);
+        }
         target.setTransform(transform);
         screen.bind(&target);
         const double offset = (stageHeight - 941) / 2;
         target.translate(0, offset);
-        target.drawImage(QRectF(0, 0, 1672, 941), call("atMenu").toBool() ? menu : field);
+        if (call("atMenu").toBool()) {
+            // Bake the vignette with the cover crop. Only fireflies, the crest
+            // and controls move while the window and landscape stay the same.
+            const auto device = target.deviceTransform();
+            const auto pixels = device.mapRect(QRectF(0, -offset, 1672, stageHeight)).toRect();
+            const auto &field = board.field();
+            if (menuBackdrop.size() != pixels.size() || menuField != field.cacheKey()) {
+                menuField = field.cacheKey();
+                menuBackdrop = QImage(pixels.size(), QImage::Format_RGB32);
+                QPainter paint(&menuBackdrop);
+                paint.setRenderHint(QPainter::SmoothPixmapTransform);
+                const double w = field.height() * 1672 / stageHeight;
+                paint.drawImage(menuBackdrop.rect(), field, QRectF((field.width() - w) / 2, 0, w, field.height()));
+                paint.scale(pixels.width() / 1672., pixels.height() / stageHeight);
+                QRadialGradient shade(836, stageHeight * .61, 765);
+                shade.setColorAt(0, QColor(1, 10, 17, 251));
+                shade.setColorAt(.42, QColor(2, 15, 21, 223));
+                shade.setColorAt(1, QColor(1, 9, 14, 24));
+                paint.fillRect(QRectF(0, 0, 1672, stageHeight), shade);
+            }
+            target.drawImage(device.inverted().mapRect(QRectF(pixels)), menuBackdrop);
+        } else {
+            menuBackdrop = {};
+        }
         const auto fighting =
             call("frame", {qMin(clock.restart() / 1000., 0.2), stageHeight, isActiveWindow()}).toBool();
         screen.bind(nullptr);
@@ -328,7 +373,7 @@ int main(int argc, char **argv) {
     app.setOrganizationName("Thornkeep");
     app.setApplicationName("Thornkeep");
     app.setDesktopFileName("thornkeep");
-    QImage atlas(":/grove.webp");
+    QImage atlas(":/botany.webp");
     if (installing) {
         if (!install(atlas)) {
             fprintf(stderr, "Could not install Thornkeep in the user data directory.\n");

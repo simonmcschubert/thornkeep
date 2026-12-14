@@ -9,8 +9,11 @@ const vm = require('node:vm');
 function game(height = 1115, prefs = new Map()) {
   const commands = [];
   const rings = [];
+  const art = [];
   const draw = new Proxy(
     {
+      trim: (name, x, y, w, h) => art.push({ name, x, y, w, h }),
+      vista: (name, x, y, w, h) => art.push({ name, x, y, w, h }),
       text: (x, y, label) => commands.push({ x, y, label }),
       ring(x, y, rx, ry, color, weight, dashed) {
         if (dashed) rings.push([rx, ry]);
@@ -65,6 +68,7 @@ function game(height = 1115, prefs = new Map()) {
   function paint(dt = 0, focused = true) {
     commands.length = 0;
     rings.length = 0;
+    art.length = 0;
     return app.frame(dt, height, focused);
   }
   function label(name) {
@@ -95,8 +99,30 @@ function game(height = 1115, prefs = new Map()) {
   }
   paint();
   const visible = (name) => commands.some((c) => c.label.includes(name));
-  return { app, paint, press, hover, tile, key, label, visible, rings, desktop, updates, restarts };
+  return { app, paint, press, hover, tile, key, label, visible, rings, art, desktop, updates, restarts };
 }
+
+test('menu highlights follow focus and the route preview uses the selected garden', () => {
+  for (const height of [941, 1115]) {
+    const { art, press, key, label } = game(height);
+    const selected = (text) => {
+      const { x, y, w, h } = art.find((a) => a.name === 'jade');
+      assert.equal(x + w / 2, label(text).x);
+      assert.equal(y + h / 2, label(text).y);
+      for (const a of art) assert.ok(a.y >= 0 && a.y + a.h <= height, a.name);
+    };
+    selected('Campaign');
+    key('down');
+    selected('Custom Game');
+    key('l');
+    press('Campaign');
+    assert.ok(art.some((a) => a.name === 'eclipse' && a.w === 500 && a.h === 260));
+    press('Start map');
+    assert.ok(art.some((a) => a.name === 'treasury'));
+    press('Menu');
+    selected('Back to game');
+  }
+});
 
 test('the dock keeps wave controls in place and only offers Undo for planning changes', () => {
   for (const height of [941, 1115]) {
@@ -410,6 +436,35 @@ test('updating from Menu keeps the selected clearing before the first placement'
   desktop.ready = () => true;
   paint();
   assert.deepEqual(restarts, [[0, 'Hard', 'basic']]);
+});
+
+test('landscapes persist and can change mid-wave without restarting the run', () => {
+  const prefs = new Map();
+  const g = game(941, prefs);
+  g.key('l');
+  assert.equal(prefs.get('landscape'), 'eclipse');
+  g.press('Settings');
+  g.press('Terrace');
+  assert.equal(prefs.get('landscape'), 'terrace');
+  const next = game(1115, prefs);
+  next.press('Campaign');
+  next.press('Start map');
+  next.tile(10, 4);
+  next.press('Start wave');
+  next.key('l');
+  assert.equal(prefs.get('landscape'), 'moonveil');
+  next.key('l');
+  assert.equal(prefs.get('landscape'), 'eclipse');
+  next.label('Pause');
+  next.label('40');
+  next.key('l');
+  assert.equal(prefs.get('landscape'), 'terrace');
+  next.label('Pause');
+  next.press('Menu');
+  next.press('Settings');
+  next.press('Eclipse');
+  next.press('Terrace');
+  assert.equal(prefs.get('landscape'), 'terrace');
 });
 
 test('native preferences survive a relaunch and pending updates wait for a new run', () => {

@@ -69,6 +69,8 @@ test('a pinned download produces the same portable file as a local build', async
     return readFileSync(resolve(__dirname, '..', path), encoding);
   }
   const expected = Bundle.assemble(read('index.html'), read);
+  // The updater stores the whole portable build as JSON in localStorage.
+  assert.ok(JSON.stringify({ ...target, html: expected }).length < 5 * 1024 * 1024);
   const markup = expected.split('<script>')[0];
   assert.doesNotMatch(markup, /<script defer src=|<link rel="stylesheet"|src="assets\//);
   downloads(t, paths);

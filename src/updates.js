@@ -150,6 +150,7 @@ const Updates = ((bundle) => {
       'Thornkeep',
       'Settings',
       '<div class="actions"><button id="audio"></button><button id="display">Fullscreen</button></div>' +
+        '<hr><small>Landscape · L to cycle</small><div id="landscapes" role="group" aria-label="Landscape"></div>' +
         '<hr><small>Game updates</small><p id="installed"></p><div class="channels" role="group" aria-label="Update channel">' +
         '<button data-channel="stable">Stable<em>Published releases</em></button>' +
         '<button data-channel="experimental">Experimental<em>Latest on main</em></button></div>' +

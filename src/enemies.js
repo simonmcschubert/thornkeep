@@ -4,11 +4,12 @@ const Enemies = (() => {
   function unit(name, sprite, hp, speed, harm, phase, family) {
     return { name, sprite, hp, speed, harm, phase, family, boss: !!family };
   }
+  // Portraits use the first pose of rows 0–19 in the animation sheet.
   const species = {
-    a: unit('Cinder mite', 12, 1, 1.32, 5),
-    r: unit('Pale runner', 13, 0.72, 2.36, 6, 'Sprints after 4 straight tiles, then rests'),
-    s: unit('Briar stag', 14, 3.75, 1.06, 14, 'Shields mites within 2 tiles · 25%'),
-    b: unit('Ironhorn', 15, 9, 0.83, 25, '50% HP · sheds armor, +30% speed'),
+    a: unit('Cinder mite', 16, 1, 1.32, 5),
+    r: unit('Pale runner', 17, 0.72, 2.36, 6, 'Sprints after 4 straight tiles, then rests'),
+    s: unit('Briar stag', 18, 3.75, 1.06, 14, 'Shields mites within 2 tiles · 25%'),
+    b: unit('Ironhorn', 19, 9, 0.83, 25, '50% HP · sheds armor, +30% speed'),
     f: unit('Glowfly', 20, 0.12, 1.8, 1, 'All 24 emerge together, then spread out'),
     n: unit('Mossback', 21, 3.3, 1.05, 10, 'After 3s unharmed · heals 1%/s'),
     w: unit('Trail spider', 22, 3.2, 1.35, 8, 'Silk speeds mites by 45% for 3s'),
@@ -26,6 +27,13 @@ const Enemies = (() => {
     V: unit('Mist vixen', 34, 18, 1.5, 35, 'Every bend · two 2s decoys', 'v'),
     C: unit('Geode king', 35, 15.5, 1.08, 40, 'Restores 3 crystals at every bend · −80% per hit', 'c'),
   };
+  // Sprite width in board pixels and stride length in tiles, in sheet order.
+  // The animation baker and both clients share these to keep feet planted.
+  const unitSize = [54, 68, 75, 78, 28, 67, 65, 60, 67, 67, 54, 96, 101, 105, 92, 96, 96, 95, 96, 96];
+  const stride = [
+    0.4, 1.26, 0.66, 0.56, 0, 0.98, 0.44, 0.75, 1.2, 0.45, 0.41, 1.66, 0.84, 0.76, 0, 1.15, 0.64, 0.95, 1.55,
+    0.65,
+  ];
   const bosses = ['A', 'R', 'F', 'S', 'T', 'W', 'V', 'N', 'C', 'k'];
   const swarmSize = 24;
   // Pair each variant's name with the value used by both its ability and its forecast.
@@ -226,6 +234,6 @@ const Enemies = (() => {
     g.emit('grow', e);
   }
 
-  return { species, bosses, bossVariant, customBoss, swarmSize, glowflySpeed, shield, damaged, pace, arrive, hatch };
+  return { species, unitSize, stride, bosses, bossVariant, customBoss, swarmSize, glowflySpeed, shield, damaged, pace, arrive, hatch };
 })();
 if (typeof module !== 'undefined') module.exports = Enemies;
