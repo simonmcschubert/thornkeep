@@ -102,10 +102,11 @@ public:
     }
     Q_INVOKABLE void sprite(int id, double x, double y, double size, bool flip = false) {
         static const QImage towers(":/towers.webp");
-        const auto &sheet = id < 16 ? atlas : towers;
-        const int cols = id < 16 ? 4 : 2;
+        static const QImage enemies(":/enemies.webp");
+        const auto &sheet = id < 16 ? atlas : id < 20 ? towers : enemies;
+        const int cols = id >= 16 && id < 20 ? 2 : 4;
         const int w = sheet.width() / cols, h = sheet.height() / cols;
-        id %= 16;
+        id = id >= 20 ? id - 20 : id % 16;
         p->save();
         p->translate(x, y);
         if (flip)

@@ -1182,24 +1182,25 @@
       text(l, y + 282, wave.title, 25, gold, 'left', true);
       text(r, y + 282, counts.join('   ·   ') + '       ' + wave.budget + ' gold', 19, pale, 'right');
       wave.roster.forEach((p, i) => {
-        let b = y + 318 + i * 73;
+        const b = y + 318 + i * 109;
         screen.rect(l, b, w - 72, 1, edge);
-        screen.sprite(p.sprite, l + 35, b + 36, 71);
+        screen.sprite(p.sprite, l + 35, b + 49, 78);
         text(l + 87, b + 23, p.size + ' × ' + p.name, 20, cream, 'left', true);
+        text(l + 310, b + 23, p.arrival, 17, pale);
         text(
           l + 87,
           b + 51,
-          p.hp + ' health   ·   ' + p.speed + ' tiles/s   ·   ' + p.harm + ' nest damage',
+          p.hp + ' health   ·   ' + p.speedLabel + ' tiles/s   ·   ' + p.harm + ' nest damage',
           17,
           pale
         );
-        if (p.phase) text(l + 290, b + 23, p.phase, 16, gold, 'left', false, 245);
+        if (p.phase) text(l + 87, b + 79, p.phase, 17, gold, 'left', false, 520);
         let right = r;
         for (const [id, n] of Object.entries(p.resist)) {
           if (!run.forms.includes(+id)) continue;
           text(right, b + 36, towers[id].name + ' −' + percent(n), 17, red, 'right');
-          screen.sprite(towers[id].sprite, right - 173, b + 36, 48);
-          right -= 212;
+          screen.sprite(towers[id].sprite, right - 148, b + 36, 48);
+          right -= 185;
         }
       });
     } else if (panel === 'help') {

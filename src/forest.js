@@ -20,7 +20,7 @@ function createForest(tiles, ctx, pathInk) {
     '#b6f558',
     '#ffae50',
   ];
-  const unitSize = { a: 47, r: 58, s: 68, b: 80, k: 105 };
+  const unitSize = { a: 47, r: 58, s: 68, b: 80, f: 24, n: 61, w: 59, t: 54, v: 58, c: 61, A: 49, k: 105 };
   const W = 1672,
     H = 941;
   const effects = [];
@@ -150,6 +150,45 @@ function createForest(tiles, ctx, pathInk) {
       tiles.ring(a, b, t.blast * 70, t.blast * 57, colors[t.type], 3, false);
     }
   }
+  // Mark the current route, including the preview of a planned placement.
+  function previewPhases(g, path, door) {
+    for (const p of g.wave.roster) {
+      if (p.entry !== undefined && p.entry !== door) continue;
+      if (p.key === 'F') {
+        const middle = (path.length - 1) / 2;
+        const [a, b] = center(path[Math.floor(middle)]);
+        const [c, d] = center(path[Math.ceil(middle)]);
+        const u = (a + c) / 2,
+          v = (b + d) / 2;
+        tiles.ring(u, v, 26, 22, '#ffbe5e', 3, true);
+        tiles.rect(u - 82, v - 54, 164, 26, '#0b211df7');
+        tiles.text(u, v - 41, 'Hatch if HP > 50%', 16, '#ffe29b', 'center', true);
+      }
+      if (!['r', 'R', 't', 'T', 'C', 'v', 'V'].includes(p.key)) continue;
+      let straight = 0;
+      for (let i = 1; i < path.length - 1; i++) {
+        const bend = path[i] - path[i - 1] !== path[i + 1] - path[i];
+        straight = bend ? 0 : straight + 1;
+        if (p.key === 'r' || p.key === 'R') {
+          if (straight !== 4) continue;
+          let last = i + 1;
+          while (
+            last < path.length - 1 &&
+            last < i + Math.round(p.speed * 1.4 * 1.5) &&
+            path[last + 1] - path[last] === path[i + 1] - path[i]
+          )
+            last++;
+          tiles.line([center(path[i]), center(path[last])], '#ff915e', 5);
+        } else {
+          if (!bend) continue;
+          const tint = p.key === 't' || p.key === 'T' ? '#6deadf' : '#da9cff';
+          tiles.ring(...center(path[i]), 19, 16, tint, 3, true);
+        }
+        if (!p.boss) break;
+      }
+    }
+  }
+
   function paint(g, hover, selected, previewForm = 0) {
     tiles.clear();
     pathInk.clear();
@@ -202,6 +241,10 @@ function createForest(tiles, ctx, pathInk) {
     tiles.opacity(g.phase === 'fight' ? 0.38 : 1);
     tiles.overlay(pathInk);
     tiles.opacity(1);
+    if (planning)
+      paths.forEach((path, i) => {
+        if (door === -1 || door === i) previewPhases(g, path, i);
+      });
     for (const id of g.map.water) tiles.sprite(10, ...center(id), 78);
     for (const id of g.map.stone) tiles.sprite(9, ...center(id), 77);
     const [u, v] = center(g.map.gate);
@@ -418,6 +461,19 @@ function createForest(tiles, ctx, pathInk) {
     }
     ctx.opacity(1);
   }
+  function phaseLabel(e) {
+    if (e.charging) return 'Charge ×' + (1 + 2.5 * e.rush).toFixed(1);
+    if (e.roots > 0) return 'Rooted';
+    if (e.healing) return 'Healing';
+    if (e.rest > 0) return 'Rest';
+    if (e.dash > 0) return 'Sprint';
+    if (e.leap > 0) return 'Leap';
+    if (e.key === 'b' && e.transformed) return 'Unarmored';
+    if (e.key === 'k' && e.transformed) return 'Brood';
+    if (e.key === 'F' && !e.hatched) return e.life > e.hp / 2 ? 'Clutch' : 'Clutch broken';
+    return '';
+  }
+
   function frame(g, now, dt) {
     ambience(now, g);
     for (const t of g.plants.values()) {
@@ -437,26 +493,74 @@ function createForest(tiles, ctx, pathInk) {
       ctx.oval(X(s.x), Y(s.y), s.blast * 70, s.blast * 57, '#ff73301e');
       ctx.ring(X(s.x), Y(s.y), s.blast * 70, s.blast * 57, '#ffab70ce', 2, true);
     }
+    for (const id of g.silk.keys()) {
+      const [u, v] = center(id);
+      ctx.oval(u, v, 36, 29, '#d787ff38');
+      for (const n of [-1, 1])
+        ctx.line(
+          [
+            [u - 24, v + 15 * n],
+            [u + 24, v - 15 * n],
+          ],
+          '#e6beffbb',
+          2
+        );
+    }
+    let previous;
     for (const e of g.enemies) {
       if (e.life <= 0) continue;
-      const u = X(e.x),
-        v = Y(e.y),
-        s = unitSize[e.key];
-      ctx.oval(u, v + 9, s * 0.4, 9, '#0b0706a0');
-      ctx.glow(u, v, s * 0.6, e.slow ? '#45bcff9f' : e.poisonTime ? '#bcff3caa' : '#ae290957');
-      ctx.sprite(e.sprite, u, v - 6, s, e.facing === -1);
-      if (e.resting || e.sprinting || e.transformed) {
-        const color = e.resting ? '#fff1ac' : '#ff9258';
+      const fly = e.key === 'f';
+      const angle = e.index * 2.4;
+      const u = X(e.x) + (fly ? Math.cos(angle) * (12 + e.index) : 0),
+        v = Y(e.y) + (fly ? Math.sin(angle) * (10 + e.index) : 0),
+        s = unitSize[e.key] || 92;
+      if (e.key === 'A') {
+        if (previous && previous.index + 1 === e.index)
+          ctx.line(
+            [
+              [X(previous.x), Y(previous.y)],
+              [u, v],
+            ],
+            '#e87649',
+            6
+          );
+        previous = e;
+      }
+      if (e.key === 's' || e.key === 'S') {
+        const radius = e.boss ? 3 : 2;
+        ctx.oval(u, v, 70 * radius, 57 * radius, '#92f5af18');
+        ctx.ring(u, v, 70 * radius, 57 * radius, '#adffb595', 2, true);
+      }
+      if (Thornkeep.enemy.shield(g, e)) ctx.ring(u, v, 28, 23, '#adffb5', 3, false);
+      if (e.riding) ctx.ring(u, v + 6, 22, 14, '#dda1ff', 2, true);
+      if (e.decoy) ctx.opacity(0.44);
+      if (!fly) ctx.oval(u, v + 9, s * 0.4, 9, '#0b0706a0');
+      ctx.glow(
+        u,
+        v,
+        s * 0.6,
+        e.slow ? '#45bcff9f' : e.poisonTime ? '#bcff3caa' : fly ? '#ffd65eae' : '#ae290957'
+      );
+      const sprite = e.key === 'A' && e.index ? 12 : e.sprite;
+      ctx.sprite(sprite, u, v - 6, s, e.facing === -1);
+      if (e.decoy) {
+        ctx.opacity(1);
+        continue;
+      }
+      const phase = phaseLabel(e);
+      if (phase) {
+        const color = e.healing ? '#84ffc0' : e.rest > 0 ? '#fff1ac' : '#ff9258';
         ctx.ring(u, v + 5, s * 0.46, s * 0.24, color, 3, true);
-        const phase = e.resting ? 'Rest' : e.sprinting ? 'Sprint' : e.key === 'b' ? 'Unarmored' : 'Brood';
         ctx.text(u, v + s * 0.44, phase, 16, color, 'center', true);
       }
+      for (let j = 0; j < e.plates; j++) ctx.oval(u - 12 + j * 12, v - s * 0.38 - 21, 4, 5, '#d5a5ff');
       if (e.role) {
         const color = e.role === 'Seeds' ? colors[5] : e.role === 'Nectar' ? colors[8] : colors[6];
         ctx.ring(u, v + 5, s * 0.51, s * 0.29, color, 2.5, false);
         ctx.text(u, v - s * 0.38 - 26, e.role, 15, color, 'center', true);
       }
       if (e.slowTime > 0) ice(u, v, s, e.slowTime);
+      if (fly) continue;
       const top = v - s * 0.38 - 11;
       if (e.hit > 0.02) ctx.glow(u, v - 8, 20, e.poisonTime ? '#cbff5477' : '#fff5b8c5');
       ctx.rect(u - 22, top - 2, 44, 9, '#0c100feb');

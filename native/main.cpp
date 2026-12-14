@@ -213,7 +213,7 @@ public:
         global.setProperty("trail", engine.newQObject(&trail));
         global.setProperty("screen", engine.newQObject(&screen));
         QString program;
-        for (auto file : {":/campaign.js", ":/garden.js", ":/planning.js", ":/statistics.js", ":/game.js",
+        for (auto file : {":/enemies.js", ":/campaign.js", ":/garden.js", ":/planning.js", ":/statistics.js", ":/game.js",
                           ":/custom.js", ":/controls.js", ":/forest.js", ":/desktop.js"})
             program += QString::fromUtf8(readFile(file)) + "\n";
         ui = checked(engine.evaluate(program, "Thornkeep"));
