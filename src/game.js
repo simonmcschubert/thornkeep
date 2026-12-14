@@ -328,7 +328,7 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
         left: path.length - 1,
         age: 0,
         traveled: 0,
-        plates: spec.key === 'c' || spec.key === 'C' ? 3 : 0,
+        plates: spec.key === 'c' || spec.key === 'C' ? spec.crystals ?? 3 : 0,
         venom: 0,
         poisonTime: 0,
         slow: 0,
@@ -342,7 +342,8 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
     // Children inherit the live route but never a bounty, carrier or spawn slot.
     summon(parent, key, speed, decoyAt, index) {
       const kind = data.species[key];
-      const base = parent.hp / data.species[parent.key].hp;
+      // Only the boss receives the bonus for a return visit.
+      const base = (parent.baseHp ?? parent.hp) / data.species[parent.key].hp;
       const decoy = decoyAt !== undefined;
       const hp = Math.max(1, Math.round(base * (decoy ? 1 : kind.hp)));
       const e = this.spawn(
@@ -706,7 +707,7 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
       const queue = this.wave.wave;
       while (this.spawned < queue.length && queue[this.spawned].time <= this.elapsed)
         this.spawn(queue[this.spawned++]);
-      for (const [id, until] of this.silk) if (until <= this.elapsed) this.silk.delete(id);
+      for (const [id, trail] of this.silk) if (trail.until <= this.elapsed) this.silk.delete(id);
       // A hatch or projection created during movement takes its first step next tick.
       const moving = this.enemies.length;
       for (let i = 0; i < moving; i++) this.move(this.enemies[i], step);

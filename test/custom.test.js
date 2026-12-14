@@ -84,7 +84,52 @@ test('Marathon keeps campaign pacing through 20, then increases health through 2
   assert.equal(rotation.length, 20);
   assert.deepEqual(new Set(rotation.slice(0, 10)), new Set(bosses));
   assert.deepEqual(rotation.slice(10), rotation.slice(0, 10));
+  assert.equal(waves[99].roster[0].bossLevel, 1);
+  assert.equal(waves[109].roster[0].bossLevel, 2);
+  assert.equal(waves[199].roster[0].bossLevel, 2);
   assert.ok(waves.at(-1).wave.some((e) => e.boss));
+});
+
+test('each family levels up on return, caps at three and resets on a new custom game', () => {
+  const draft = new Setup();
+  draft.set('seed', 9);
+  draft.set('waves', 200);
+  draft.set('boss', 'Every 5');
+  const map = draft.build();
+  const names = new Set(),
+    sprites = new Set();
+  for (let encounter = 0; encounter < 40; encounter++) {
+    const i = 5 * encounter + 4;
+    const { roster, wave, title, budget } = map.waves[i];
+    const boss = roster[0];
+    const level = Math.min(3, 1 + Math.floor(encounter / 10));
+    const key = bosses[(9 + encounter) % 10];
+    assert.equal(boss.key, key);
+    assert.equal(boss.bossLevel, level);
+    assert.ok(title.includes(boss.name));
+    const extra = i - 19;
+    const health = i < 20 ? baseHealth(i) : baseHealth(19) * (1 + extra / 12 + (extra / 100) ** 2);
+    for (const e of wave) {
+      const base = Math.round(health * species[e.key].hp);
+      assert.equal(e.hp, e.boss ? Math.round((base * [0, 100, 115, 130][level]) / 100) : base);
+      if (e.boss) {
+        assert.equal(e.sprite, boss.sprite);
+        assert.equal(e.phase, boss.phase);
+        assert.equal(e.name, boss.name);
+      }
+    }
+    assert.equal(
+      wave.reduce((sum, e) => sum + e.bounty, 0),
+      budget
+    );
+    names.add(boss.name);
+    sprites.add(boss.sprite);
+  }
+  assert.equal(names.size, 30);
+  assert.equal(sprites.size, 30);
+  assert.deepEqual(restore(map.custom).waves, map.waves);
+  draft.set('boss', 'Final only');
+  assert.equal(draft.build().waves.at(-1).roster[0].name, 'Crown eater');
 });
 
 test('boss intervals, composition, difficulty, resistances and income apply to the actual spawns', () => {

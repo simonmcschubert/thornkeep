@@ -43,6 +43,79 @@ test('Balanced keeps all ten regulars even with bosses every fifth wave, and ret
   assert.deepEqual(draft.build().waves, map.waves);
 });
 
+for (const level of [2, 3]) {
+  test('level ' + level + ' bosses use their upgraded abilities in combat', () => {
+    const draft = new Setup();
+    draft.set('seed', 0);
+    draft.set('waves', 200);
+    draft.set('boss', 'Every 5');
+    const map = draft.build();
+    function encounter(key) {
+      const g = new Run(map);
+      g.waveIndex = ((level - 1) * 10 + bosses.indexOf(key)) * 5 + 4;
+      g.start();
+      const e = g.spawn(g.wave.wave[0]);
+      assert.equal(e.key, key);
+      assert.equal(e.bossLevel, level);
+      return [g, e];
+    }
+
+    const [chain] = encounter('A');
+    assert.equal(chain.wave.wave.length, level === 2 ? 7 : 8);
+
+    const [pack, wolf] = encounter('R');
+    wolf.dash = 1;
+    pack.move(wolf, step);
+    near(wolf.walked, wolf.speed * step * (level === 2 ? 1.55 : 1.7));
+
+    const [hive, queen] = encounter('F');
+    queen.traveled = queen.left;
+    hive.move(queen, step);
+    const flies = hive.enemies.slice(1);
+    assert.equal(flies.length, level === 2 ? 30 : 36);
+    assert.equal(new Set(flies.map((e) => e.speed)).size, flies.length);
+    assert.ok(flies.every((e) => e.bounty === 0 && e.hp === Math.round((queen.baseHp / 23) * 0.12)));
+
+    const [herd] = encounter('S');
+    const runner = spawn(herd, 'r');
+    herd.strike(runner, 100, 0);
+    near(runner.life, level === 2 ? 960 : 970);
+
+    const [web, spider] = encounter('W');
+    web.move(spider, step);
+    const mite = spawn(web, 'a');
+    web.move(mite, step);
+    near(mite.walked, mite.speed * step * (level === 2 ? 1.6 : 1.75));
+
+    const [grove, elder] = encounter('N');
+    grove.strike(elder, elder.hp / 2, 0);
+    move(grove, elder, 30);
+    near(elder.life / elder.hp, level === 2 ? 0.56 : 0.58);
+
+    for (const key of ['T', 'V', 'C']) {
+      const [g, e] = encounter(key);
+      e.path = [cell(0, 0), ...Array.from({ length: 7 }, (_, y) => cell(1, y))];
+      if (key === 'C') {
+        assert.equal(e.plates, level === 2 ? 4 : 5);
+        g.strike(e, 10, 0);
+      }
+      while (e.walked < 1) g.move(e, step);
+      if (key === 'C') assert.equal(e.plates, level === 2 ? 4 : 5);
+      if (key === 'V') assert.equal(g.enemies.filter((o) => o.decoy).length, level === 2 ? 3 : 4);
+      if (key === 'T') {
+        const before = e.walked;
+        g.move(e, step);
+        near(e.walked - before, e.speed * step * (level === 2 ? 4.5 : 5));
+      }
+    }
+
+    const [brood, beetle] = encounter('k');
+    brood.strike(beetle, beetle.hp * 0.31, 0);
+    assert.equal(brood.enemies.length - 1, level === 2 ? 6 : 8);
+    assert.ok(brood.enemies.slice(1).every((e) => e.key === 'a' && !e.bounty));
+  });
+}
+
 test('24 low-health glowflies enter together, spread out and cost one health each', () => {
   const g = new Run();
   g.waveIndex = 10;

@@ -48,3 +48,66 @@ The built-in OpenAI ImageGen tool extracted six regular enemies and ten bosses f
 ```text
 Use case: background-extraction. Convert the provided bestiary sheet into a production game sprite sheet with a completely TRANSPARENT alpha background. Preserve all sixteen colorful detailed fantasy creature illustrations, unchanged in content and order. Remove the entire ivory background to transparency including the gaps in the legs. Each of the 16 separate sprites must be fully contained at the exact center of its own cell on an evenly spaced four-column, four-row grid. Centers 12.5%, 37.5%, 62.5%, 87.5% both axes. Scale each to occupy no more than 84% of its cell and leave transparent gutters around every animal. Keep the same handpainted, dimensional shading, clean strong silhouettes and bright highlights readable at small scale on a dark forest floor. No background, no writing, no tiles or borders, no shadows, no glow spill. All facing right, exactly as pictured. Square 1:1 image.
 ```
+
+## [Boss upgrades](boss-levels.webp)
+
+The ten level 1 bosses use [the original sheet](enemies.webp). Custom Game uses a separate transparent 1280 × 1024 WebP for the 20 upgraded bosses.
+
+Read the sheet left to right in 256 × 256 cells. The first two rows hold level 2 (sprites 36–45) and the last two hold level 3 (sprites 46–55). Each pair follows the [boss rotation](../src/enemies.js).
+
+Health bonuses are relative to level 1 on the same wave. They apply to each boss segment and leave escorts and summons unchanged.
+
+| Level 1 | Level 2 (+15% health) | Level 3 (+30% health) | Ability across levels |
+| --- | --- | --- | --- |
+| Ember chain | Cinder spine | Inferno chain | 6 → 7 → 8 segments |
+| Moonchaser | Frostfang | Eclipse wolf | Sprint bonus of 40% → 55% → 70% |
+| Hive Queen | Amber Queen | Sun Empress | Hatches 24 → 30 → 36 glowflies |
+| Old Hart | Autumn Hart | Sunfire Hart | Blocks 50% → 60% → 70% of damage to nearby runners |
+| Marsh king | Lotus king | Marsh titan | Leaps at 4× → 4.5× → 5× speed |
+| Silk Matriarch | Thornweaver | Veilweaver | Mites move 45% → 60% → 75% faster on silk |
+| Mist vixen | Tide vixen | Aurora vixen | Casts 2 → 3 → 4 decoys per bend |
+| Grove elder | Bloom elder | Everroot | Heals 4% → 6% → 8% per second while rooted |
+| Geode king | Shard king | Geode titan | Regrows 3 → 4 → 5 crystals per bend |
+| Crown eater | Crown breaker | Kingsbane | Releases 4 → 6 → 8 mites |
+
+<details>
+<summary>Built-in OpenAI ImageGen prompts</summary>
+
+Each reference repeated the original sprites in two rows. All three sheets used this opening prompt with transparency enabled.
+
+```text
+Use case: stylized-concept. Edit the attached Thornkeep boss atlas. It shows the SAME level 1 animals twice as a placement template. Paint two NEW more powerful evolutions of each creature, only those upgrades. Keep its species, posture, direction, distinctive colors and visual identity, in the SAME columns as the reference. The UPPER ROW must be a visibly upgraded level 2, the LOWER ROW a spectacular final level 3 that develops the level 2 feature into a striking new silhouette even at 80 pixels. Make the differences bold and anatomical. No generic accessories. Match the reference: beautifully detailed hand-painted 2.5D high fantasy game miniatures for a dark mossy forest. Rich luminous colors inside crisp dark contours, sculpted depth, bright highlights from top left, strong large shapes, clean edges, no noise. All creatures side view facing RIGHT.
+Layout: exactly TWO separate evenly spaced rows, CENTERS at 25% and 75% of canvas height. Each sprite fits within 84% of its own invisible square, full body and extremities including feet. Even sizing. Wide completely transparent gutters between animals in both directions. Genuine transparent alpha background including gaps between limbs. NO scenery, base, floor, shadows, text, letters, labels, borders, boxes, grids, frames, bells, jewelry, people or floating particles. Keep glow sharply contained within silhouettes.
+```
+
+Each sheet appended one of the following prompts.
+
+```text
+Wide 2:1 atlas, FOUR columns centered at 12.5%, 37.5%, 62.5%, 87.5%. Exactly EIGHT separate creatures. From left to right:
+1. Ember chain, horizontal lava centipede. Upper: rows of hooked red obsidian spines rise along its glossy rounded black-red plates, hotter orange seams. Lower: every segment erupts into a tall sharply defined swept-back flame fin with a yellow-white molten heart and a dark volcanic shell.
+2. Moonchaser, running white arctic wolf. Upper: a great collar of oversize teal ice blades sweeps back around its neck and over powerful shoulders. Lower: an enormous crescent of glacial blades frames the white face and forms a dramatic spiky mane, with midnight blue shadows and radiant cyan cores, long windswept ivory tail.
+3. Hive Queen, honey bee with glowing honeycomb abdomen. Upper: a second pair of broad amber-veined wings and an amber chitin crest. Lower: majestic sprawling stained-glass fan of four golden honeycomb wings with glowing white tips, a bold sun-shaped head crest and bright swollen amber abdomen. No flowers.
+4. Old Hart, walking elk with a tree for antlers. Upper: exposed forked pale wood antlers extend high out of a rust-red canopy, bark shoulder plates. Lower: towering thick golden branched antlers spread above a deep crimson tree canopy lit by the veins of a golden sun, massive dark bark body with glowing golden fissures.
+```
+
+```text
+Landscape 3:2 atlas. THREE columns centered at 16.7%, 50%, 83.3%. Exactly SIX separate creatures. Left to right:
+1. Marsh king, a squat jade toad with a turquoise throat. Upper: large orange water lily blooms among broad golden lotus pads on its head and back, muscular hind legs and bright gold cheek. Lower: massive deep teal toad, gigantic fiery orange and coral lotus with golden heart emerges from layered lily pads high on its back. Glowing cyan ribbed throat expands forward. Keep head visible, squat and powerful.
+2. Silk Matriarch, violet spider with glowing rose abdomen dressed in fine silk. Upper: dark thorny purple chitin and two open rose-pink flowers on her abdomen, pearl white web netting. Lower: several long, arching, black-violet thorns grow out from her back like a ribcage with a large, very visible fan of snowy white scalloped spiderweb stretched between them like a sail, bright magenta heart within. Eight clean angular legs.
+3. Mist vixen, long-legged slim blue fox. Upper: three distinctly separated thick curved tails fan up and back from her rump, each a sapphire plume with brilliant turquoise and white tip, deep blue body. Lower: dramatic huge spread fan of SEVEN long distinct curling tails with negative space between their tips rising high and sweeping back from the rump, graduated from indigo to electric violet to silvery white flame tips. Bright icy chest ruff. Keep the pointed ears, face and four graceful running legs clearly visible.
+```
+
+```text
+Landscape 3:2 atlas. THREE columns centered at 16.7%, 50%, 83.3%. Exactly SIX separate creatures. Left to right:
+1. Grove elder, snail with an enormous bronze spiral shell and a living tree. Upper: a thick root braces the shell and a windswept tree in pale pink blossom grows from it. Lower: a towering sacred bonsai with multiple shelves of brilliant pink cherry blossoms, glowing gold sap, an ancient gnarled trunk with thick braided roots wrapped around an exposed shiny golden spiral. Still very obviously a right-facing snail with eyestalks.
+2. Geode king, armored blue crab with purple crystal cluster on its back. Upper: purple quartz blades also grow from the backs of its two new, oversized cobalt pincers. Lower: enormous curved amethyst geode claws framing face, with a huge cathedral of tall, clear, faceted indigo crystal spears with radiant lilac cores and sharp white tips growing from its back, dark blue armor, cyan eyes.
+3. Crown eater, stag beetle with dark shell, ruby red eggs and gold horn. Upper: two large upward-curving gilded antler mandibles with forked tips, chunky obsidian and red chitin plates protecting the ruby eggs on its back. Lower: colossal branching gold-edged black stag beetle mandibles form a jagged open crown shape ahead of its head, ruby-red flared spiky armored wing cases open on its back to reveal an incandescent scarlet core. Keep a beetle with six jointed insect legs and a red eye.
+```
+
+A final pass removed the haze around the toad, spider and fox before packing the atlas.
+
+```text
+Use case: background-extraction. Request: extract the SIX existing game sprites in this sheet exactly, as individual sharp clean cutouts with NO colored haze anywhere. Remove the entire hazy colored background including the faint luminous cloud around each animal. REPLACE it with absolute ZERO ALPHA 100% TRANSPARENCY up to each animal's sharp outline. Very important, all 6 distinct silhouettes must be individually usable on a DARK forest background. No fog, no shadows, no bloom, no surrounding colored light, no aura. Complete transparency in the gaps between legs and between the tips of the fox tails. Preserve every hair, leaf, thin leg, bright firelight inside and the intricate white silk wings between the spider spines. Keep exactly the supplied characters, colors, shapes, textures, face, pose, level differences, arrangement, details, and size relationship. Top row: lotus toad, flower spider, ice-blue three-tailed fox. Bottom: giant-lotus toad, spider with fan of webs, many-tailed violet fox. Each remains inside its same respective cell of a 3 columns × 2 rows grid with slightly more padding of transparent space around each sprite. 3:2 landscape. No writing or grids, no ground or scenery, no bells.
+```
+
+</details>

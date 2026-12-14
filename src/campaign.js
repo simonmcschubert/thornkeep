@@ -576,10 +576,10 @@ const Campaign = ((enemy) => {
 
   const baseHealth = (i) => 22 + 4.4 * i + 1.04 * i * i;
 
-  function bossPacks(key, flank = false) {
+  function bossPacks(key, flank = false, segments = 6) {
     switch (key) {
       case 'A':
-        return [[6, 'A', 0.48, 0, 0]];
+        return [[segments, 'A', 0.48, 0, 0]];
       case 'S':
         return [
           [1, 'S', 0, 0, 0],
@@ -618,14 +618,14 @@ const Campaign = ((enemy) => {
   }
 
   // Both modes expand a wave once so the forecast, combat and payouts agree.
-  function expandWave(map, i, difficulty, packs, budget, health, tier, title = 'Wave ' + (i + 1)) {
+  function expandWave(map, i, difficulty, packs, budget, health, tier, title = 'Wave ' + (i + 1), boss) {
     const count = packs.reduce((n, [size]) => n + size, 0);
     const wave = [],
       roster = [];
     let time = 0.4;
     for (const [size, key, spacing, delay, lane] of packs) {
       if (delay !== undefined) time = 0.4 + delay;
-      const kind = species[key];
+      const kind = boss?.key === key ? boss : species[key];
       const resist = {};
       if (tier >= 0 && (i >= 4 || tier >= 2)) {
         if (key === 's') resist[1] = 0.28;
@@ -642,6 +642,10 @@ const Campaign = ((enemy) => {
       const hp = Math.round((base * difficulty.health) / 100);
       const entry = lane === undefined ? undefined : (i + lane) % map.entrances.length;
       const pack = Object.assign({}, kind, { hp, key, resist, size, entry, time });
+      if (kind.bossLevel > 1) {
+        pack.baseHp = hp;
+        pack.hp = Math.round((hp * (100 + 15 * (kind.bossLevel - 1))) / 100);
+      }
       const laneName =
         entry === undefined && map.entrances.length > 1 ? 'Rotating' : String.fromCharCode(65 + (entry ?? 0));
       pack.speedLabel = key === 'f' ? '1.65–2' : String(kind.speed);

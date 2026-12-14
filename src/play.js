@@ -22,16 +22,16 @@
   const icon = (name) => '<svg aria-hidden="true"><use href="#' + name + '"/></svg>';
   const coin = (amount) => '<span class="price">' + icon('coin') + amount + '</span>';
   const token = (id) => {
-    const { sheet, cols, col, row } = spriteFrame(id);
-    const step = 100 / (cols - 1);
-    return `<i aria-hidden="true" class="token ${sheet}" style="background-position:${col * step}% ${row * step}%"></i>`;
+    const { sheet, cols, rows, col, row } = spriteFrame(id);
+    const position = (col * 100) / (cols - 1) + '% ' + (row * 100) / (rows - 1) + '%';
+    return `<i aria-hidden="true" class="token ${sheet}" style="background-position:${position}"></i>`;
   };
   const pad = (n) => String(n).padStart(2, '0');
   const percent = (n) => Math.round(n * 100) + '%';
   const panel = $('panel'),
     card = $('inspector'),
     ground = $('ground');
-  const sheets = { grove: $('grove'), towers: $('towers'), enemies: $('enemies') };
+  const sheets = { grove: $('grove'), towers: $('towers'), enemies: $('enemies'), bosses: $('bosses') };
   const Forest = browserForest(ground, $('action'), sheets, $('nest'));
   const saveKey = (mode) => 'thornkeep.records.v1' + (mode === normal ? '' : '.' + mode.name);
   const scores = new Map();

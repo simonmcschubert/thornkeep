@@ -15,8 +15,7 @@ const Custom = ((game) => {
     openTiles,
     routes,
     towers,
-    species,
-    bosses,
+    enemy,
     bossPacks,
     groups,
     baseHealth,
@@ -145,9 +144,9 @@ const Custom = ((game) => {
     const pick = picker(s.seed ^ 0x9e3779b9);
     const order = orders[s.composition];
     const interval = { 'Every 5': 5, 'Every 10': 10, 'Final only': s.waves }[s.boss];
-    let nextBoss = s.seed % bosses.length;
+    let encounters = 0;
     map.waves = Array.from({ length: s.waves }, (_, i) => {
-      const boss = interval && (i + 1) % interval === 0 ? bosses[nextBoss++ % bosses.length] : null;
+      const boss = interval && (i + 1) % interval === 0 ? enemy.customBoss(s.seed, encounters++) : null;
       const group = order ? order[i % order.length] : pick(orders.Balanced.slice(0, i + 4));
       // Follow campaign growth through wave 20. After that keep pack sizes and
       // payouts bounded, raising health as the player adds fully upgraded towers.
@@ -155,7 +154,7 @@ const Custom = ((game) => {
       const extra = i - level;
       const health = baseHealth(level) * (1 + extra / 12 + (extra / 100) ** 2);
       const budget = Math.round(((26 + 2 * level) * s.income) / 100);
-      const packs = boss ? bossPacks(boss) : groups[group](level);
+      const packs = boss ? bossPacks(boss.key, false, boss.segments) : groups[group](level);
       return expandWave(
         map,
         i,
@@ -164,7 +163,8 @@ const Custom = ((game) => {
         budget,
         health,
         s.resistances === 'On' ? 3 : -1,
-        boss ? 'Wave ' + (i + 1) + ' · ' + species[boss].name : undefined
+        boss ? 'Wave ' + (i + 1) + ' · ' + boss.name + ' · Level ' + boss.bossLevel : undefined,
+        boss
       );
     });
     return map;

@@ -1,8 +1,14 @@
 // Browser drawing backend for the shared clearing and combat effects.
+const spriteSheets = [
+  { sheet: 'bosses', first: 36, cols: 5, rows: 4 },
+  { sheet: 'enemies', first: 20, cols: 4, rows: 4 },
+  { sheet: 'towers', first: 16, cols: 2, rows: 2 },
+  { sheet: 'grove', first: 0, cols: 4, rows: 4 },
+];
 function spriteFrame(id) {
-  if (id >= 20) return { sheet: 'enemies', cols: 4, col: (id - 20) % 4, row: Math.floor((id - 20) / 4) };
-  const cols = id < 16 ? 4 : 2;
-  return { sheet: id < 16 ? 'grove' : 'towers', cols, col: id % cols, row: Math.floor((id % 16) / cols) };
+  const { sheet, first, cols, rows } = spriteSheets.find((s) => id >= s.first);
+  const index = id - first;
+  return { sheet, cols, rows, col: index % cols, row: Math.floor(index / cols) };
 }
 function browserForest(grid, live, sheets, moth) {
   function brush(canvas) {
@@ -66,11 +72,11 @@ function browserForest(grid, live, sheets, moth) {
         if (moth.naturalWidth) p.drawImage(moth, x - width / 2, y - width / 3, width, width * 2 / 3);
       },
       sprite(id, x, y, size, flip) {
-        const { sheet, cols, col, row } = spriteFrame(id);
+        const { sheet, cols, rows, col, row } = spriteFrame(id);
         const atlas = sheets[sheet];
         if (!atlas.naturalWidth) return;
         const dx = atlas.naturalWidth / cols,
-          dy = atlas.naturalHeight / cols;
+          dy = atlas.naturalHeight / rows;
         p.save();
         p.translate(x, y);
         if (flip) p.scale(-1, 1);

@@ -596,7 +596,9 @@ test('Custom Game offers a 200-wave Marathon with a paged forecast and a separat
   key('w');
   for (let i = 0; i < 9; i++) press('Next');
   press('200');
-  label('Crown eater');
+  label('Crown breaker');
+  label('Level 2');
+  label('6 mites');
   key('escape');
   press('Menu');
   press('Restart');
