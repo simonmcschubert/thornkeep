@@ -7,6 +7,7 @@
     towers,
     stats,
     describe,
+    lives,
     upgradeLabel,
     upgradeChange,
     branches,
@@ -178,7 +179,7 @@
       $(id).hidden = p.mode !== 'heat';
     if (p.mode === 'draw') {
       $('draft').textContent = p.cells.size + ' planned · ' + p.cost + ' gold · ' + p.summary;
-      $('build-plan').textContent = 'Build ' + p.count + ' · ' + p.count * towers[0].cost + 'g';
+      $('build-plan').textContent = 'Build ' + p.count + ' · ' + p.count * towers[0].cost + ' gold';
       $('build-plan').disabled = !p.count;
       $('clear-plan').disabled = !p.cells.size;
     } else if (p.mode === 'heat') {
@@ -211,9 +212,9 @@
     inspect();
     notify(
       mode === 'draw'
-        ? 'Drag to draw or erase. Choose Done to plant individual Buds.'
+        ? 'Drag to draw or erase. Choose Done to build individual Buds.'
         : mode
-          ? 'Hover a tile to estimate reach. Arrows switch towers.'
+          ? 'Hover over a tile to preview tower range. Use the arrows to switch tower types.'
           : ''
     );
   }
@@ -246,8 +247,8 @@
     if (!id) {
       preview.innerHTML =
         '<strong>' +
-        'Choose a permanent form' +
-        '</strong><br>Press a form key to preview. Repeat it or press Enter to confirm.';
+        'Choose a permanent tower type' +
+        '</strong><br>Press a tower’s key to preview its range. Press it again or Enter to confirm.';
     } else {
       const t = towers[id];
       preview.innerHTML =
@@ -321,7 +322,7 @@
     const cost = run.price(id, t.type);
     const next = t.type && Number.isFinite(cost);
     const action = !t.type
-      ? '<button class="primary buy" data-key="r">Choose form <kbd>R</kbd></button>'
+      ? '<button class="primary buy" data-key="r">Choose type <kbd>R</kbd></button>'
       : next
         ? `<button class="primary buy" data-key="r" data-buy="${t.type}">Upgrade ${coin(cost)} <kbd>R</kbd></button>`
         : '';
@@ -329,8 +330,8 @@
     const change = next
       ? `<small>${t.level ? upgradeLabel(t) : 'Level 2 · Choose path'}</small>${upgradeChange(t)}`
       : t.type
-        ? 'Fully grown'
-        : 'Pick a permanent form';
+        ? 'Fully upgraded'
+        : 'This choice is permanent';
     const [branch, info] = branchInfo(t);
     const about = `<small>${branch}</small>${info}`;
     card.innerHTML = `
@@ -409,10 +410,10 @@
     if (t && !controls.tower) {
       const cost = run.price(id, t.type);
       const action = !t.type
-        ? 'R · Choose form'
+        ? 'R · Choose type'
         : Number.isFinite(cost)
           ? 'R · Upgrade for ' + cost + ' gold'
-          : 'Fully grown';
+          : 'Fully upgraded';
       tip =
         towers[t.type].name +
         (t.type ? ' · Level ' + (t.level + 1) : '') +
@@ -423,7 +424,7 @@
         action;
     } else if (door !== -1)
       tip = 'Entrance ' + String.fromCharCode(65 + door) + ' · ' + (run.paths[door].length - 1) + ' steps';
-    else if (id === run.map.gate) tip = 'The nest · ' + run.healthLabel + ' health';
+    else if (id === run.map.gate) tip = 'Base · ' + lives(run.hp) + ' left';
     else if (placement) {
       if (!run.previews.get(id)) {
         const letters = run.blocked
@@ -431,7 +432,7 @@
           .map((at) => String.fromCharCode(65 + run.map.entrances.indexOf(at)));
         tip =
           run.paths.length === 1
-            ? 'Keep a route open to the nest.'
+            ? 'Keep a path open to the base.'
             : 'Blocked entrance · ' + letters.join(', ');
       } else if (placement.error) tip = placement.error;
       else if (run.previews.get(id) !== run.paths) {
@@ -441,7 +442,7 @@
             const before = run.paths[i].length - 1,
               after = route.length - 1;
             if (before === after) return [];
-            const entrance = run.paths.length === 1 ? 'Route' : String.fromCharCode(65 + i);
+            const entrance = run.paths.length === 1 ? 'Path' : String.fromCharCode(65 + i);
             return [entrance + ' · ' + before + ' → ' + after + ' steps'];
           })
           .join('\n');
@@ -673,7 +674,7 @@
           <div class="row"><button id="basic">Basic</button><button id="advanced">Advanced</button><button id="garden-tab">Garden</button></div>
           <div id="basic-options">${fields(Custom.basic)}</div>
           <div id="advanced-options" hidden>${fields(Custom.advanced)}
-            <p>Available towers · Keep at least one form</p>
+            <p>Available towers · Choose at least one type</p>
             <div class="tower-options">${choices}</div>
           </div>
           <div id="garden-options" hidden>
@@ -683,8 +684,8 @@
           </div>
         </div>
         <div class="setup">
-          <small>Opening routes</small>
-          <canvas id="preview" width="500" height="260" aria-label="Opening routes"></canvas>
+          <small>Enemy paths</small>
+          <canvas id="preview" width="500" height="260" aria-label="Enemy paths"></canvas>
           <button id="randomize">Randomize map</button>
           <div id="summary" aria-live="polite"></div>
           <em id="garden-summary"></em>
@@ -775,7 +776,7 @@
           <div id="map-list"></div>
         </div>
         <div class="setup">
-          <canvas id="preview" width="500" height="260" aria-label="Opening routes"></canvas>
+          <canvas id="preview" width="500" height="260" aria-label="Enemy paths"></canvas>
           <div id="selection" aria-live="polite"></div>
           <div class="row"><small>Difficulty</small><span class="end" id="health-scale"></span></div>
           <div class="modes" role="group" aria-label="Difficulty">${levels}</div>
@@ -814,7 +815,7 @@
       $('cleared').textContent = selection.completed + ' / ' + maps.length + ' cleared';
       $('health-scale').textContent = difficulty.health + '% enemy health';
       $('selection').innerHTML =
-        `<div class="row"><b>${map.name}</b><em class="end">${count} entrance${count > 1 ? 's' : ''} · ${map.forms} forms</em></div>
+        `<div class="row"><b>${map.name}</b><em class="end">${count} entrance${count > 1 ? 's' : ''} · ${map.forms} tower types</em></div>
          <strong>${map.boss.name} · Level ${map.boss.bossLevel}</strong><em>${map.boss.phase}</em>`;
       $('preview').map = map;
       Forest.preview($('preview'), map);
@@ -903,15 +904,15 @@
   $('guide').onclick = () =>
     modal(
       'Thornkeep',
-      'Protect the eggs',
-      '<p><strong>Shape the trail.</strong> Enemies take the shortest gold route. Hover over an outlined square to see the route a new bud would create. Press E to plant for 10 gold or pin a tower. P draws blueprints. H estimates placement. Switch forms with the arrow keys.</p>' +
-        '<p><strong>Grow your defenses.</strong> Press R or U to grow the pinned or hovered tower. Preview a form with 1234 / QWER / ASDF, then repeat the key or press Enter to confirm. At level 2 choose a permanent path with A or B. Levels 3 and 5 strengthen it. Towers can shoot across other towers. Right-click or press Esc to close tower details.</p>' +
-        '<p><strong>Plant anytime.</strong> Build and upgrade during combat or pause. Enemies reroute immediately. Leave every enemy and entrance a path to the nest.</p>' +
-        '<p><strong>Plan ahead.</strong> Auto starts the next wave after five seconds. Undo freely between waves. ' +
+      'Protect the base',
+      '<p><strong>Lives and gold.</strong> You lose lives when enemies reach the base. You get their gold when the wave ends. Kills earn gold right away. At zero lives, you lose.</p>' +
+        '<p><strong>Build towers.</strong> Enemies take the shortest path to the base. Hover over an empty tile to preview the path. Press E to build a Bud for 10 gold or pin an existing tower. You can build and upgrade even during a wave or while paused. Leave a path to the base for every enemy and entrance. Towers can shoot over other towers.</p>' +
+        '<p><strong>Upgrade towers.</strong> R or U upgrades the pinned tower or the one under the cursor. For a Bud, preview a tower type with 1234 / QWER / ASDF. Press the same key again or Enter to confirm. At level 2, press A or B to choose a permanent upgrade path. Levels 3 and 5 improve the tower’s ability. Right-click or press Esc to close tower details.</p>' +
+        '<p><strong>Between waves.</strong> P opens the blueprint. H shows the heatmap. Use the arrows to switch tower types. Undo changes until the wave starts. Auto starts the next wave after 5 seconds. ' +
         (run?.selling === 0
-          ? 'Tower selling is disabled.'
-          : 'Selling between waves refunds ' + (run?.selling ?? 100) + '% of the tower and upgrade costs.') +
-        '</p><p>Defeats pay immediately. Survivors hurt the nest and pay at wave end. Finish 20 waves in Campaign to unlock the next map. Custom games have separate rules. Losing all nest health ends the run.</p><hr>' +
+          ? 'You can’t sell towers in this game.'
+          : 'Selling refunds ' + (run?.selling ?? 100) + '% of the tower and upgrade costs.') +
+        '</p><p>Survive 20 waves in Campaign to unlock the next map. Custom games have separate rules.</p><hr>' +
         '<p>D Details · X Sell · V Garden · A Auto · T Statistics</p><p>Tab changes sections. Use the arrows and Enter to choose.</p>' +
         '<p><kbd>Space</kbd> Start / pause &nbsp; <kbd>1</kbd> <kbd>2</kbd> <kbd>4</kbd> Speed &nbsp; <kbd>Z</kbd> Undo</p>' +
         '<p><kbd>W</kbd> Waves &nbsp; <kbd>M</kbd> Sound &nbsp; <kbd>L</kbd> Landscape &nbsp; <kbd>F</kbd> Fullscreen &nbsp; <kbd>Esc</kbd> Close</p>'
@@ -946,9 +947,9 @@
               p.hp +
               ' health · ' +
               p.speedLabel +
-              ' tiles/s · ' +
-              p.harm +
-              ' nest damage</em>' +
+              ' tiles/s · costs ' +
+              lives(p.harm) +
+              ' at the base</em>' +
               (p.phase ? '<em>' + p.phase + '</em>' : '') +
               resist +
               '</div></div>'
@@ -1123,18 +1124,18 @@
     } else {
       const best = progress.scores(run.modeId, run.difficulty)[run.mapId];
       const message = next
-        ? 'Next clearing · ' + maps[run.mapId + 1].name
+        ? 'Next map · ' + maps[run.mapId + 1].name
         : won
           ? 'You cleared the final map.'
-          : 'Start again from the first wave to protect the nest.';
-      details = `<p>${message}<br>Personal best · ${best ? best + '%' : 'No clear yet'}</p>`;
+          : 'Try a longer path or a different mix of towers.';
+      details = `<p>${message}<br>Personal best · ${best ? lives(best) : 'No wins yet'}</p>`;
       if (!saved) details += '<p>Scores are available only in this session.</p>';
     }
     if (run.garden) details += '<div class="recap">' + recapRows() + '</div>';
     modal(
       run.map.name + ' · ' + run.difficulty.name + ' · ' + wave,
-      won ? (run.hp === run.maxHp ? 'A perfect defense' : 'The eggs are safe') : 'The nest has fallen',
-      `<div class="record">${run.healthLabel}</div>Nest health remaining
+      won ? (run.hp === run.maxHp ? 'A perfect defense' : 'The base is safe') : 'You ran out of lives',
+      `<div class="record">${run.hp}</div>${run.hp === 1 ? 'Life' : 'Lives'} left
       ${details}
       <div class="actions">
         <button class="primary" id="play-next">${action}</button>
@@ -1264,7 +1265,7 @@
     inspect();
     if (run.phase === 'plan') {
       notify(
-        'Wave ' + run.waveIndex + ' cleared' + (run.paidLater ? ' · ' + run.paidLater + ' delayed gold' : '')
+        'Wave ' + run.waveIndex + ' cleared' + (run.paidLater ? ' · ' + run.paidLater + ' gold at wave end' : '')
       );
       chime(659, 0.45);
       if (run.garden?.choices.length) garden();

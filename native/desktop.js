@@ -10,6 +10,7 @@
     y,
     stats,
     describe,
+    lives,
     upgradeLabel,
     upgradeChange,
     branches,
@@ -224,7 +225,7 @@
         'Wave ' +
           run.waveIndex +
           ' cleared' +
-          (run.paidLater ? '   ·   ' + run.paidLater + ' delayed gold' : '')
+          (run.paidLater ? '   ·   ' + run.paidLater + ' gold at wave end' : '')
       );
       tone(659);
       if (run.garden?.choices.length) show('garden');
@@ -403,7 +404,7 @@
       text(484, 31, p.cells.size + ' planned  ·  ' + p.cost + ' gold', 20, gold, 'left', true);
       text(484, 57, p.summary, 18, p.paths ? pale : red);
       button(
-        1030,
+        976,
         19,
         150,
         50,
@@ -416,11 +417,11 @@
           : null
       );
       button(
-        1200,
+        1146,
         19,
-        200,
+        254,
         50,
-        'Build ' + p.count + ' · ' + p.count * towers[0].cost + 'g',
+        'Build ' + p.count + ' · ' + p.count * towers[0].cost + ' gold',
         p.count
           ? () => {
               p.build();
@@ -469,9 +470,9 @@
       screen.sprite(0, 79, 41, 52);
       text(108, 41, 'Bud · ' + towers[0].cost + ' gold', 20, gold, 'left', true, 162, true);
       for (const [a, key, label] of [
-        [276, 'E', 'Plant / select'],
-        [431, 'R', 'Grow'],
-        [526, '?', 'Help'],
+        [290, 'E', 'Build / pin'],
+        [415, 'R', 'Upgrade'],
+        [538, '?', 'Help'],
       ]) {
         text(a, 41, key, 18, gold, 'center', true);
         text(a + 16, 41, label, 17);
@@ -531,7 +532,7 @@
     screen.trim('treasury', 640, cy - 63, 392, 109);
     screen.sprite(13, 726, cy, 49);
     const danger = run.hp <= run.maxHp * 0.35;
-    text(751, cy - 13, 'NEST', 13, pale, 'left', true);
+    text(751, cy - 13, 'LIVES', 13, pale, 'left', true);
     text(
       751,
       cy + 10,
@@ -592,26 +593,26 @@
       screen.control(a, b, 208, 40, id === preview ? 'active' : 'normal');
       text(a + 16, b + 20, TowerControls.keys[id - 1].toUpperCase(), 17, gold, 'center', true);
       screen.sprite(k.sprite, a + 44, b + 20, 38);
-      text(a + 63, b + 20, k.name, 16, enabled ? cream : dim, 'left', true, 97);
-      text(a + 199, b + 20, k.cost + 'g', 15, enabled ? gold : dim, 'right');
+      text(a + 61, b + 20, k.name, 15, enabled ? cream : dim, 'left', true, 83);
+      text(a + 199, b + 20, k.cost + ' gold', 14, enabled ? gold : dim, 'right');
     });
     button(1464, 15, 110, 34, 'Back  Esc', () => controls.back(), 'normal', 16);
     caption(
       preview ? 1054 : 970,
       32,
-      preview ? towers[preview].name : 'Choose a permanent form'
+      preview ? towers[preview].name : 'Choose a permanent tower type'
     );
     if (preview) {
       const info = towers[preview].info;
       screen.stamp(323, 1003, 79, 112, 112, false);
       screen.sprite(towers[preview].sprite, 1003, 79, 96);
       wrap(1054, 54, 511, info, 16, pale);
-        const plant = Object.assign({ type: preview }, stats(preview));
-        text(1054, 103, describe(plant).join(' · '), 16, cream, 'left', false, 511);
-        text(1054, 130, run.planner.preview(t.id, plant).label, 17, gold, 'left', false, 511);
+      const plant = Object.assign({ type: preview }, stats(preview));
+      text(1054, 103, describe(plant).join(' · '), 15, cream, 'left', false, 520);
+      text(1054, 130, run.planner.preview(t.id, plant).label, 17, gold, 'left', false, 511);
       text(1438, 32, controls.previewHint, 16, gold, 'right');
     } else {
-      text(970, 79, 'Press a form key to preview its reach.', 20);
+      text(970, 79, 'Press a tower’s key to preview its range.', 20);
       text(970, 116, 'Press the same key again or Enter to confirm.', 18, pale);
     }
   }
@@ -647,25 +648,25 @@
     screen.rect(479, 23, 1.5, 42, edge);
     if (next) {
       caption(500, 30, !t.level ? 'Level 2 · Choose path' : upgradeLabel(t));
-      text(500, 55, upgradeChange(t), 19, cream, 'left', true, 263);
-    } else text(500, 44, t.type ? 'Fully grown' : 'Pick a permanent form', 20, gold);
+      text(500, 55, upgradeChange(t), 18, cream, 'left', true, 265);
+    } else text(500, 44, t.type ? 'Fully upgraded' : 'This choice is permanent', 20, gold);
     if (!t.type || next)
       button(
         774,
         18,
-        207,
+        246,
         52,
-        t.type ? 'Upgrade ' + cost + 'g  R' : 'Choose form  R',
+        t.type ? 'Upgrade ' + cost + ' gold  R' : 'Choose type  R',
         !t.type || cost <= run.gold ? () => controls.key('r') : null,
         'primary',
         20
       );
-    button(991, 18, 120, 52, 'Details  D', () => controls.key('d'), details ? 'active' : 'normal', 18);
+    button(1030, 18, 120, 52, 'Details  D', () => controls.key('d'), details ? 'active' : 'normal', 18);
     if (sell)
       button(
-        1236,
+        1210,
         18,
-        149,
+        175,
         52,
         'Sell +' + run.refund(t.id) + ' gold  X',
         () => controls.key('x'),
@@ -761,7 +762,7 @@
     const count = map.entrances.length;
     text(right, y + 471, map.name, 24, cream, 'left', true);
     const entrances = count + (count > 1 ? ' entrances' : ' entrance');
-    text(right + 500, y + 471, entrances + '   ·   ' + map.forms + ' forms', 18, pale, 'right');
+    text(right + 500, y + 471, entrances + '   ·   ' + map.forms + ' tower types', 18, pale, 'right');
     text(right, y + 513, map.boss.name + '   ·   Level ' + map.boss.bossLevel, 20, gold);
     text(right, y + 543, map.boss.phase, 17, pale, 'left', false, 500);
     caption(right, y + 598, 'Difficulty');
@@ -863,7 +864,7 @@
     }
     if (advanced) {
       text(l, y + 618, 'Available towers', 19, pale, 'left', true);
-      text(l + width, y + 618, 'Keep at least one form', 18, pale, 'right');
+      text(l + width, y + 618, 'Choose at least one type', 18, pale, 'right');
       const step = (width + 8) / 4;
       section = 'towers';
       towers.slice(1).forEach((tower, i) => {
@@ -876,7 +877,7 @@
         text(a + 61, b + 25, tower.name, 19, enabled ? gold : dim, 'left', enabled);
       });
     }
-    caption(right, y + 225, 'Opening routes');
+    caption(right, y + 225, 'Enemy paths');
     text(r, y + 225, s.entrances + (s.entrances === 1 ? ' entrance' : ' entrances'), 19, pale, 'right');
     previewMap(screen, setup.preview, right, y + 254, forest.landscape);
     screen.outline(right, y + 254, 500, 260, edge, 1.5);
@@ -1081,8 +1082,8 @@
         top + 68,
         width - 48,
         s.map
-          ? 'Select a tower to show its reach, costs and damage history.'
-          : 'Choose a column to sort. Group totals show the full contribution, with the low and high values underneath.',
+          ? 'Select a tower to see its range, cost and damage history.'
+          : 'Select a column to sort. Below each total, you can see the lowest and highest values for that tower type.',
         20
       );
     }
@@ -1129,7 +1130,7 @@
       forecast: 'Wave forecast',
       statistics: 'Tower statistics',
       settings: 'Settings',
-      help: 'Protect the eggs',
+      help: 'Protect the base',
       confirm:
         same
           ? 'Restart this map?'
@@ -1139,8 +1140,8 @@
       results: won
         ? run.hp === run.maxHp
           ? 'A perfect defense'
-          : 'The eggs are safe'
-        : 'The nest has fallen',
+          : 'The base is safe'
+        : 'You ran out of lives',
     }[panel];
     caption(
       l,
@@ -1196,7 +1197,7 @@
         text(
           l + 87,
           b + 51,
-          p.hp + ' health   ·   ' + p.speedLabel + ' tiles/s   ·   ' + p.harm + ' nest damage',
+          p.hp + ' health   ·   ' + p.speedLabel + ' tiles/s   ·   costs ' + lives(p.harm) + ' at the base',
           17,
           pale
         );
@@ -1212,28 +1213,27 @@
     } else if (panel === 'help') {
       const entries = [
         [
-          'Shape the lane',
-          'E plants or pins. P draws blueprints. H estimates placement. ← → switch forms. T opens tower statistics.',
+          'Lives and gold',
+          'You lose lives when enemies reach the base. You get their gold when the wave ends. Kills earn gold right away. At zero lives, you lose.',
         ],
         [
-          'Grow your towers',
-          'R or U upgrades the pinned tower, otherwise the one under the cursor. On a Bud, choose a permanent form instead.',
+          'Build towers',
+          'Press E on an empty tile to build a Bud for 10 gold, or on a tower to pin it. You can build at any time. Leave a path to the base from every entrance.',
         ],
         [
-          'Choose a form',
-          'Use 1234 / QWER / ASDF to preview. Repeat the key or press Enter to confirm. Choose path A or B at level 2.',
+          'Upgrade towers',
+          'R or U upgrades the pinned or hovered tower. On a Bud, use 1234 / QWER / ASDF to preview a type. Repeat the key or press Enter to confirm.',
         ],
         [
-          'Protect the nest',
-          'Kills pay gold immediately. Leaks deal full damage and pay at wave end. Auto starts the next wave after five seconds.',
+          'Choose an upgrade path',
+          'At level 2, choose A or B. The path is permanent. Levels 3 and 5 improve the tower’s ability. Press D for details or T for tower statistics.',
         ],
         [
-          'Plan ahead',
-          run?.selling === 0
-            ? 'Undo freely until the next wave. Tower selling is disabled.'
-            : 'Undo freely until the next wave. Selling refunds ' +
-              (run?.selling ?? 100) +
-              '% of the tower and upgrade costs.',
+          'Between waves',
+          'P opens blueprints. H shows the heatmap. Use ← → to switch towers. Auto starts the next wave after 5s. ' +
+            (run?.selling === 0
+              ? 'You can’t sell towers in this game.'
+              : 'Selling refunds ' + (run?.selling ?? 100) + '% of the total cost.'),
         ],
       ];
       entries.forEach(([name, desc], i) => {
@@ -1324,16 +1324,16 @@
         l,
         y + 168,
         won
-          ? run.healthLabel + ' nest health'
+          ? lives(run.hp) + ' left'
           : 'Wave ' + (run.waveIndex + 1) + ' of ' + run.map.waves.length,
         42
       );
-      let summary = 'Try a new bend or a different combination.';
+      let summary = 'Try a longer path or a different mix of towers.';
       if (won)
         summary = run.custom
           ? 'All ' + run.map.waves.length + ' waves cleared.'
           : (run.mapId + 1 === maps.length ? 'Campaign complete   ·   ' : '') +
-            'Personal best   ·   ' + progress.scores(run.modeId, run.difficulty)[run.mapId] + '%';
+            'Personal best   ·   ' + lives(progress.scores(run.modeId, run.difficulty)[run.mapId]);
       text(l, y + 234, summary, 21, pale);
       if (run.garden) run.garden.recap.forEach((row, i) =>
         text(l, y + 374 + 24 * i, row.title + '    ' + row.info, 17, gold));
@@ -1395,18 +1395,18 @@
     const door = run.map.entrances.indexOf(hover);
     if (planner.mode === 'draw') {
       message =
-        message || 'Drag or E to draw or erase  ·  B builds in order  ·  Done lets you plant individual Buds';
+        message || 'Drag or press E to draw or erase  ·  B builds in order  ·  Choose Done to build individual Buds';
     } else if (planner.mode === 'heat') {
       const info = planner.heatmap().entries.get(hover);
       message = !planner.paths
         ? planner.summary
         : info
           ? 'Estimate  ·  ' + info.label
-          : 'Hover a square to preview its new route and reach  ·  Arrows switch forms';
+          : 'Hover over a tile to preview the path and tower range  ·  Use the arrows to switch tower types';
     } else if (door >= 0)
       message =
         'Entrance ' + String.fromCharCode(65 + door) + '   ·   ' + (run.paths[door].length - 1) + ' steps';
-    else if (hover === run.map.gate) message = 'Nest   ·   ' + run.healthLabel + ' health';
+    else if (hover === run.map.gate) message = 'Base   ·   ' + lives(run.hp) + ' left';
     else if (!controls.tower && (run.phase === 'plan' || run.active) && run.previews.has(hover)) {
       const paths = run.previews.get(hover);
       if (hoverError) message = hoverError;
@@ -1429,10 +1429,10 @@
     if (!planner.mode && t && !controls.tower) {
       const cost = run.price(t.id, t.type);
       const action = !t.type
-        ? 'R   Choose form'
+        ? 'R   Choose type'
         : isFinite(cost)
           ? 'R   Upgrade ' + cost + ' gold'
-          : 'Fully grown';
+          : 'Fully upgraded';
       message =
         towers[t.type].name +
         (t.type ? '   ·   Level ' + (t.level + 1) : '') +

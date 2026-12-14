@@ -31,12 +31,12 @@ const Custom = ((game) => {
   ];
   const advanced = [
     ['gold', 'Starting gold', [30, 50, 100, 200, 500]],
-    ['health', 'Nest health', [1, 25, 50, 100, 200]],
+    ['health', 'Starting lives', [1, 25, 50, 100, 200]],
     ['income', 'Gold income', [50, 75, 100, 150, 200]],
-    ['composition', 'Enemy composition', ['Balanced', 'Swarms', 'Fast', 'Heavy', 'Random']],
+    ['composition', 'Enemy mix', ['Balanced', 'Swarms', 'Fast', 'Heavy', 'Random']],
     ['boss', 'Boss waves', ['Off', 'Every 5', 'Every 10', 'Final only']],
     ['resistances', 'Enemy resistances', ['On', 'Off']],
-    ['selling', 'Tower selling', [0, 100, 70, 50, 25]],
+    ['selling', 'Sell refund', [0, 100, 70, 50, 25]],
   ];
   function label(key, value) {
     if (key === 'selling' && !value) return 'None';
@@ -213,8 +213,8 @@ const Custom = ((game) => {
     get summary() {
       const s = this.settings;
       return [
-        [s.difficulty, s.waves + ' waves', s.towers.length + (s.towers.length === 1 ? ' form' : ' forms')],
-        [s.gold + ' gold', s.health + ' nest health', s.composition],
+        [s.difficulty, s.waves + ' waves', game.countLabel(s.towers.length, 'tower type')],
+        [s.gold + ' gold', game.lives(s.health), s.composition],
       ];
     }
     build() {

@@ -30,62 +30,62 @@ const Campaign = ((enemy, clearings) => {
 
   // The plants occupy the first thirteen slots of the botanical sheet.
   const towers = [
-    ['Bud', 10, 'Hits the enemy closest to the eggs. Choose a permanent form or keep this small bud.'],
-    ['Guard', 20, 'Fires at the leader. Each kill earns a shot at the next enemy until the chain ends.'],
+    ['Bud', 10, 'Attacks the enemy closest to the base. Upgrade the Bud to choose a tower type.'],
+    ['Guard', 20, 'Attacks the enemy closest to the base. Each kill can trigger another shot.'],
     [
       'Focus',
       30,
-      'Locks onto the toughest enemy. Damage builds for 3 seconds and resets when the lock breaks.',
+      'Targets the enemy with the most health. Damage builds over 3 seconds and resets when the target changes.',
     ],
     [
       'Mortar',
       25,
-      'Marks the densest group. The blast lands 0.65 seconds later. Slow runners to keep them inside.',
+      'Aims at the largest group of enemies. The blast hits that spot 0.65 seconds later.',
     ],
     [
       'Beam',
       25,
-      'Fires through the leader to the far edge of the map. Line up a straight lane to hit the whole column.',
+      'Aims at the enemy closest to the base and hits every enemy in a line to the edge of the map.',
     ],
     [
       'Venom',
       15,
-      'Poisons fresh targets first. A second hit deals the remaining poison damage at once and renews it.',
+      'Prefers enemies without poison. A repeat hit deals the remaining damage and renews the poison.',
     ],
     [
       'Frost',
       20,
-      'Chills enemies within 1.5 tiles of impact. The slow follows them out of range. Only the strongest applies.',
+      'Slows enemies within 1.5 tiles of each hit, even after they leave range. Only the strongest effect applies.',
     ],
     [
       'Bloom',
       25,
-      'Deaths in range burst into petals. Each burst kill continues the chain, even beyond the tower’s reach.',
+      'Enemies killed in range explode. Each explosion can trigger another, even outside the tower’s range.',
     ],
     [
       'Beacon',
       30,
-      'Speeds up all eight surrounding towers, including diagonals. Only the strongest bonus applies. No attack.',
+      'Speeds up towers on all 8 surrounding tiles. Only the strongest bonus applies. Beacon doesn’t attack.',
     ],
     [
       'Reaper',
       20,
-      'Targets the enemy with the least health. Wounded enemies take extra damage at half health or less.',
+      'Targets the enemy with the least health. Deals extra damage at half health or less.',
     ],
     [
       'Thunder',
       30,
-      'Strikes the leader. Lightning jumps to the nearest unhit enemy, even across lanes or beyond reach.',
+      'Hits the enemy closest to the base. Lightning jumps to the nearest enemy it hasn’t hit, even out of range.',
     ],
     [
       'Flytrap',
       30,
-      'Swallows one Cinder mite or Pale runner whole, then digests it. Ignores larger enemies.',
+      'Swallows a Cinder mite or Pale runner, then waits to digest it. Ignores other enemies.',
     ],
     [
       'Hawkeye',
       30,
-      'Targets the farthest enemy on the map. Every tile of distance adds damage. Try a distant corner.',
+      'Targets the enemy farthest from the tower. Each tile of distance adds damage.',
     ],
   ].map(([name, cost, info], id) => ({ name, cost, info, id, sprite: id }));
 
@@ -94,52 +94,52 @@ const Campaign = ((enemy, clearings) => {
   const branches = [
     null,
     [
-      ['Volley', 'Chain extra shots on kills.'],
-      ['Heavy', 'Slower, heavy hits with no follow-ups.'],
+      ['Volley', 'Each kill can trigger another shot.'],
+      ['Heavy', 'Fire more slowly and hit harder. Kills give no extra shots.'],
     ],
     [
-      ['Surge', 'Build a higher peak on one target.'],
-      ['Memory', 'Keep charge briefly between locks at a lower peak.'],
+      ['Surge', 'Deal more damage at full charge.'],
+      ['Memory', 'Keep charge briefly between enemies. Full charge deals less damage.'],
     ],
     [
-      ['Crater', 'Cover a wider area.'],
-      ['Barrage', 'Smaller, faster blasts land sooner.'],
+      ['Crater', 'Increase the blast radius.'],
+      ['Barrage', 'Fire more often. Smaller blasts land sooner and deal less damage.'],
     ],
     [
-      ['Prism', 'Widen the beam to catch loose groups.'],
-      ['Pierce', 'Narrow beam gains damage with each enemy pierced.'],
+      ['Prism', 'Widen the beam to hit more enemies.'],
+      ['Pierce', 'Narrow the beam. Each enemy it hits increases damage to the next.'],
     ],
     [
-      ['Spores', 'Spread poison to a neighbor on death.'],
-      ['Toxin', 'Concentrate stronger poison on the toughest target.'],
+      ['Spores', 'When a poisoned enemy dies, spread its poison to a nearby enemy.'],
+      ['Toxin', 'Use stronger poison on the enemy with the most health.'],
     ],
     [
-      ['Winter', 'Stronger, longer slow.'],
-      ['Mist', 'Chill a larger area with a lighter slow.'],
+      ['Winter', 'Slow enemies more and for longer.'],
+      ['Mist', 'Slow enemies in a larger area, but reduce their speed less.'],
     ],
     [
-      ['Meadow', 'Spread bursts farther.'],
-      ['Briar', 'Smaller, harder-hitting bursts.'],
+      ['Meadow', 'Increase the explosion radius.'],
+      ['Briar', 'Deal more damage in a smaller explosion.'],
     ],
     [
-      ['Chorus', 'Boost all adjacent attackers.'],
-      ['Solo', 'Give the most expensive adjacent attacker a larger boost.'],
+      ['Chorus', 'Speed up all adjacent towers that attack.'],
+      ['Solo', 'Only the costliest adjacent attacking tower gets a double bonus.'],
     ],
     [
-      ['Harvest', 'Deal more damage below half health.'],
-      ['Cull', 'Start finishing sooner with a smaller bonus.'],
+      ['Harvest', 'Deal more damage to enemies at half health or less.'],
+      ['Cull', 'Start dealing bonus damage earlier, with a smaller bonus.'],
     ],
     [
       ['Chain', 'Jump to more enemies.'],
       ['Bolt', 'Hit fewer enemies with stronger strikes.'],
     ],
     [
-      ['Hunger', 'Digest prey faster.'],
-      ['Vines', 'Catch prey farther away but digest slowly.'],
+      ['Hunger', 'Digest enemies faster.'],
+      ['Vines', 'Swallow enemies from farther away. Digestion takes 5 seconds.'],
     ],
     [
       ['Horizon', 'Gain more damage per tile.'],
-      ['Patrol', 'Shoot faster with less distance bonus.'],
+      ['Patrol', 'Fire faster, but gain less damage per tile.'],
     ],
   ];
   function branchInfo(t) {
@@ -257,6 +257,9 @@ const Campaign = ((enemy, clearings) => {
     }
   }
 
+  const countLabel = (n, one, many = one + 's') => n + ' ' + (n === 1 ? one : many);
+  const lives = (n) => countLabel(n, 'life', 'lives');
+
   function describe(t) {
     const percent = (n) => Math.round(n * 100) + '%';
     const number = (n) => Number(n.toFixed(2));
@@ -264,19 +267,18 @@ const Campaign = ((enemy, clearings) => {
       return [
         '+' +
           percent(t.haste) +
-          (t.solo ? ' fire rate on one neighbor' : ' fire rate on all 8 surrounding tiles'),
+          (t.solo ? ' attack speed for one tower' : ' attack speed on all 8 surrounding tiles'),
       ];
     if (t.digest)
-      return ['Instant kill · ' + number(t.range) + ' reach', 'Digests for ' + t.digest + ' seconds'];
+      return ['Instant kill · range ' + number(t.range), 'Digests for ' + t.digest + ' seconds'];
     const attack = [
       t.damage + ' damage',
-      number(t.rate) + '/s',
-      t.range === Infinity ? 'whole map' : number(t.range) + ' reach',
+      countLabel(number(t.rate), 'shot') + '/s',
+      t.range === Infinity ? 'whole map' : 'range ' + number(t.range),
     ].join(' · ');
     if (t.followUps === 0) return [attack, 'One heavy shot'];
-    if (t.followUps)
-      return [attack, 'Up to ' + t.followUps + ' follow-up shot' + (t.followUps > 1 ? 's' : '')];
-    if (t.memory) return [attack, t.max + '× peak · hold charge for ' + t.memory + 's'];
+    if (t.followUps) return [attack, 'Up to ' + countLabel(t.followUps, 'extra shot')];
+    if (t.memory) return [attack, t.max + '× max damage · keeps charge for ' + t.memory + 's'];
     if (t.max) return [attack, t.max + '× at full charge · ' + t.damage * t.max + ' damage'];
     if (t.pierce) return [attack, '+' + percent(t.pierce) + ' per enemy pierced, up to 5'];
     if (t.beamWidth) return [attack, 'Beam width · ' + number(t.beamWidth) + ' tiles'];
@@ -286,23 +288,21 @@ const Campaign = ((enemy, clearings) => {
         t.dot + ' poison/s for ' + t.duration + ' seconds' + (t.spread ? ' · ' + t.spread + ' spread' : ''),
       ];
     if (t.slow && t.blast > 1.5)
-      return [attack, percent(t.slow) + ' slow for 2.5s · ' + number(t.blast) + ' radius'];
-    if (t.slow) return [attack, percent(t.slow) + ' slow for ' + t.duration + ' seconds'];
-    if (t.burst) return [attack, t.burst + ' burst damage · ' + t.blast + ' tile radius'];
-    if (t.blast) return [attack, 'Blast radius · ' + t.blast + ' tiles · ' + t.delay + 's delay'];
+      return [attack, percent(t.slow) + ' slower for 2.5s · ' + number(t.blast) + ' radius'];
+    if (t.slow) return [attack, percent(t.slow) + ' slower for ' + t.duration + ' seconds'];
+    if (t.burst) return [attack, t.burst + ' per blast · ' + t.blast + ' tile radius'];
+    if (t.blast) return [attack, t.blast + ' tile radius · ' + t.delay + 's delay'];
     if (t.finisher)
-      return [
-        attack,
-        '+' + percent(t.finisher) + ' damage at ' + percent(t.threshold || 0.5) + ' health or less',
-      ];
-    if (t.jumps) return [attack, t.jumps + ' jumps · up to ' + t.jumpRange + ' tiles each'];
+      return [attack, '+' + percent(t.finisher) + ' damage at ≤' + percent(t.threshold || 0.5) + ' health'];
+    if (t.jumps)
+      return [attack, countLabel(t.jumps, 'jump') + ' · up to ' + t.jumpRange + ' tiles' + (t.jumps > 1 ? ' each' : '')];
     if (t.perTile) return [attack, '+' + percent(t.perTile) + ' damage per tile'];
     return [attack];
   }
 
   function upgradeLabel(t) {
     const next = t.level + 2;
-    return 'Level ' + next + (next === 3 || next === 5 ? ' · Skill upgrade' : '');
+    return 'Level ' + next + (next === 3 || next === 5 ? ' · Ability upgrade' : '');
   }
 
   // Highlight the skill when it improves. Details still shows both full stat lines.
@@ -311,21 +311,21 @@ const Campaign = ((enemy, clearings) => {
     const change = (key, unit, format = (n) => +n.toFixed(2)) =>
       format(t[key]) + ' → ' + format(next[key]) + ' ' + unit;
     const pct = (n) => Math.round(n * 100) + '%';
-    if (t.haste) return change('haste', 'speed', pct);
-    if (t.memory !== next.memory) return change('memory', 's memory');
+    if (t.haste) return change('haste', 'attack speed', pct);
+    if (t.memory !== next.memory) return change('memory', 's of charge');
     if (t.threshold !== next.threshold) return change('threshold', 'threshold', pct);
     if (t.pierce !== next.pierce) return change('pierce', 'piercing', pct);
     if (t.slow && t.slow !== next.slow) return change('slow', 'slow', pct);
     if (t.branch === 2 && (t.type === 3 || t.type === 12) && t.rate !== next.rate)
       return change('rate', 'shots/s');
     if (t.branch === 2 && t.dot) return change('dot', 'poison/s');
-    if (t.branch === 2 && t.burst) return change('burst', 'burst damage');
-    if (t.digest) return t.digest === next.digest ? change('range', 'reach') : change('digest', 's digest');
-    if (t.followUps !== next.followUps) return change('followUps', 'follow-ups');
+    if (t.branch === 2 && t.burst) return change('burst', 'blast damage');
+    if (t.digest) return t.digest === next.digest ? change('range', 'range') : change('digest', 's to digest');
+    if (t.followUps !== next.followUps) return change('followUps', 'extra shots');
     if (t.max !== next.max) return change('max', '× charge');
     if (t.blast !== next.blast) return change('blast', 'radius');
     if (t.beamWidth !== next.beamWidth) return change('beamWidth', 'width');
-    if (t.duration !== next.duration) return change('duration', 's poison');
+    if (t.duration !== next.duration) return change('duration', 's of poison');
     if (t.finisher !== next.finisher) return change('finisher', 'bonus', pct);
     if (t.jumps !== next.jumps) return change('jumps', 'jumps');
     if (t.perTile !== next.perTile) return change('perTile', 'per tile', pct);
@@ -510,7 +510,7 @@ const Campaign = ((enemy, clearings) => {
         entry === undefined && map.entrances.length > 1 ? 'Rotating' : String.fromCharCode(65 + (entry ?? 0));
       pack.speedLabel = key === 'f' ? '1.65–2' : String(kind.speed);
       pack.arrival = laneName + ' · ' + Number(time.toFixed(2)) + 's';
-      if (key === 'b' && !resist[3]) pack.phase = '50% HP · +30% speed';
+      if (key === 'b' && !resist[3]) pack.phase = 'Moves 30% faster at half health';
       roster.push(pack);
       for (let j = 0; j < size; j++) {
         const n = wave.length;
@@ -560,6 +560,8 @@ const Campaign = ((enemy, clearings) => {
     branchInfo,
     stats,
     describe,
+    countLabel,
+    lives,
     upgradeLabel,
     upgradeChange,
     difficulties,

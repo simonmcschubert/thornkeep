@@ -133,7 +133,7 @@ const Thornkeep = ((data, Garden, Planning, Reports, Effects, modes) => {
         !this.garden?.picks.length;
     }
     get healthLabel() {
-      return this.custom ? this.hp + '/' + this.maxHp : this.hp + '%';
+      return this.custom ? this.hp + '/' + this.maxHp : String(this.hp);
     }
     get wave() {
       return this.map.waves[this.waveIndex];
@@ -201,13 +201,13 @@ const Thornkeep = ((data, Garden, Planning, Reports, Effects, modes) => {
     placement(id) {
       if (!(this.phase === 'plan' || this.active) || !this.previews.has(id)) return null;
       if (!this.previews.get(id)) return { error: 'Keep a path open from every entrance' };
-      if (this.gold < towers[0].cost) return { error: 'A bud costs 10 gold' };
+      if (this.gold < towers[0].cost) return { error: 'A Bud costs 10 gold' };
       let dist;
       for (const e of this.enemies) {
         if (e.decoy) continue;
         const i = Math.floor(e.walked);
         if (e.path[i] === id || e.path[Math.ceil(e.walked)] === id)
-          return { error: 'An enemy is crossing this square' };
+          return { error: 'An enemy is crossing this tile' };
         // A live enemy may be on a branch no longer used by any entrance.
         if (!e.path.includes(id, i)) continue;
         if (!dist) dist = distances(this.map, this.plants, id);

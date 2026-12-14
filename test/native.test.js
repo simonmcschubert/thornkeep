@@ -146,7 +146,7 @@ test('the dock keeps wave controls in place and only offers Undo for planning ch
     assert.ok(label('Bud').y < 80);
     for (const name of ['Undo', 'Restart', 'Sound', 'Fullscreen', 'Settings', '1×', '4×'])
       assert.equal(visible(name), false, name);
-    for (const name of ['Menu', 'Wave 01 / 20', '100%', '40', '2×', 'Pause'])
+    for (const name of ['Menu', 'Wave 01 / 20', '100', '40', '2×', 'Pause'])
       assert.ok(label(name).y > height - 90, name);
     assert.deepEqual(label('Pause'), { x, y, label: 'Pause' });
     press('Wave 01');
@@ -217,7 +217,7 @@ test('launch waits for a map and difficulty, with settings and help available be
   label('Sound off');
   key('escape');
   press('Help');
-  label('Protect the eggs');
+  label('Protect the base');
   press('×');
   press('Campaign');
   label('Last Light');
@@ -261,7 +261,7 @@ test('native controls keep placement aligned, pause on blur and upgrade during c
     press('Start map');
     tile(10, 4);
     tile(10, 4);
-    press('Choose form');
+    press('Choose type');
     press('Guard');
     key('escape');
     key('z');
@@ -269,7 +269,7 @@ test('native controls keep placement aligned, pause on blur and upgrade during c
     label('50');
     tile(10, 4);
     tile(10, 4);
-    press('Choose form');
+    press('Choose type');
     press('Guard');
     press('Start wave');
     app.blur();
@@ -278,15 +278,15 @@ test('native controls keep placement aligned, pause on blur and upgrade during c
     press('Upgrade');
     press('Volley');
     label('LEVEL 2');
-    label('LEVEL 3 · SKILL UPGRADE');
+    label('LEVEL 3 · ABILITY UPGRADE');
     press('Details');
-    label('Up to 2 follow-up shots');
+    label('Up to 2 extra shots');
     key('escape');
     key('4');
     key(' ');
     paint(6);
     label('Wave 02');
-    label('100%');
+    label('100');
     label('26');
     tile(10, 4);
     press('+50 gold');
@@ -308,7 +308,7 @@ test('a pinned tower takes precedence over hover and U never picks a form', () =
     for (const col of [8, 10]) {
       tile(col, 4);
       tile(col, 4);
-      press('Choose form');
+      press('Choose type');
       press('Guard');
       key('escape');
     }
@@ -319,7 +319,7 @@ test('a pinned tower takes precedence over hover and U never picks a form', () =
     assert.equal(visible('CURRENT'), false);
     press('Details');
     assert.ok(label('CURRENT').y < 156);
-    label('Up to 1 follow-up shot');
+    label('Up to 1 extra shot');
     press('Details');
     app.pointer(941, 413 + (height - 941) / 2, false);
     paint();
@@ -344,7 +344,7 @@ test('a pinned tower takes precedence over hover and U never picks a form', () =
     label('BASIC TOWER');
     key('escape');
     key('u');
-    assert.equal(visible('Upgrade'), false);
+    assert.equal(visible('Upgrade '), false);
   }
 });
 
@@ -355,7 +355,7 @@ test('a tower stays ready to upgrade across combat, planning and automatic wave 
   press('Auto off');
   tile(10, 4);
   tile(10, 4);
-  press('Choose form');
+  press('Choose type');
   press('Guard');
   const upgrade = label('Upgrade');
   press('Start wave');
@@ -373,7 +373,7 @@ test('a tower stays ready to upgrade across combat, planning and automatic wave 
   label('LEVEL 2 / 5');
   assert.equal(visible('Sell'), false);
   key('escape');
-  assert.equal(visible('Upgrade'), false);
+  assert.equal(visible('Upgrade '), false);
   assert.equal(paint(), true);
   key('escape');
   label('Back to game');
@@ -385,13 +385,13 @@ test('one board click dismisses details without previewing or buying a bud', () 
   press('Start map');
   tile(10, 4);
   tile(10, 4);
-  press('Choose form');
+  press('Choose type');
   press('Guard');
   app.pointer(241 + 70 * 11, 185 + 57 * 4, false);
   paint();
   assert.deepEqual(rings, [[2.7 * 70, 2.7 * 57]]);
   tile(11, 4);
-  assert.equal(visible('Upgrade'), false);
+  assert.equal(visible('Upgrade '), false);
   assert.equal(label('20').label, '20');
   tile(11, 4);
   assert.equal(label('10').label, '10');
@@ -400,13 +400,13 @@ test('one board click dismisses details without previewing or buying a bud', () 
   tile(10, 4);
   label('LEVEL 1 / 5');
   tile(10, 4);
-  assert.equal(visible('Upgrade'), false);
+  assert.equal(visible('Upgrade '), false);
   assert.equal(label('10').label, '10');
   for (const action of ['Start wave', 'Pause']) {
     press(action);
     tile(10, 4);
     tile(12, 4);
-    assert.equal(visible('Upgrade'), false);
+    assert.equal(visible('Upgrade '), false);
     assert.equal(label('10').label, '10');
   }
 });
@@ -541,9 +541,9 @@ test('scores are separate but unlocks are shared, including keyboard navigation 
   ]);
   const { key, press, label, paint, visible } = game(941, prefs);
   key('enter');
-  label('Best 52%');
+  label('Best 52 lives');
   key('left');
-  label('Best 98%');
+  label('Best 98 lives');
   key('up');
   key('up');
   key('down');
@@ -573,7 +573,7 @@ test('scores are separate but unlocks are shared, including keyboard navigation 
   label('Wave 01');
 });
 
-test('exterior burrows and nest show hints and leave the planting budget untouched', () => {
+test('entrances and the base show hints without spending gold', () => {
   const { app, paint, press, label, tile } = game(941, new Map([['score/3', '100']]));
   press('Campaign');
   press('Hush Lake');
@@ -582,7 +582,7 @@ test('exterior burrows and nest show hints and leave the planting budget untouch
     [1571, 299, 'Entrance A'],
     [1081, 812, 'Entrance B'],
     [101, 299, 'Entrance C'],
-    [101, 641, 'Nest   ·   100% health'],
+    [101, 641, 'Base   ·   100 lives left'],
   ]) {
     app.pointer(px, py, false);
     paint();
@@ -595,19 +595,31 @@ test('exterior burrows and nest show hints and leave the planting budget untouch
   label('40');
 });
 
-test('later maps preview specialization reach before purchase and show the next upgrade', () => {
+test('the forecast shows enemy health and how many lives each enemy costs at the base', () => {
+  const { press, key, label } = game();
+  press('Campaign');
+  press('Start map');
+  label('LIVES');
+  assert.equal(label('100').label, '100');
+  key('w');
+  label('health   ·   1.32 tiles/s   ·   costs 5 lives at the base');
+  press('11');
+  label('costs 1 life at the base');
+});
+
+test('later maps preview tower range before purchase and show the next upgrade', () => {
   const { press, hover, tile, label, rings } = game(1115, new Map([['score/4', '100']]));
   press('Campaign');
   press('Last Light');
   press('Start map');
   tile(15, 3);
   tile(15, 3);
-  press('Choose form');
+  press('Choose type');
   hover('Beacon');
-  label('fire rate on all 8 surrounding tiles');
+  label('attack speed on all 8 surrounding tiles');
   hover('Frost');
   label('2.5 seconds');
-  label('45% slow');
+  label('45% slower');
   assert.deepEqual(rings, [[2.75 * 70, 2.75 * 57]]);
   hover('Beam');
   label('whole map');
@@ -616,8 +628,8 @@ test('later maps preview specialization reach before purchase and show the next 
   assert.deepEqual(rings, [[4.5 * 70, 4.5 * 57]]);
   press('Focus');
   press('Details');
-  label('4.5 reach');
-  label('· 5 reach');
+  label('range 4.5');
+  label('· range 5');
 });
 
 test('all four new forms can be toggled, previewed, planted and upgraded in Custom Game', () => {
@@ -628,9 +640,9 @@ test('all four new forms can be toggled, previewed, planted and upgraded in Cust
   press('500');
   for (const name of ['Reaper', 'Thunder', 'Flytrap', 'Hawkeye']) {
     press(name);
-    label('11 forms');
+    label('11 tower types');
     press(name);
-    label('12 forms');
+    label('12 tower types');
   }
   press('Start game');
   for (const [col, name, skill] of [
@@ -641,13 +653,13 @@ test('all four new forms can be toggled, previewed, planted and upgraded in Cust
   ]) {
     tile(col, 4);
     tile(col, 4);
-    press('Choose form');
+    press('Choose type');
     hover(name);
     label(skill);
     press(name);
     press('Upgrade');
     key('a');
-    label('LEVEL 3 · SKILL UPGRADE');
+    label('LEVEL 3 · ABILITY UPGRADE');
     key('escape');
   }
 });
@@ -691,7 +703,7 @@ test('a custom win offers a new map with the same rules and never writes a campa
   ]) {
     tile(col, 2);
     tile(col, 2);
-    press('Choose form');
+    press('Choose type');
     press(form);
     for (let i = 0; i < 4; i++) {
       press('Upgrade');
@@ -704,7 +716,7 @@ test('a custom win offers a new map with the same rules and never writes a campa
     paint(60);
   }
   label('A perfect defense');
-  label('200/200 nest health');
+  label('200 lives left');
   assert.equal(prefs.size, 0);
   assert.equal(visible('Next map'), false);
   press('New map');
@@ -724,10 +736,11 @@ test('a finished game can quit or return to the start screen without a resumable
   desktop.quit = () => quits++;
   press('Custom Game');
   press('Last Stand');
+  label('1 life');
   press('Start game');
   press('Start wave');
   paint(60);
-  label('The nest has fallen');
+  label('You ran out of lives');
   label('New map');
   press('Quit game');
   assert.equal(quits, 1);
@@ -751,7 +764,7 @@ test('a custom run survives a declined replacement and carries its settings acro
   press('Start game');
   tile(10, 4);
   tile(10, 4);
-  press('Choose form');
+  press('Choose type');
   assert.throws(() => label('Guard'), /Expected label/);
   press('Focus');
   label('+28 gold');
@@ -799,7 +812,7 @@ test('Wild Garden starts with cards, preserves planning controls and reports the
   tile(2, 6);
   tile(15, 2);
   tile(15, 2);
-  press('Choose form');
+  press('Choose type');
   press('Focus');
   press('Upgrade');
   press('Surge');
@@ -984,7 +997,7 @@ test('keyboard focus reaches settings and the losing screen without clicking', (
   assert.deepEqual(updates, ['experimental']);
   keys('escape', 'up', 'enter', 'right', 'right', 'right', 'enter', ' ', ' ');
   paint(60);
-  label('The nest has fallen');
+  label('You ran out of lives');
   keys('right', 'enter');
   assert.ok(app.atMenu());
 });
@@ -1062,24 +1075,24 @@ test('statistics pause combat and countdown, compare Buds on the map and return 
   paint(10);
   press('+ Bud × 2');
   press('Bud A0');
-  label('No targets');
+  label('No enemies to attack');
   press('Locate on map');
   label('WAVE 1 LAYOUT');
   press('All waves');
-  press('Dmg / gold');
+  press('Damage / gold');
   press('Compare type');
   label('− Bud × 2');
   key('escape');
   label('Start in 5s');
   press('Auto on');
-  for (let i = 0; i < 6 && !visible('The nest has fallen'); i++) {
+  for (let i = 0; i < 6 && !visible('You ran out of lives'); i++) {
     key(' ');
     paint(60);
   }
   press('Statistics  T');
   label('(lost)');
   key('t');
-  label('The nest has fallen');
+  label('You ran out of lives');
 });
 
 test('campaign pages preview locked bosses, preserve all six old clears and reject unavailable launches', () => {
@@ -1154,6 +1167,7 @@ test('Mutation keeps its rules and save slot through Next map, Restart and updat
   press('Start map');
   label('Choose a mutation');
   label('The Moon Blinks');
+  label('first enemy gets halfway to the base');
   key('1');
   defend(ui, firstHollow);
   press('Next map');
