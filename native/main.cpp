@@ -162,7 +162,9 @@ public:
         else if (map >= 0)
             args = {"--map", QString::number(map), difficulty};
         if (pending && QProcess::startDetached(installedPath(), args)) {
-            QCoreApplication::quit();
+            // A frame can request the restart. Let Qt finish painting before it closes the Wayland window.
+            pending = false;
+            QTimer::singleShot(0, qApp, &QCoreApplication::quit);
             return true;
         }
         message = "Open Thornkeep again from the app launcher to update.";

@@ -42,3 +42,22 @@ bash "$updater" stable previous "$target" "$target" | grep -Fx installed
 bash "$updater" stable v9.9.9 "$target" "$target" | grep -F 'Already up to date'
 cmp "$target" "$BINARY"
 test ! -e "$XDG_CONFIG_HOME/Thornkeep/Thornkeep.conf"
+
+# Drive Settings → Update now in a private Wayland session. The replacement can
+# open even if the original process crashes while finishing its last frame.
+if [[ ${2:-} == --wayland ]]; then
+  export XDG_RUNTIME_DIR="$work/runtime" QT_QPA_PLATFORM=wayland
+  mkdir -m 700 "$XDG_RUNTIME_DIR"
+  unset WAYLAND_DISPLAY WAYLAND_SOCKET
+  WLR_BACKENDS=headless WLR_RENDERER=pixman timeout 15 cage -- bash -ec '
+    "$XDG_DATA_HOME/thornkeep/Thornkeep" &
+    original=$!
+    wtype -s 1000 -k Down -k Down -k Return -s 300 -k Tab -k Left -k Return
+    status=0
+    wait "$original" || status=$?
+    # Mute and quit the new game to confirm it accepts input.
+    wtype -s 1000 -k m -k Up -k Return
+    exit "$status"
+  '
+  grep -Fx sound=off "$XDG_CONFIG_HOME/Thornkeep/Thornkeep.conf"
+fi
