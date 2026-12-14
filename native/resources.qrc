@@ -8,6 +8,7 @@
     <file alias="campaign.js">../src/campaign.js</file>
     <file alias="garden.js">../src/garden.js</file>
     <file alias="planning.js">../src/planning.js</file>
+    <file alias="statistics.js">../src/statistics.js</file>
     <file alias="game.js">../src/game.js</file>
     <file alias="custom.js">../src/custom.js</file>
     <file alias="controls.js">../src/controls.js</file>

@@ -386,6 +386,7 @@ for (const [m, [forms, orders]] of mazes.entries()) {
   test(maps[m].name + ' clears Normal with 64 Buds and four level 2 forms', () => {
     const g = new Run(m);
     for (const order of orders) {
+      const { wave } = g.wave;
       for (const token of order.split(' ')) {
         const name = token.replace('+', '');
         const id = cell(name.charCodeAt(0) - 65, Number(name.slice(1)));
@@ -394,8 +395,16 @@ for (const [m, [forms, orders]] of mazes.entries()) {
       assert.ok(g.start());
       while (g.phase === 'fight') g.tick();
       assert.equal(g.hp, 100, 'wave ' + (g.waveIndex + 1));
+      const { last } = g.statistics;
+      const summoned = last.reduce((n, r) => n + r.kills, 0) - wave.length;
+      const boss = wave.find((e) => e.key === 'k');
+      assert.ok(summoned === 0 || (boss && summoned === 2));
+      const health = wave.reduce((n, e) => n + e.hp, 0) + (summoned ? 2 * Math.round(boss.hp / 58) : 0);
+      assert.equal(Math.round(last.reduce((n, r) => n + r.damage, 0)), health);
     }
     assert.equal(g.phase, 'won');
+    assert.equal(g.statistics.wave, 20);
+    assert.equal(g.statistics.last.length, 68);
     const plants = [...g.plants.values()];
     assert.equal(plants.filter((t) => t.type === 0).length, 64);
     assert.equal(plants.filter((t) => t.type && t.level === 1).length, 4);

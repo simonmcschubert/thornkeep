@@ -41,6 +41,7 @@ function game(height = 1115, prefs = new Map()) {
     'src/campaign.js',
     'src/garden.js',
     'src/planning.js',
+    'src/statistics.js',
     'src/game.js',
     'src/custom.js',
     'src/controls.js',
@@ -956,4 +957,45 @@ test('blueprint gestures, heatmap keys and the level 2 picker respect planning a
   key('w');
   press('03');
   label('rests, then sprints');
+});
+
+test('statistics pause combat and countdown, compare Buds on the map and return to results', () => {
+  const { press, key, label, tile, paint, visible } = game(941);
+  press('Campaign');
+  press('Start map');
+  press('Stats  T');
+  label('Waiting for the first wave');
+  key('t');
+  tile(10, 4);
+  tile(0, 0);
+  press('Auto off');
+  press('Start wave');
+  key('t');
+  paint(15);
+  label('Waiting for the first wave');
+  key('escape');
+  press('Resume');
+  paint(60);
+  key('t');
+  paint(10);
+  press('+ Bud × 2');
+  press('Bud A0');
+  label('No targets');
+  press('Locate on map');
+  label('WAVE 1 LAYOUT');
+  press('All waves');
+  press('Dmg / gold');
+  press('Compare type');
+  label('− Bud × 2');
+  key('escape');
+  label('Start in 5s');
+  press('Auto on');
+  for (let i = 0; i < 6 && !visible('The nest has fallen'); i++) {
+    key(' ');
+    paint(60);
+  }
+  press('Statistics  T');
+  label('(lost)');
+  key('t');
+  label('The nest has fallen');
 });
