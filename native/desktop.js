@@ -1496,6 +1496,11 @@
     return run.phase === 'fight';
   }
   function check() {
+    // Check later waves in Qt's JS engine too. The opening wave only has one pack.
+    for (const map of maps)
+      for (const { title, wave } of map.waves)
+        if (wave.some((unit) => map.entrances[unit.door] === undefined))
+          throw Error('Invalid spawn entrance in ' + map.name + ' · ' + title);
     const id = cell(10, 4);
     const [px, py] = forest.center(id);
     pointer(px, py + (height - 941) / 2, false);

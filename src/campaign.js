@@ -483,7 +483,11 @@ const Campaign = ((enemy, clearings) => {
     const wave = [],
       roster = [];
     let time = 0.4;
-    for (const [size, key, spacing, delay, lane] of packs) {
+    for (const spec of packs) {
+      const [size, key, spacing] = spec;
+      // Qt 6.12 can reuse stale values when destructuring missing trailing elements.
+      const delay = spec[3],
+        lane = spec[4];
       if (delay !== undefined) time = 0.4 + delay;
       const kind = boss?.key === key ? boss : species[key];
       const resist = {};
