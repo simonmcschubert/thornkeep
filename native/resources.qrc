@@ -6,6 +6,7 @@
     <file alias="grove.webp">../assets/grove.webp</file>
     <file alias="towers.webp">../assets/towers.webp</file>
     <file alias="enemies.webp">../assets/enemies.webp</file>
+    <file alias="boss-levels.webp">../assets/boss-levels.webp</file>
     <file alias="enemies.js">../src/enemies.js</file>
     <file alias="campaign.js">../src/campaign.js</file>
     <file alias="garden.js">../src/garden.js</file>

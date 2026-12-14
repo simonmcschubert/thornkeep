@@ -28,15 +28,74 @@ const Enemies = (() => {
   };
   const bosses = ['A', 'R', 'F', 'S', 'T', 'W', 'V', 'N', 'C', 'k'];
   const swarmSize = 24;
+  // Pair each variant's name with the value used by both its ability and its forecast.
+  function variants(second, third, ability) {
+    return [second, third].map(([name, value]) => Object.assign({ name }, ability(value)));
+  }
+  const upgrades = {
+    A: variants(['Cinder spine', 7], ['Inferno chain', 8], (segments) => ({
+      segments,
+      phase: segments + ' separately vulnerable segments',
+    })),
+    R: variants(['Frostfang', 55], ['Eclipse wolf', 70], (bonus) => ({
+      sprint: 1 + bonus / 100,
+      phase: 'Every 4-tile straight · +' + bonus + '% speed',
+    })),
+    F: variants(['Amber Queen', 30], ['Sun Empress', 36], (flies) => ({
+      flies,
+      phase: 'Midway above 50% HP · ' + flies + ' glowflies',
+    })),
+    S: variants(['Autumn Hart', 60], ['Sunfire Hart', 70], (percent) => ({
+      shield: percent / 100,
+      phase: 'Shields runners within 3 tiles · ' + percent + '%',
+    })),
+    T: variants(['Lotus king', 4.5], ['Marsh titan', 5], (leapSpeed) => ({
+      leapSpeed,
+      phase: 'Leaps at every bend · ' + leapSpeed + '× speed',
+    })),
+    W: variants(['Thornweaver', 60], ['Veilweaver', 75], (bonus) => ({
+      silkSpeed: 1 + bonus / 100,
+      phase: 'Silk speeds mites by ' + bonus + '% until she falls',
+    })),
+    V: variants(['Tide vixen', 3], ['Aurora vixen', 4], (decoys) => ({
+      decoys,
+      phase: 'Every bend · ' + decoys + ' decoys for 2s',
+    })),
+    N: variants(['Bloom elder', 6], ['Everroot', 8], (percent) => ({
+      rootHeal: percent / 100,
+      phase: 'At 50% · roots for 3s, heals ' + percent + '%/s even if hit',
+    })),
+    C: variants(['Shard king', 4], ['Geode titan', 5], (crystals) => ({
+      crystals,
+      phase: 'Restores ' + crystals + ' crystals at every bend · −80% per hit',
+    })),
+    k: variants(['Crown breaker', 6], ['Kingsbane', 8], (mites) => ({
+      mites,
+      phase: '70% · ' + mites + ' mites / 30% · 3.5× rush',
+    })),
+  };
+
+  function customBoss(seed, encounter) {
+    const index = ((seed % bosses.length) + encounter) % bosses.length;
+    const key = bosses[index];
+    const bossLevel = Math.min(3, 1 + Math.floor(encounter / bosses.length));
+    const boss = Object.assign({}, species[key], { key, bossLevel });
+    if (bossLevel === 1) return boss;
+    // The two halves of boss-levels.webp follow the same order as the rotation.
+    boss.sprite = 36 + (bossLevel - 2) * bosses.length + index;
+    return Object.assign(boss, upgrades[key][bossLevel - 2]);
+  }
+
   // Fan out gently after a simultaneous start, identically on every retry.
-  const glowflySpeed = (index) => 1.65 + ((index * 7) % swarmSize) * 0.015;
+  const glowflySpeed = (index, count = swarmSize) => 1.65 + ((index * 7) % count) * (0.36 / count);
 
   function shield(g, e) {
     if (e.key !== 'a' && e.key !== 'r') return 0;
     const mite = e.key === 'a';
     for (const other of g.enemies) {
       if (other.life <= 0 || other.key !== (mite ? 's' : 'S')) continue;
-      if (Math.hypot(e.x - other.x, e.y - other.y) <= (mite ? 2 : 3)) return mite ? 0.25 : 0.5;
+      if (Math.hypot(e.x - other.x, e.y - other.y) <= (mite ? 2 : 3))
+        return mite ? 0.25 : (other.shield ?? 0.5);
     }
     return 0;
   }
@@ -59,7 +118,9 @@ const Enemies = (() => {
       e.speed *= 1.3;
     } else if (e.key === 'k') {
       e.resist = {};
-      for (let i = 0; i < 4; i++) g.summon(e, 'a', 1.1 + 0.15 * i);
+      const count = e.mites ?? 4;
+      const spacing = 0.45 / (count - 1);
+      for (let i = 0; i < count; i++) g.summon(e, 'a', 1.1 + spacing * i);
     } else return;
     e.transformed = true;
     g.emit('grow', e);
@@ -74,7 +135,7 @@ const Enemies = (() => {
     const rooted = e.roots > 0;
     if (rooted) e.roots = remaining(e.roots, dt);
     e.healing = e.life < e.hp && (rooted || e.age - e.lastHit > 3 + 1e-9);
-    if (e.healing) e.life = Math.min(e.hp, e.life + e.hp * dt * (rooted ? 0.04 : 0.01));
+    if (e.healing) e.life = Math.min(e.hp, e.life + e.hp * dt * (rooted ? (e.rootHeal ?? 0.04) : 0.01));
     return rooted ? 0 : 1;
   }
 
@@ -92,14 +153,14 @@ const Enemies = (() => {
         if (e.dash > 0) {
           e.dash = remaining(e.dash, dt);
           if (e.dash <= 0) e.rest = 0.6;
-          return 1.4;
+          return e.sprint ?? 1.4;
         }
         break;
       case 't':
       case 'T':
         if (e.leap > 0) {
           e.leap = remaining(e.leap, dt);
-          return 4;
+          return e.leapSpeed ?? 4;
         }
         break;
       case 'k':
@@ -110,12 +171,17 @@ const Enemies = (() => {
         break;
       case 'w':
       case 'W':
-        g.silk.set(e.path[Math.floor(e.walked)], e.key === 'W' ? Infinity : g.elapsed + 3);
+        g.silk.set(e.path[Math.floor(e.walked)], {
+          until: e.key === 'W' ? Infinity : g.elapsed + 3,
+          speed: e.silkSpeed ?? 1.45,
+        });
         break;
-      case 'a':
-        e.riding = g.silk.get(e.path[Math.floor(e.walked)]) > g.elapsed;
-        if (e.riding) return 1.45;
+      case 'a': {
+        const trail = g.silk.get(e.path[Math.floor(e.walked)]);
+        e.riding = trail?.until > g.elapsed;
+        if (e.riding) return trail.speed;
         break;
+      }
     }
     return 1;
   }
@@ -137,14 +203,14 @@ const Enemies = (() => {
       }
     }
     if (!bend) return;
-    if (e.key === 'C') e.plates = 3;
+    if (e.key === 'C') e.plates = e.crystals ?? 3;
     if (e.key === 'T' || (e.key === 't' && !e.jumped)) {
       e.jumped = true;
       e.leap = 0.36;
     }
     if (e.key === 'V' || (e.key === 'v' && !e.tricked)) {
       e.tricked = true;
-      for (let n = 1; n <= (e.key === 'V' ? 2 : 1); n++) {
+      for (let n = 1; n <= (e.key === 'V' ? (e.decoys ?? 2) : 1); n++) {
         if (i + n < e.path.length - 1) g.summon(e, 'v', 0, i + n);
       }
     }
@@ -153,10 +219,11 @@ const Enemies = (() => {
   function hatch(g, e) {
     e.hatched = true;
     if (e.life <= e.hp / 2) return;
-    for (let i = 0; i < swarmSize; i++) g.summon(e, 'f', glowflySpeed(i), undefined, i);
+    const count = e.flies ?? swarmSize;
+    for (let i = 0; i < count; i++) g.summon(e, 'f', glowflySpeed(i, count), undefined, i);
     g.emit('grow', e);
   }
 
-  return { species, bosses, swarmSize, glowflySpeed, shield, damaged, pace, arrive, hatch };
+  return { species, bosses, customBoss, swarmSize, glowflySpeed, shield, damaged, pace, arrive, hatch };
 })();
 if (typeof module !== 'undefined') module.exports = Enemies;

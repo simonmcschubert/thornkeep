@@ -174,7 +174,7 @@ function createForest(tiles, ctx, pathInk) {
           let last = i + 1;
           while (
             last < path.length - 1 &&
-            last < i + Math.round(p.speed * 1.4 * 1.5) &&
+            last < i + Math.round(p.speed * (p.sprint ?? 1.4) * 1.5) &&
             path[last + 1] - path[last] === path[i + 1] - path[i]
           )
             last++;
@@ -553,7 +553,8 @@ function createForest(tiles, ctx, pathInk) {
         ctx.ring(u, v + 5, s * 0.46, s * 0.24, color, 3, true);
         ctx.text(u, v + s * 0.44, phase, 16, color, 'center', true);
       }
-      for (let j = 0; j < e.plates; j++) ctx.oval(u - 12 + j * 12, v - s * 0.38 - 21, 4, 5, '#d5a5ff');
+      for (let j = 0; j < e.plates; j++)
+        ctx.oval(u + (j - ((e.crystals ?? 3) - 1) / 2) * 12, v - s * 0.38 - 21, 4, 5, '#d5a5ff');
       if (e.role) {
         const color = e.role === 'Seeds' ? colors[5] : e.role === 'Nectar' ? colors[8] : colors[6];
         ctx.ring(u, v + 5, s * 0.51, s * 0.29, color, 2.5, false);

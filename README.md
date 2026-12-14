@@ -53,7 +53,13 @@ Choose **Custom Game** for a random clearing. The preview shows the routes enemi
 
 Each preset replaces the Basic and Advanced settings and keeps your Garden rules. In **Basic**, choose a difficulty, 5, 10, 15, 20, 30, 50, 100 or 200 waves, one to four entrances, obstacle density and terrain (rocks, water or both). The first 20 waves follow campaign health and gold growth. After that, enemy health keeps climbing while the base payout stays at 64 gold per wave.
 
-In **Advanced**, set starting gold, nest health, gold income, enemy composition and resistances. Choose a boss every 5 or 10 waves, only in the final wave or never. The map seed picks the first boss. All ten appear before any repeats. To face each once, choose 50 waves and a boss every 5. All twelve tower forms are available by default. Keep at least one enabled. Tower selling can be disabled or refund 100% (default), 70%, 50% or 25% of the total spent, rounded down to whole gold. Undo still reverses the full planning action.
+In **Advanced**, set starting gold, nest health, gold income, enemy composition and resistances. Choose a boss every 5 or 10 waves, only in the final wave or never. The map seed picks the first boss. All ten families appear before any repeats. To face each once, choose 50 waves and a boss every 5.
+
+In Custom Game, each family starts at level 1, returns at level 2 and stays at level 3 from its third appearance onward. Each upgrade strengthens the boss's ability. Compared with level 1 on the same wave, level 2 has 15% more health and level 3 has 30% more. Press **W** to check the forecast or see [all 30 bosses and their abilities](assets/README.md#boss-upgrades).
+
+**Marathon** reaches level 2 on wave 110. To face all three levels, choose **200 waves** and **Every 5**. Level 2 begins on wave 55 and level 3 on wave 105. Campaign bosses always stay at level 1.
+
+All twelve tower forms are available by default. Keep at least one enabled. Tower selling can be disabled or refund 100% (default), 70%, 50% or 25% of the total spent, rounded down to whole gold. Undo still reverses the full planning action.
 
 **Restart** repeats the same layout and enemies. Choose **Menu** → **Custom Game** to edit the rules. After a run, **New map** previews a fresh layout with the same rules.
 

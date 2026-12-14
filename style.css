@@ -471,6 +471,10 @@ footer svg,
 .token.enemies {
   background-image: var(--enemies);
 }
+.token.bosses {
+  background-image: var(--bosses);
+  background-size: 500% 400%;
+}
 .token.towers {
   background-image: var(--towers);
   background-size: 200% 200%;

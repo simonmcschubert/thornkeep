@@ -103,16 +103,23 @@ public:
     Q_INVOKABLE void sprite(int id, double x, double y, double size, bool flip = false) {
         static const QImage towers(":/towers.webp");
         static const QImage enemies(":/enemies.webp");
-        const auto &sheet = id < 16 ? atlas : id < 20 ? towers : enemies;
-        const int cols = id >= 16 && id < 20 ? 2 : 4;
-        const int w = sheet.width() / cols, h = sheet.height() / cols;
-        id = id >= 20 ? id - 20 : id % 16;
+        static const QImage bosses(":/boss-levels.webp");
+        struct Sheet {
+            const QImage &image;
+            int first, cols;
+        };
+        const auto [sheet, first, cols] = id >= 36 ? Sheet{bosses, 36, 5}
+                                         : id >= 20 ? Sheet{enemies, 20, 4}
+                                         : id >= 16 ? Sheet{towers, 16, 2}
+                                                    : Sheet{atlas, 0, 4};
+        const int w = sheet.width() / cols;
+        id -= first;
         p->save();
         p->translate(x, y);
         if (flip)
             p->scale(-1, 1);
         p->drawImage(QRectF(-size / 2, -size / 2, size, size), sheet,
-                     QRectF((id % cols) * w, (id / cols) * h, w, h));
+                     QRectF((id % cols) * w, (id / cols) * w, w, w));
         p->restore();
     }
     Q_INVOKABLE void text(double x, double y, QString label, int size, QString ink, QString align, bool bold,
