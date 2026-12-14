@@ -90,6 +90,8 @@ function browserForest(grid, live, sheets, moth) {
   trail.height = grid.height;
   const scene = createForest(brush(grid), brush(live), brush(trail));
   scene.preview = (canvas, map) => previewMap(brush(canvas), map);
+  scene.performance = (canvas, map, report, target) =>
+    performanceMap(brush(canvas), map, report, 0, 0, target);
   const pick = scene.pick;
   scene.pick = (event, map) => {
     const b = grid.getBoundingClientRect();

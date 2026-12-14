@@ -109,6 +109,19 @@ Press **H** for the heatmap. Use **← →** to switch between available level 1
 
 These are placement estimates. They use the fastest incoming enemy's base speed and the geometry of the lanes. For example, Focus favors a long uninterrupted lock and Frost gets credit for slowing enemies within Mortar reach. Neither tool spends gold on its own. Both pause the automatic countdown. **Esc** returns to planting and **Space** starts the wave with your paid plants.
 
+## Compare towers
+
+Press **T** or choose **Stats** during play or from Results. Combat pauses and the automatic countdown waits. Press **T** or **Esc** to return. Use **Resume** to continue a paused fight.
+
+**Last wave** shows the last wave that ended, including a loss. **All waves** combines the run through that wave. A fight in progress and later planning changes leave both reports unchanged.
+
+- **By type** shows totals and the lowest and highest individual results for the selected column. Sort by damage, kills or damage per gold. Expand a type and select a tower to inspect its damage history. Opening statistics with a tower pinned selects it if it fought in the last wave.
+- **On the map** colors towers by the selected metric on the last wave’s layout. Gold dots mark tiles enemies reached that wave. Select a tower to shade its range. **No targets** means no eligible enemy was in reach when the tower checked. A quiet tower may still shape the route or protect the nest.
+
+Damage counts health removed after resistance, capped at remaining health. The finishing hit gets the kill. Frost also reports time enemies spent slowed. Beacon reports cooldown seconds saved. Grafted attacks count toward their host. Free seedlings and independent Garden effects earn no tower credit.
+
+Gold includes the Bud, form and upgrades at wave end. For **All waves**, damage per gold divides total damage by the sum of those costs across the waves each tower played. A tower keeps its Bud history under its latest form. Sold towers remain in the totals. Replanting on the same square starts a new history.
+
 ## Enemy phases
 
 Open **W** to see phase changes in the forecast. A Pale runner rests for 0.6 seconds after five seconds, then sprints 40% faster for 1.5 seconds. An Ironhorn that survives a hit at half health loses its resistances and speeds up by 30%. A Crown eater that reaches half health alive calls two mites at its current position. Each can damage the nest for 5 and pays no bounty.
@@ -162,6 +175,7 @@ Specializing a Bud gives it a level 1 skill. At level 2, choose one of two perma
 | A | Toggle automatic waves outside the pickers |
 | Z | Undo a planning change |
 | W | Inspect waves |
+| T | Open or close tower statistics |
 | V | Open the Garden between waves. Use 1, 2 or 3 for a mutation. |
 | M, F | Toggle sound or fullscreen |
 | ? | Open help |
@@ -198,6 +212,7 @@ Run `node --test` from the repository root with Node.js 22 for gameplay, interfa
 - [Garden](src/garden.js) defines the optional rules, graft partners, carriers, seedlings and mutation draws.
 - [Custom Game](src/custom.js) defines the presets, random clearings and custom wave schedules.
 - [Simulation](src/game.js) steps at 30 ticks per game second. Reverse flood fill supplies routes for planning and combat. Building during a wave reroutes affected enemies from their current positions.
+- [Statistics](src/statistics.js) records each placement’s contribution and prepares the same comparisons for both clients.
 - [Controls](src/controls.js) handles tower selection and form shortcuts in both clients.
 - [Forest](src/forest.js) draws the clearing, grid and moving units. The WebP backgrounds and sprites in [assets](assets) are original images generated for Thornkeep with OpenAI ImageGen.
 - [Linux](native/main.cpp) handles window events, storage, sound, installation and [updates](native/update.sh). The Qt scripting engine runs the [interface](native/desktop.js) and shared game logic. [QPainter](native/brush.h) renders the scene directly.

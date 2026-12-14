@@ -503,3 +503,40 @@ function previewMap(p, map, left = 0, top = 0) {
   p.glow(...point(map.gate), 30, '#ffc868aa');
   p.nest(...point(map.gate), 52);
 }
+
+// Finished-wave layout. Planning edits and live enemies never leak into this view.
+function performanceMap(p, map, report, left, top, target) {
+  const { x, y, surrounding, towers } = Thornkeep;
+  const point = (id) => [left + 102 + x(id) * 38, top + 58 + y(id) * 36];
+  p.rect(left, top, 850, 476, '#091b17');
+  p.rect(left, top, 850, 476, map.tint + '55');
+  for (const id of map.build) p.oval(...point(id), 2, 2, '#c2efd842');
+  for (const id of map.water) p.sprite(10, ...point(id), 46);
+  for (const id of map.stone) p.sprite(9, ...point(id), 46);
+  for (const path of report.book.paths) p.line(path.map(point), '#8eaa9675', 3);
+  for (const id of report.book.reached) p.oval(...point(id), 4, 4, '#ffdb91');
+  for (const id of map.entrances) p.sprite(11, ...point(id), 48);
+  p.nest(...point(map.gate), 56);
+  const selected = report.selected;
+  if (selected) {
+    // Mark covered tiles so edges and whole-map ranges stay inside the panel.
+    for (const id of Thornkeep.field) {
+      const [u, v] = point(id);
+      const covered =
+        selected.type === 8
+          ? surrounding[selected.id].includes(id)
+          : Math.hypot(x(id) - x(selected.id), y(id) - y(selected.id)) <= selected.range;
+      if (covered) p.rect(u - 18, v - 17, 36, 34, '#87e7d52b');
+    }
+  }
+  for (const row of report.places) {
+    const [a, b] = point(row.id);
+    const ratio = report.peak ? row[report.metric] / report.peak : 0;
+    const color = ratio > 0.75 ? '#ffdb69' : ratio > 0.4 ? '#92edaa' : ratio ? '#48cdb6' : '#546975';
+    p.rect(a - 18, b - 16, 36, 32, color + (ratio ? '99' : '48'));
+    p.sprite(towers[row.type].sprite, a, b - 2, 32);
+    if (ratio) p.rect(a - 17, b + 12, Math.max(2, 34 * ratio), 4, color);
+    const over = target(a, b, row);
+    if (over || selected === row) p.outline(a - 19, b - 17, 38, 34, '#fff3cb', 3);
+  }
+}

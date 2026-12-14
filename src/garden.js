@@ -166,17 +166,20 @@ const Garden = ((data) => {
         extra += 0.6;
       return extra;
     }
-    chill(e, duration) {
-      e.slow = Math.max(e.slow, 0.45 * (1 - (e.resist[6] || 0)));
+    chill(e, duration, record) {
+      const slow = 0.45 * (1 - (e.resist[6] || 0));
+      if (slow >= e.slow) e.slowRecord = record;
+      e.slow = Math.max(e.slow, slow);
       e.slowTime = Math.max(e.slowTime, duration);
     }
-    poison(e, damage) {
+    poison(e, damage, record) {
+      if (!e.poisonTime || damage >= e.venom) e.poisonRecord = record;
       e.venom = Math.max(e.poisonTime > 0 ? e.venom : 0, damage);
       e.poisonTime = Math.max(4, e.poisonTime);
     }
     hit(t, e) {
-      if (t.graft === 5) this.poison(e, stats(5, t.level - 2).dot);
-      if (t.graft === 6) this.chill(e, 2.5);
+      if (t.graft === 5) this.poison(e, stats(5, t.level - 2).dot, t.record);
+      if (t.graft === 6) this.chill(e, 2.5, t.record);
       e.pollen = t.graft || t.pollen;
     }
     // Seedlings sit alongside the path and never occupy a building square.

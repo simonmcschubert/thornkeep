@@ -824,7 +824,7 @@
           ? 'Tower selling is disabled.'
           : 'Selling between waves refunds ' + (run?.selling ?? 100) + '% of the tower and upgrade costs.') +
         '</p><p>Defeats pay immediately. Survivors hurt the nest and pay at wave end. Finish 20 waves in Campaign to unlock the next map. Custom games have separate rules. Losing all nest health ends the run.</p><hr>' +
-        '<p>D Details · G Graft · X Sell · V Garden · A Auto</p><p>Tab changes sections. Use the arrows and Enter to choose.</p>' +
+        '<p>D Details · G Graft · X Sell · V Garden · A Auto · T Statistics</p><p>Tab changes sections. Use the arrows and Enter to choose.</p>' +
         '<p><kbd>Space</kbd> Start / pause &nbsp; <kbd>1</kbd> <kbd>2</kbd> <kbd>4</kbd> Speed &nbsp; <kbd>Z</kbd> Undo</p>' +
         '<p><kbd>W</kbd> Waves &nbsp; <kbd>M</kbd> Sound &nbsp; <kbd>F</kbd> Fullscreen &nbsp; <kbd>Esc</kbd> Close</p>'
     );
@@ -896,6 +896,132 @@
     current.querySelector('summary').focus();
     if (run.waveIndex > 1) panel.scrollTop = current.offsetTop - 45;
   };
+  function statistics() {
+    const s = new Statistics.Report(run, controls.tower?.serial);
+    const { metrics, labels, number, format } = Statistics;
+    const previous = !panel.open
+      ? null
+      : $('play-next')
+        ? results
+        : panel.querySelector('summary')
+          ? $('forecast').onclick
+          : garden;
+    modal(run.map.name + ' · ' + run.difficulty.name, 'Tower statistics', '<section id="report"></section>');
+    if (previous) panel.addEventListener('close', previous, { once: true });
+    const body = $('report');
+    if (!s.book.wave) {
+      body.innerHTML = '<p>Finish the first wave to compare damage, kills and damage per gold.</p>';
+      panel.querySelector('.close').focus();
+      return;
+    }
+    const pressed = (on) => 'aria-pressed="' + on + '"';
+    function draw(focus) {
+      const t = s.selected,
+        total = s.total;
+      const headers = metrics
+        .map((key, i) => {
+          const active = s.metric === key;
+          const arrow = !s.map && active ? (s.desc ? ' ↓' : ' ↑') : '';
+          return `<button data-sort="${key}" ${pressed(active)}>${labels[i]}${arrow}</button>`;
+        })
+        .join('');
+      let content;
+      if (s.map) {
+        content = `<div class="row"><strong>Wave ${s.book.wave} layout</strong>${headers}</div>
+          <div class="performance"><canvas width="850" height="476"></canvas></div>
+          <p><span>Zero</span> · <span>Low</span> · <span>Mid</span> · <span>High</span>
+            &nbsp; Gold dots show tiles reached. Shading shows range.</p>`;
+      } else {
+        content = `<div class="stat-line row"><strong>Tower</strong><span>Gold</span>${headers}</div>`;
+        for (const [i, row] of s.visible.entries()) {
+          const child = !row.members && row.type === s.expanded?.type;
+          const state = row.members ? 'aria-expanded="' + (s.open === row.type) + '"' : pressed(t === row);
+          const cells = metrics
+            .map((key) => {
+              const bar = key === s.metric ? `<i style="width:${(100 * row[key]) / s.max}%"></i>` : '';
+              return `<span>${format(row, key)}${bar}</span>`;
+            })
+            .join('');
+          content += `<button class="stat-line ${child ? 'child' : ''}" data-row="${i}" ${state}>
+            <span>${token(towers[row.type].sprite)}<span><b>${s.heading(row)}</b><em>${s.context(row)}</em></span></span>
+            <span>${number(row.spent)}</span>${cells}</button>`;
+        }
+        if (!s.rows.length) content += '<p>No towers in this period.</p>';
+        if (s.pages > 1)
+          content += `<div class="row">${s.expanded ? '<button id="collapse">Collapse ' + towers[s.open].name + '</button>' : ''}
+            <button id="prev-page" ${s.page ? '' : 'disabled'}>Previous</button>
+            ${s.page + 1} / ${s.pages}
+            <button id="next-page" ${s.page + 1 < s.pages ? '' : 'disabled'}>Next</button></div>`;
+      }
+      let detail = '<p>Select a tower to see its range and damage history.</p>';
+      if (t) {
+        const peak = Math.max(1, ...total.history);
+        const bars = total.history
+          .map(
+            (v, i) =>
+              `<i style="height:${(100 * v) / peak}%;grid-column:${total.first + i}" class="${total.first + i === s.inspect ? 'current' : ''}"></i>`
+          )
+          .join('');
+        detail = `<strong>${s.description()}</strong><p>${s.context(t)}</p>
+          ${metrics.map((key, i) => `<div class="row">${labels[i]}<b class="end">${format(t, key)}</b></div>`).join('')}
+          <p>Damage by wave</p><div class="history-bars" style="grid-template-columns:repeat(${s.book.wave},1fr)">
+            ${bars}</div>
+          <div class="row"><button id="earlier" ${s.inspect === total.first ? 'disabled' : ''}>←</button>
+            ${s.historyLabel}<button id="later" ${s.inspect === total.last ? 'disabled' : ''}>→</button></div>
+          <button id="locate" class="primary">${s.map ? 'Compare type' : 'Locate on map'}</button>`;
+      }
+      body.innerHTML = `<div class="row">
+        <button id="by-type" ${pressed(!s.map)}>By type</button>
+        <button id="on-map" ${pressed(s.map)}>On the map</button>
+        <button id="last-wave" ${pressed(!s.all)}>${s.period}</button>
+        <button id="all-waves" ${pressed(s.all)}>All waves · ${s.book.wave}</button>
+        </div><div class="report-layout"><div>${content}</div><aside>${detail}</aside></div><p>${s.note}</p>`;
+      const bind = (b, action) => {
+        if (!b) return;
+        b.onclick = () => {
+          action();
+          draw(b.id);
+        };
+      };
+      bind($('by-type'), () => s.switchTo(s.all, false));
+      bind($('on-map'), () => s.switchTo(s.all, true));
+      bind($('last-wave'), () => s.switchTo(false, s.map));
+      bind($('all-waves'), () => s.switchTo(true, s.map));
+      bind($('locate'), () => s.switchTo(s.all, !s.map));
+      bind($('collapse'), () => s.choose(s.expanded));
+      bind($('prev-page'), () => s.page--);
+      bind($('next-page'), () => s.page++);
+      bind($('earlier'), () => s.inspect--);
+      bind($('later'), () => s.inspect++);
+      for (const b of body.querySelectorAll('[data-sort]')) {
+        b.id = 'sort-' + b.dataset.sort;
+        bind(b, () => s.order(b.dataset.sort));
+      }
+      for (const b of body.querySelectorAll('[data-row]')) {
+        const row = s.visible[Number(b.dataset.row)];
+        b.id = row.members ? 'group-' + row.type : 'tower-' + row.serial;
+        bind(b, () => s.choose(row));
+      }
+      if (s.map) {
+        const canvas = body.querySelector('canvas');
+        Forest.performance(canvas, run.map, s, (a, b, row) => {
+          const pin = document.createElement('button');
+          pin.id = 'tower-' + row.serial;
+          pin.title =
+            s.heading(row) + ' · ' + format(row, s.metric) + ' ' + labels[metrics.indexOf(s.metric)];
+          pin.setAttribute('aria-label', pin.title);
+          pin.style.left = (100 * a) / canvas.width + '%';
+          pin.style.top = (100 * b) / canvas.height + '%';
+          canvas.parentNode.appendChild(pin);
+          bind(pin, () => s.choose(row));
+        });
+      }
+      const next = $(focus);
+      (next && !next.disabled ? next : $('by-type')).focus({ preventScroll: true });
+    }
+    draw('by-type');
+  }
+  $('statistics').onclick = statistics;
   function results() {
     const won = run.phase === 'won';
     const next = won && !run.custom && run.mapId + 1 < maps.length;
@@ -924,9 +1050,11 @@
         <button id="back-home">Back home</button>
         <button id="quit-game">Quit game</button>
       </div>
+      <button id="review-run">Statistics · T</button>
       <p id="quit-help" role="status" hidden>Close this tab to quit Thornkeep.</p>`,
       !!run.custom
     );
+    $('review-run').onclick = statistics;
     $('play-next').onclick = () => {
       if (run.custom) custom(true);
       else load(next ? run.mapId + 1 : run.mapId);
@@ -959,7 +1087,7 @@
       (b) => b.getClientRects().length
     );
     const group = (b) =>
-      b.closest('.presets, .row, .maps, .modes, .actions, .channels, .tower-options, label') ||
+      b.closest('.presets, .row, .maps, .modes, .actions, .channels, .tower-options, .performance, label') ||
       (b.matches('summary, [data-pick]') ? panel : b);
     const sections = [...new Set(items.map(group))];
     const current = group(e.target);
@@ -985,6 +1113,11 @@
     if (e.repeat && !key.startsWith('arrow')) {
       e.preventDefault();
       return;
+    }
+    if (key === 't' && !atMenu() && run) {
+      if (panel.open && $('report')) return panel.close();
+      if (!panel.open || $('review-run') || panel.querySelector('[data-pick], details.current'))
+        return statistics();
     }
     if (panel.open) return navigatePanel(e, key);
     if (key === 'enter' && e.target.matches('[data-back]')) return;

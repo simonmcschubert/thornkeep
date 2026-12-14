@@ -50,6 +50,8 @@
     destination = 0,
     difficulty = normal;
   let setup,
+    report,
+    previousPanel,
     setupTab = 0,
     section = '',
     focus = -1;
@@ -147,6 +149,10 @@
   }
   function show(name) {
     blur();
+    if (name === 'statistics') {
+      previousPanel = panel;
+      report = new Statistics.Report(run, controls.tower?.serial);
+    }
     targets = [];
     panel = name;
     focus = -1;
@@ -169,7 +175,7 @@
   }
   function back(openMenu = false) {
     if (panel === 'confirm') home = false;
-    if (panel) show('');
+    if (panel) show(panel === 'statistics' ? previousPanel : '');
     else if (home && run) {
       home = false;
       targets = [];
@@ -303,6 +309,10 @@
   }
   function key(k) {
     if (k === 'escape') return back(true);
+    if (k === 't' && !home && run) {
+      if (panel === 'statistics') return back();
+      if (['', 'results', 'forecast', 'garden'].includes(panel)) return show('statistics');
+    }
     if (!home && !panel && hover < 0 && ['e', 'r', 'u', 'g', 'x', 'd'].includes(k))
       pointer(mouseX, mouseY, false);
     if (!home && !panel && controls.key(k, hover)) {
@@ -469,32 +479,33 @@
     box(14, cy - 38, 1644, 76, '#0b211df7', '#b69a62', 14);
     for (const x of [14, 1658]) diamond(x, cy, 7, 7);
     button(28, cy - 27, 128, 54, 'Menu  Esc', menu, 'normal', 18);
-    const overWave = area(164, cy - 28, 444, 56, () => show('forecast'));
-    if (overWave) box(164, cy - 28, 444, 56, moss, gold);
+    const overWave = area(164, cy - 28, 390, 56, () => show('forecast'));
+    if (overWave) box(164, cy - 28, 390, 56, moss, gold);
     const wave = 'Wave ' + pad(run.waveIndex + 1) + ' / ' + run.map.waves.length;
     text(180, cy, wave, 23, overWave ? gold : cream, 'left', false, 188, true);
     text(381, cy, 'W', 17, gold, 'center', true);
     if (planning) {
       run.wave.roster.forEach((unit, i) => {
-        const cx = 412 + i * Math.min(64, Math.floor(207 / run.wave.roster.length));
-        screen.sprite(unit.sprite, cx, cy, 36);
-        text(cx + 15, cy, unit.size, 16, cream, 'left', true);
+        const cx = 408 + i * Math.min(55, Math.floor(154 / run.wave.roster.length));
+        screen.sprite(unit.sprite, cx, cy - 9, 32);
+        text(cx, cy + 14, unit.size, 15, cream, 'center', true);
       });
-      if (run.history.length) button(612, cy - 27, 110, 54, 'Undo  Z', undo);
+      if (run.history.length) button(556, cy - 27, 93, 54, 'Undo  Z', undo, 'normal', 17);
       if (run.garden)
         button(
-          732,
+          657,
           cy - 27,
-          173,
+          138,
           54,
           run.garden.choices.length ? 'Pick mutation  V' : 'Garden  V',
           () => show('garden'),
           'active',
-          17
+          15
         );
     } else if (run.phase === 'pause') text(505, cy, 'PAUSED', 20, gold, 'center', true);
     else if (fighting) text(505, cy, 'In progress', 18, pale, 'center');
 
+    button(803, cy - 27, 103, 54, 'Stats  T', () => show('statistics'), 'normal', 17);
     screen.rect(917, cy - 19, 1.5, 38, edge);
     text(949, cy, '♥', 29, red, 'center');
     const danger = run.hp <= run.maxHp * 0.35;
@@ -930,9 +941,159 @@
       });
     }
   }
+  function statisticsPanel(l, y, r) {
+    const { metrics, labels, number, format } = Statistics;
+    const s = report,
+      t = s.selected;
+    const go = (all, map) => () => s.switchTo(all, map);
+    const style = (active) => (active ? 'active' : 'normal');
+    if (!s.book.wave) {
+      title(l, y + 219, 'Waiting for the first wave');
+      text(l, y + 270, 'Finish a wave to compare damage, kills and damage per gold.', 22, pale);
+      button(l, y + 342, 210, 54, 'Back to game', back);
+      return;
+    }
+    button(l + 362, y + 45, 136, 52, 'By type', go(s.all, false), style(!s.map));
+    button(l + 506, y + 45, 166, 52, 'On the map', go(s.all, true), style(s.map));
+    section = 'period';
+    button(r - 493, y + 45, 237, 52, s.period, go(false, s.map), style(!s.all));
+    button(r - 248, y + 45, 171, 52, 'All waves · ' + s.book.wave, go(true, s.map), style(s.all));
+    section = 'metrics';
+    const cols = [459, 589, 754];
+    if (s.map) caption(l, y + 156, 'Wave ' + s.book.wave + ' layout   ·   Color by');
+    else {
+      caption(l + 12, y + 156, 'Tower');
+      text(l + 335, y + 156, 'Gold', 18, pale, 'center');
+    }
+    metrics.forEach((key, i) => {
+      const current = s.metric === key;
+      const arrow = !s.map && current ? (s.desc ? ' ↓' : ' ↑') : '';
+      const width = [142, 102, 194][i];
+      button(
+        l + cols[i] - width / 2,
+        y + 134,
+        width,
+        44,
+        labels[i] + arrow,
+        () => s.order(key),
+        style(current),
+        18
+      );
+    });
+    section = 'towers';
+    const top = y + 194;
+    if (s.map) {
+      performanceMap(screen, run.map, s, l, top, (a, b, row) =>
+        area(a - 19, b - 18, 38, 36, () => s.choose(row))
+      );
+      ['Zero', 'Low', 'Mid', 'High'].forEach((label, i) => {
+        screen.rect(l + 93 * i, y + 700, 14, 14, ['#546975', '#48cdb6', '#92edaa', '#ffdb69'][i]);
+        text(l + 93 * i + 21, y + 707, label, 17, pale);
+      });
+      text(l + 850, y + 707, 'Gold dots · reached     Shading · range', 18, gold, 'right');
+    } else {
+      s.visible.forEach((row, i) => {
+        const b = top + i * 68;
+        const child = !row.members && row.type === s.expanded?.type;
+        const over = area(l, b, 850, 63, () => s.choose(row));
+        box(
+          l,
+          b,
+          850,
+          63,
+          t === row ? '#254a3e' : over ? '#324638' : child ? '#112923' : dark,
+          over || row === t ? gold : edge,
+          8
+        );
+        const a = l + (child ? 23 : 0);
+        screen.sprite(towers[row.type].sprite, a + 30, b + 30, 50);
+        text(a + 58, b + 19, s.heading(row), 19, cream, 'left', true, 250);
+        text(a + 58, b + 44, s.context(row), 15, pale, 'left', false, 243);
+        text(l + 335, b + 31, number(row.spent), 18, pale, 'center');
+        metrics.forEach((key, j) => {
+          const active = s.metric === key;
+          text(l + cols[j], b + 29, format(row, key), 20, active ? gold : cream, 'center', active);
+          if (active) {
+            screen.rect(l + cols[j] - 42, b + 49, 84, 4, '#304839');
+            screen.rect(l + cols[j] - 42, b + 49, (84 * row[key]) / s.max, 4, gold);
+          }
+        });
+      });
+      if (!s.rows.length) text(l + 20, top + 60, 'No towers in this period.', 22, pale);
+      section = 'pages';
+      if (s.pages > 1) {
+        button(l + 544, y + 684, 110, 46, 'Previous', s.page ? () => s.page-- : null);
+        text(l + 703, y + 707, s.page + 1 + ' / ' + s.pages, 18, pale, 'center');
+        button(l + 750, y + 684, 100, 46, 'Next', s.page + 1 < s.pages ? () => s.page++ : null);
+      }
+      if (s.expanded && s.pages > 1)
+        button(l, y + 684, 190, 46, 'Collapse ' + towers[s.open].name, () => s.choose(s.expanded));
+      else text(l, y + 707, 'Select a type to expand it or a tower to inspect it.', 18, pale);
+    }
+    const a = l + 881,
+      width = r - a;
+    box(a, y + 134, width, 596, '#102620', edge, 14);
+    if (t) {
+      const total = s.total;
+      screen.sprite(towers[t.type].sprite, a + 51, top - 4, 78);
+      text(a + 99, top - 20, s.heading(t), 24, cream, 'left', true, width - 113);
+      const info =
+        (t.branch ? branchInfo(t)[0] + ' · ' : '') +
+        (t.graft ? '+ ' + towers[t.graft].name + ' · ' : '') +
+        t.spent +
+        ' gold';
+      text(a + 99, top + 13, info, 18, gold);
+      wrap(a + 24, top + 55, width - 48, s.context(t), 18);
+      metrics.forEach((key, i) => {
+        text(a + 24, top + 135 + i * 39, labels[i], 20, pale);
+        text(r - 24, top + 135 + i * 39, format(t, key), 22, gold, 'right', true);
+      });
+      caption(a + 24, top + 267, 'Damage by wave');
+      const peak = Math.max(1, ...total.history);
+      const step = (width - 48) / s.book.wave;
+      total.history.forEach((value, i) => {
+        const wave = total.first + i;
+        const h = Math.max(2, (73 * value) / peak);
+        screen.rect(
+          a + 24 + step * (wave - 1),
+          top + 360 - h,
+          Math.max(1, step - 2),
+          h,
+          wave === s.inspect ? gold : '#62c7ae'
+        );
+      });
+      section = 'history';
+      button(a + 23, top + 375, 46, 42, '←', s.inspect > total.first ? () => s.inspect-- : null);
+      text(a + width / 2, top + 396, s.historyLabel, 17, cream, 'center', false, width - 145);
+      button(r - 69, top + 375, 46, 42, '→', s.inspect < total.last ? () => s.inspect++ : null);
+      section = 'locate';
+      button(
+        a + 24,
+        top + 454,
+        width - 48,
+        54,
+        s.map ? 'Compare type' : 'Locate on map',
+        go(s.all, !s.map),
+        'primary'
+      );
+    } else {
+      title(a + 24, top + 22, 'Compare towers', 30);
+      wrap(
+        a + 24,
+        top + 68,
+        width - 48,
+        s.map
+          ? 'Select a tower to show its reach, costs and damage history.'
+          : 'Choose a column to sort. Group totals show the full contribution, with the low and high values underneath.',
+        20
+      );
+    }
+    text(l, y + 781, s.note, 19, pale);
+    text(r, y + 781, 'T   Close', 18, gold, 'right');
+  }
   function modal() {
     const w =
-      panel === 'garden'
+      panel === 'garden' || panel === 'statistics'
         ? 1380
         : panel === 'custom'
           ? 1440
@@ -946,6 +1107,7 @@
       custom: 844,
       maps: 764,
       forecast: 720,
+      statistics: 830,
       settings: 544,
       help: 704,
       confirm: 318,
@@ -964,6 +1126,7 @@
       custom: 'Custom Game',
       garden: run?.garden?.choices.length ? 'Choose a mutation' : 'Your garden',
       forecast: 'Wave forecast',
+      statistics: 'Tower statistics',
       settings: 'Settings',
       help: 'Protect the eggs',
       confirm:
@@ -992,6 +1155,7 @@
     if (panel === 'maps') campaign(l, y);
     else if (panel === 'custom') custom(l, y, r);
     else if (panel === 'garden') gardenPanel(l, y, r);
+    else if (panel === 'statistics') statisticsPanel(l, y, r);
     else if (panel === 'forecast') {
       const first = Math.floor(forecast / 20) * 20;
       const total = run.map.waves.length;
@@ -1042,7 +1206,7 @@
       const entries = [
         [
           'Shape the lane',
-          'E plants or pins. P draws blueprints. H estimates placement. ← → switch forms. Esc returns to planting.',
+          'E plants or pins. P draws blueprints. H estimates placement. ← → switch forms. T opens tower statistics.',
         ],
         [
           'Grow your towers',
@@ -1153,6 +1317,9 @@
           ? 'All ' + run.map.waves.length + ' waves cleared.'
           : 'Personal best   ·   ' + score(run.mapId, run.difficulty) + '%';
       text(l, y + 234, summary, 21, pale);
+      section = 'report';
+      button(r - 165, y + 143, 165, 52, 'Statistics  T', () => show('statistics'));
+      section = 'actions';
 
       if (run.custom) {
         button(
@@ -1183,6 +1350,7 @@
       if (panel === 'maps') focus += destination;
       if (panel === 'custom') focus = targets.findIndex((a) => a.section === 'presets');
       if (panel === 'forecast') focus = targets.findIndex((a) => a.section === 'waves') + (forecast % 20);
+      if (panel === 'results') focus = targets.findIndex((a) => a.section === 'actions');
       if (focus < 0) focus = 0;
     }
     const current = targets[focus];
