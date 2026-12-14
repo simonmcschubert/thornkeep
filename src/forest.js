@@ -295,8 +295,8 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
         const u = (a + c) / 2,
           v = (b + d) / 2;
         tiles.ring(u, v, 26, 22, '#ffbe5e', 3, true);
-        tiles.rect(u - 82, v - 54, 164, 26, '#0b211df7');
-        tiles.text(u, v - 41, 'Hatch if HP > 50%', 16, '#ffe29b', 'center', true);
+        tiles.rect(u - 121, v - 54, 242, 26, '#0b211df7');
+        tiles.text(u, v - 41, 'Hatches above half health', 16, '#ffe29b', 'center', true);
       }
       if (!['r', 'R', 't', 'T', 'C', 'v', 'V'].includes(p.key)) continue;
       let straight = 0;

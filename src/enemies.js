@@ -8,24 +8,24 @@ const Enemies = (() => {
   const species = {
     a: unit('Cinder mite', 16, 1, 1.32, 5),
     r: unit('Pale runner', 17, 0.72, 2.36, 6, 'Sprints after 4 straight tiles, then rests'),
-    s: unit('Briar stag', 18, 3.75, 1.06, 14, 'Shields mites within 2 tiles · 25%'),
-    b: unit('Ironhorn', 19, 9, 0.83, 25, '50% HP · sheds armor, +30% speed'),
+    s: unit('Briar stag', 18, 3.75, 1.06, 14, 'Mites within 2 tiles take 25% less damage'),
+    b: unit('Ironhorn', 19, 9, 0.83, 25, 'At half health, loses armor and moves 30% faster'),
     f: unit('Glowfly', 20, 0.12, 1.8, 1, 'All 24 emerge together, then spread out'),
-    n: unit('Mossback', 21, 3.3, 1.05, 10, 'After 3s unharmed · heals 1%/s'),
-    w: unit('Trail spider', 22, 3.2, 1.35, 8, 'Silk speeds mites by 45% for 3s'),
+    n: unit('Mossback', 21, 3.3, 1.05, 10, 'Heals 1% per second after 3s without taking damage'),
+    w: unit('Trail spider', 22, 3.2, 1.35, 8, 'Silk lasts 3s and makes mites 45% faster'),
     t: unit('Lantern toad', 23, 2, 1.4, 8, 'Leaps at the first bend'),
-    v: unit('Mirror fox', 24, 2.2, 1.65, 7, 'First bend · one 2s decoy'),
+    v: unit('Mirror fox', 24, 2.2, 1.65, 7, 'Creates a decoy for 2s at the first bend'),
     c: unit('Quartz crab', 25, 1.95, 1.16, 9, 'First 3 hits deal 80% less damage'),
-    A: unit('Ember chain', 26, 2, 1.32, 6, 'Six separately vulnerable segments', 'a'),
-    R: unit('Moonchaser', 27, 13, 1.65, 35, 'Sprints on every 4-tile straight', 'r'),
-    S: unit('Old Hart', 28, 15.5, 0.9, 40, 'Shields runners within 3 tiles · 50%', 's'),
-    k: unit('Crown eater', 29, 29, 0.67, 55, '70% · 4 mites / 30% · 3.5× rush', 'b'),
-    F: unit('Hive Queen', 30, 23, 0.88, 40, 'Midway above 50% HP · 24 glowflies', 'f'),
-    N: unit('Grove elder', 31, 18, 0.9, 45, 'At 50% · roots for 3s, heals 4%/s even if hit', 'n'),
-    W: unit('Silk Matriarch', 32, 14, 1.24, 35, 'Silk speeds mites by 45% until she falls', 'w'),
+    A: unit('Ember chain', 26, 2, 1.32, 6, 'Each of the 6 segments has its own health', 'a'),
+    R: unit('Moonchaser', 27, 13, 1.65, 35, 'Sprints after 4 straight tiles. Can sprint again after a bend', 'r'),
+    S: unit('Old Hart', 28, 15.5, 0.9, 40, 'Runners within 3 tiles take 50% less damage', 's'),
+    k: unit('Crown eater', 29, 29, 0.67, 55, 'At 70% health, spawns 4 mites. At 30%, up to 3.5× speed', 'b'),
+    F: unit('Hive Queen', 30, 23, 0.88, 40, 'At halfway, hatches 24 glowflies if over 50% health', 'f'),
+    N: unit('Grove elder', 31, 18, 0.9, 45, 'At half health, stops for 3s and heals 4%/s even if hit', 'n'),
+    W: unit('Silk Matriarch', 32, 14, 1.24, 35, 'Silk makes mites 45% faster while she’s on the map', 'w'),
     T: unit('Marsh king', 33, 15.5, 1.18, 38, 'Leaps at every bend', 't'),
-    V: unit('Mist vixen', 34, 18, 1.5, 35, 'Every bend · two 2s decoys', 'v'),
-    C: unit('Geode king', 35, 15.5, 1.08, 40, 'Restores 3 crystals at every bend · −80% per hit', 'c'),
+    V: unit('Mist vixen', 34, 18, 1.5, 35, 'Creates 2 decoys for 2s at every bend', 'v'),
+    C: unit('Geode king', 35, 15.5, 1.08, 40, 'Each bend restores 3 crystals. Each blocks 80% of a hit', 'c'),
   };
   // Sprite width in board pixels and stride length in tiles, in sheet order.
   // The animation baker and both clients share these to keep feet planted.
@@ -43,43 +43,43 @@ const Enemies = (() => {
   const upgrades = {
     A: variants(['Cinder spine', 7], ['Inferno chain', 8], (segments) => ({
       segments,
-      phase: segments + ' separately vulnerable segments',
+      phase: 'Each of the ' + segments + ' segments has its own health',
     })),
     R: variants(['Frostfang', 55], ['Eclipse wolf', 70], (bonus) => ({
       sprint: 1 + bonus / 100,
-      phase: 'Every 4-tile straight · +' + bonus + '% speed',
+      phase: 'Sprints ' + bonus + '% faster after 4 straight tiles per stretch',
     })),
     F: variants(['Amber Queen', 30], ['Sun Empress', 36], (flies) => ({
       flies,
-      phase: 'Midway above 50% HP · ' + flies + ' glowflies',
+      phase: 'At halfway, hatches ' + flies + ' glowflies if over 50% health',
     })),
     S: variants(['Autumn Hart', 60], ['Sunfire Hart', 70], (percent) => ({
       shield: percent / 100,
-      phase: 'Shields runners within 3 tiles · ' + percent + '%',
+      phase: 'Runners within 3 tiles take ' + percent + '% less damage',
     })),
     T: variants(['Lotus king', 4.5], ['Marsh titan', 5], (leapSpeed) => ({
       leapSpeed,
-      phase: 'Leaps at every bend · ' + leapSpeed + '× speed',
+      phase: 'Leaps at ' + leapSpeed + '× speed at every bend',
     })),
     W: variants(['Thornweaver', 60], ['Veilweaver', 75], (bonus) => ({
       silkSpeed: 1 + bonus / 100,
-      phase: 'Silk speeds mites by ' + bonus + '% until she falls',
+      phase: 'Silk makes mites ' + bonus + '% faster while she’s on the map',
     })),
     V: variants(['Tide vixen', 3], ['Aurora vixen', 4], (decoys) => ({
       decoys,
-      phase: 'Every bend · ' + decoys + ' decoys for 2s',
+      phase: 'Creates ' + decoys + ' decoys for 2s at every bend',
     })),
     N: variants(['Bloom elder', 6], ['Everroot', 8], (percent) => ({
       rootHeal: percent / 100,
-      phase: 'At 50% · roots for 3s, heals ' + percent + '%/s even if hit',
+      phase: 'At half health, stops for 3s and heals ' + percent + '%/s even if hit',
     })),
     C: variants(['Shard king', 4], ['Geode titan', 5], (crystals) => ({
       crystals,
-      phase: 'Restores ' + crystals + ' crystals at every bend · −80% per hit',
+      phase: 'Each bend restores ' + crystals + ' crystals. Each blocks 80% of a hit',
     })),
     k: variants(['Crown breaker', 6], ['Kingsbane', 8], (mites) => ({
       mites,
-      phase: '70% · ' + mites + ' mites / 30% · 3.5× rush',
+      phase: 'At 70% health, spawns ' + mites + ' mites. At 30%, up to 3.5× speed',
     })),
   };
 

@@ -86,7 +86,7 @@ const CampaignModes = ((campaign, garden) => {
     }
     get description() {
       const mode = byId(this.modeId);
-      return mode.rule ? garden.descriptions[mode.rule] : 'Survive 20 waves on any difficulty to unlock the next clearing.';
+      return mode.rule ? garden.descriptions[mode.rule] : 'Survive 20 waves on any difficulty to unlock the next map.';
     }
     get page() {
       return pages[Math.floor(this.mapId / pageSize)];
@@ -103,7 +103,7 @@ const CampaignModes = ((campaign, garden) => {
     status(i) {
       if (!this.progress.unlocked(this.modeId, i)) return 'Locked';
       const best = this.progress.scores(this.modeId, this.difficulty)[i];
-      if (best) return 'Best ' + best + '%';
+      if (best) return 'Best ' + campaign.lives(best);
       return i === this.mapId ? 'Selected' : 'Open';
     }
     changeDifficulty(delta) {

@@ -9,18 +9,18 @@ const Effects = (() => {
     ['poisoned', 'Poisoned', 'Takes damage over time.', 'damage'],
     ['cursed', 'Cursed', 'Loses its resistances temporarily.'],
     ['burning', 'Burning', 'Leaves a damaging trail behind.', 'damage', 'trail'],
-    ['marked', 'Marked', 'Takes increased damage.', 'bonus'],
+    ['marked', 'Marked', 'Takes more damage.', 'bonus'],
     ['frightened', 'Frightened', 'Runs back up to two tiles, once per enemy.'],
-    ['charged', 'Charged', 'Discharges on meeting another charged enemy, damaging both.', 'damage', 'radius'],
+    ['charged', 'Charged', 'When two charged enemies get close, both take damage.', 'damage', 'radius'],
     [
       'soulbound',
       'Soulbound',
-      'The nearest soulbound enemy also takes a fraction of damage suffered.',
+      'The nearest linked enemy also takes part of the damage.',
       'fraction',
     ],
     ['bleeding', 'Bleeding', 'Takes damage for each tile traveled, in either direction.', 'damage'],
     ['volatile', 'Volatile', 'Explodes on death, damaging nearby enemies.', 'damage', 'radius'],
-    ['haunted', 'Haunted', 'Passes its other active effects to the nearest survivor on death.'],
+    ['haunted', 'Haunted', 'When this enemy dies, its other effects pass to the nearest enemy.'],
   ].map(([id, name, info, ...fields]) => ({ id, name, info, fields }));
   const definitions = new Map(list.map((effect) => [effect.id, effect]));
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);

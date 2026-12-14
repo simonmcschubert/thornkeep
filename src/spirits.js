@@ -1,18 +1,18 @@
 // One short visit at most. The circle is fixed in world space and never occupies a tile.
-const Spirits = (({ width, height }) => {
+const Spirits = (({ width, height, countLabel }) => {
   const list = [
     [
       'Grave Robber',
       'Steals effects',
-      'Steals effects for 2s, then gives them to the weakest foe. It explodes if killed within 5s.',
+      'Steals effects for 2s and gives them to the nearby enemy with the least health. That enemy explodes if killed within 5s.',
     ],
     [
       'Dream Bat',
-      'Slows plants',
-      'Nearby plants attack 40% slower for 3s. Its waking cry makes foes retreat.',
+      'Slows towers',
+      'Nearby towers attack 40% slower for 3s. When the bat wakes, nearby enemies move back.',
     ],
-    ['Hungry Mushroom', '3 kills unleash poison', 'After three nearby deaths it releases a cloud of poison.'],
-    ['Moon Weaver', 'Links enemies', 'Linked foes pass 30% of damage to their nearest partner.'],
+    ['Hungry Mushroom', '3 kills unleash poison', 'Releases poison after three nearby enemies die.'],
+    ['Moon Weaver', 'Links enemies', 'When a linked enemy takes damage, the nearest linked enemy also takes 30% of that damage.'],
   ].map(([title, label, info], i) => ({ title, label, info, sprite: 56 + i }));
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const radius = 2.25;
@@ -24,7 +24,7 @@ const Spirits = (({ width, height }) => {
       this.draw = draw;
       this.at = draw(5) ? 0.8 + draw(18) / 10 : Infinity;
       this.kind = draw(list.length);
-      this.result = 'Quiet wave';
+      this.result = 'No spirit this wave';
       this.affected = new Set();
       this.food = 0;
       this.stolen = new Map();
@@ -50,7 +50,7 @@ const Spirits = (({ width, height }) => {
         { x: spot.x, y: spot.y, radius, starts, ends: starts + 3, warning: true },
         list[this.kind]
       );
-      this.result = 'Wave ended during warning';
+      this.result = 'Wave ended before the visit';
       this.location = spot;
       this.at = Infinity;
     }
@@ -74,7 +74,7 @@ const Spirits = (({ width, height }) => {
       if (this.kind === 0) {
         if (run.elapsed < v.starts + 2) {
           for (const e of nearby) fx.steal(e, this.stolen);
-          this.result = this.stolen.size + ' effects stolen';
+          this.result = countLabel(this.stolen.size, 'effect') + ' stolen';
         } else if (!v.released && nearby.length) {
           const target = nearby.reduce((a, b) => (a.life <= b.life ? a : b));
           for (const [id, effect] of this.stolen) fx.apply(target, id, effect);
@@ -85,15 +85,15 @@ const Spirits = (({ width, height }) => {
             record: this.record,
           });
           v.released = true;
-          v.label = 'Volatile!';
-          this.result = this.stolen.size + ' returned · 1 volatile';
+          v.label = 'Explodes on death';
+          this.result = this.stolen.size + ' returned · 1 can explode';
         }
       } else if (this.kind === 1) {
         for (const t of run.plants.values()) if (!t.haste && this.inside(t)) this.affected.add(t.id);
-        this.result = this.affected.size + ' plants slowed';
+        this.result = countLabel(this.affected.size, 'tower') + ' slowed';
         if (done) {
           const count = nearby.filter((e) => fx.apply(e, 'frightened')).length;
-          this.result += ' · ' + count + ' fled';
+          this.result += ' · ' + count + ' retreated';
         }
       } else if (this.kind === 2) {
         v.label = 'Poison · ' + Math.min(this.food, 3) + '/3 kills';
@@ -101,7 +101,7 @@ const Spirits = (({ width, height }) => {
         if (this.food >= 3) {
           if (!v.released) run.emit('venom', v);
           v.released = true;
-          v.label = 'Poisons foes';
+          v.label = 'Poisons enemies';
           for (const e of nearby)
             if (!this.affected.has(e)) {
               this.affected.add(e);
@@ -120,8 +120,8 @@ const Spirits = (({ width, height }) => {
     }
     summary() {
       return {
-        title: this.result !== 'Quiet wave' ? list[this.kind].title : 'Forest',
-        info: this.result + (this.record.damage ? ' · ' + Math.round(this.record.damage) + ' dmg' : ''),
+        title: this.location ? list[this.kind].title : 'Forest',
+        info: this.result + (this.record.damage ? ' · ' + Math.round(this.record.damage) + ' damage' : ''),
       };
     }
   }

@@ -45,7 +45,7 @@ const Statistics = ((data) => {
     }
   }
   const metrics = ['damage', 'kills', 'value'];
-  const labels = ['Damage', 'Kills', 'Dmg / gold'];
+  const labels = ['Damage', 'Kills', 'Damage / gold'];
   const tile = (r) => String.fromCharCode(65 + x(r.id)) + y(r.id);
   const number = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   const format = (r, key) => (key === 'value' ? r.value.toFixed(1) : number(r[key]));
@@ -120,8 +120,8 @@ const Statistics = ((data) => {
     }
     get note() {
       return this.all
-        ? 'Totals include the Bud stage. Damage per gold uses the sum of each wave’s invested gold.'
-        : 'Damage counts health removed. Gold includes the Bud and upgrades at wave end.';
+        ? 'Totals include the Bud. Damage per gold uses the tower’s cost added up across all waves.'
+        : 'Damage counts health lost by enemies. Gold includes the Bud and all upgrades at wave end.';
     }
     order(key) {
       this.desc = this.metric !== key || !this.desc;
@@ -162,7 +162,7 @@ const Statistics = ((data) => {
       } else {
         if (this.retired(r)) parts.push('Sold after wave ' + r.last);
         if (this.all) parts.push(r.first === r.last ? '1 wave' : r.last - r.first + 1 + ' waves');
-        if (r.type !== 8 || r.targets) parts.push(r.targets ? r.targets + ' in range' : 'No targets');
+        if (r.type !== 8 || r.targets) parts.push(r.targets ? r.targets + ' in range' : 'No enemies to attack');
       }
       if (r.type === 6 || r.chill) parts.push(r.chill.toFixed(1) + 's slowed');
       if (r.type === 8 || r.boost) parts.push(r.boost.toFixed(1) + 's cooldown saved');

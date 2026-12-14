@@ -14,63 +14,63 @@ const Garden = ((data, Effects, Spirits) => {
     return list.length === 2 ? 'Wild Garden' : list[0] || 'Classic';
   }
   const descriptions = {
-    mutations: 'Choose three mutations over the opening waves. Later you can keep or swap them.',
-    ecosystem: 'A spirit may visit a fight. Watch its circle for a brief blessing or hazard.',
+    mutations: 'Choose three mutations in the first few waves. Later you can keep all three or swap one.',
+    ecosystem: 'A spirit may visit during a wave. Its circle shows where it will help or hurt you.',
   };
   const cards = [
     [
       'moon',
       60,
       'The Moon Blinks',
-      'When the first foe reaches halfway, all foes retreat up to 2 tiles. Once per wave.',
+      'Once per wave, when the first enemy gets halfway to the base, all enemies move back up to 2 tiles.',
       'turned back',
-      'No foe reached halfway',
+      'No enemy reached halfway',
     ],
     [
       'ghost',
       61,
       'The Afterlife',
-      'Every 10th kill sends a ghost back along the lane. It hits each foe once for 65% of a mite’s HP.',
-      'ghosts',
-      'No tenth kill yet',
+      'Every 10th kill sends a ghost back along the path. It hits each enemy once for 65% of a mite’s health.',
+      'summoned',
+      'No ghost this wave',
     ],
     [
       'ring',
       62,
       'Fairy Rings',
-      'Surround an empty tile on four sides. Foes within 2.5 tiles lose resistances for 2s.',
+      'Build towers on all four sides of an empty tile. Enemies within 2.5 tiles lose their resistances for 2s.',
       'cursed',
-      'No foe reached a ring',
+      'No enemy reached a ring',
     ],
     [
       'blood',
       63,
       'Blood Sacrifice',
-      'Every fifth kill passes the victim’s remaining effects to all living foes.',
-      'recipients',
+      'Every fifth kill spreads the defeated enemy’s active effects to all other enemies.',
+      'affected',
       'No effects to pass on',
     ],
     [
       'mirror',
       64,
       'The Other Side',
-      'Plants cast reflections across the clearing at 35% power. Beam stays single.',
-      'echoes',
-      'No reflection found a target',
+      'Each tower except Beam gets a copy on the opposite side of the map with 35% of its power.',
+      'triggered',
+      'No copy found a target',
     ],
     [
       'fire',
       65,
       'Scorched Earth',
-      'The first foe at each bend burns for 3s. Its 2s trail deals 12% of a mite’s HP per second.',
+      'The first enemy at each bend burns for 3s. Its trail lasts 2s and deals 12% of a mite’s health per second.',
       'ignited',
-      'No bend reached',
+      'No enemy reached a bend',
     ],
     [
       'thorn',
       66,
       'Briar Teeth',
-      'First damage makes a foe bleed for 4s. Each tile traveled costs 4.5% of a mite’s HP.',
+      'After the first hit, an enemy bleeds for 4s. Each tile it moves costs it 4.5% of a mite’s health.',
       'bleeding',
       'No hits',
     ],
@@ -78,17 +78,17 @@ const Garden = ((data, Effects, Spirits) => {
       'storm',
       67,
       'Thunderstorm',
-      'Every 3s, charge two foes for 5s. Within 2 tiles a charged pair each lose 45% of a mite’s HP.',
+      'Every 3s, two enemies gain a 5s charge. When two charged enemies get within 2 tiles, each loses 45% of a mite’s health.',
       'charged',
-      'No pair in play',
+      'No enemies charged',
     ],
     [
       'wake',
       68,
       'Last Wishes',
-      'Every third foe is marked (+25% damage) and haunted for 12s. Death passes its effects to the nearest foe.',
-      'haunted',
-      'Fewer than three arrivals',
+      'Every third enemy takes 25% more damage for 12s. If it dies during that time, its effects pass to the nearest enemy.',
+      'marked',
+      'Fewer than three enemies',
     ],
   ].map(([id, icon, title, info, unit, idle]) => ({ id, icon, title, info, unit, idle }));
 
@@ -131,24 +131,24 @@ const Garden = ((data, Effects, Spirits) => {
       return this.pending
         ? 'Which mutation should ' + this.pending.title + ' replace?'
         : this.swapping
-          ? 'Choose a new rule or keep all three.'
+          ? 'Choose a new mutation or keep all three.'
           : 'Pick ' + (this.picks.length + 1) + ' of 3   ·   Press 1, 2 or 3';
     }
     context(card) {
       const plants = [...this.run.plants.values()];
       if (card.id === 'mirror') {
         const types = [...new Set(plants.filter((t) => t.type !== 4).map((t) => towers[t.type].name))];
-        return types.length ? 'Reflects ' + types.join(', ') : 'Works with Buds and all forms except Beam';
+        return types.length ? 'Copies ' + types.join(', ') : 'Copies don’t block enemy paths';
       }
-      if (card.id === 'ring') return 'Build with any four plants, including Buds';
+      if (card.id === 'ring') return 'Any four towers work, including Buds';
       if (card.id === 'blood') {
         const sources = this.run.forms.filter((id) => id === 5 || id === 6).map((id) => towers[id].name);
         return (
           'Passes effects from ' + [...sources, 'mutations', ...(this.spirits ? ['spirits'] : [])].join(', ')
         );
       }
-      if (card.id === 'fire') return 'Shape the lane with any plant';
-      return 'Works with every plant';
+      if (card.id === 'fire') return 'Use towers to add bends to the path';
+      return 'Works with every tower';
     }
     draft() {
       this.lastPick = null;
@@ -346,7 +346,7 @@ const Garden = ((data, Effects, Spirits) => {
           title: card.title,
           info:
             (s.count ? s.count + ' ' + card.unit : idle) +
-            (s.damage ? ' · ' + Math.round(s.damage) + ' dmg' : ''),
+            (s.damage ? ' · ' + Math.round(s.damage) + ' damage' : ''),
         };
       });
       if (this.spirits) this.recap.push(this.spirits.summary());

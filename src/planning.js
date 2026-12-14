@@ -1,6 +1,6 @@
 // A blueprint is a draft for this run. Only paid plants affect live routes.
 const Planner = ((data) => {
-  const { x, y, cell, towers, stats, surrounding } = data;
+  const { x, y, cell, towers, stats, surrounding, countLabel } = data;
   const distance = (a, b) => Math.hypot(x(a) - x(b), y(a) - y(b));
   const round = (n) => Math.round(n * 10) / 10;
   const steps = (paths) =>
@@ -67,9 +67,9 @@ const Planner = ((data) => {
     const length = lanes.reduce((sum, lane) => sum + lane.length, 0) / lanes.length;
     const time = length / speed;
     const passes = Math.max(...lanes.map((l) => l.passes));
-    const visits = passes + (passes === 1 ? ' pass' : ' passes') + ' max';
+    const visits = 'up to ' + countLabel(passes, 'pass', 'passes');
     let score = time,
-      label = round(time) + 's avg · ' + visits;
+      label = round(time) + 's in range on average · ' + visits;
     let point,
       marks = near,
       extra = [];
@@ -88,17 +88,17 @@ const Planner = ((data) => {
         );
         score *= (slow ? 1.3 : 1) * Math.min(1, t.blast / drift);
         label =
-          round(drift) + ' tiles before impact · ' + t.blast + ' radius' + (slow ? ' · Frost nearby' : '');
+          countLabel(round(drift), 'tile') + ' before impact · radius ' + t.blast + (slow ? ' · Frost nearby' : '');
         break;
       }
       case 4:
         marks = lineUp(id, tiles, t.beamWidth);
         score = marks.length;
-        label = score + ' route tiles on best line';
+        label = countLabel(score, 'path tile') + ' in the best line';
         break;
       case 5:
         score += passes * t.duration;
-        label = round(t.duration * speed) + ' tiles of poison · ' + visits;
+        label = countLabel(round(t.duration * speed), 'tile') + ' while poisoned · ' + visits;
         break;
       case 6: {
         const mortars = Array.from(g.plants.values()).filter((p) => p.type === 3);
@@ -114,7 +114,7 @@ const Planner = ((data) => {
           .concat(extra)
           .filter((p) => mortars.some((m) => distance(m.id, p) <= m.range)).length;
         score += shared / speed;
-        label = round(time) + 's avg · ' + shared + ' tiles shared with Mortar';
+        label = round(time) + 's in range · ' + countLabel(shared, 'tile') + ' shared with Mortar';
         break;
       }
       case 7: {
@@ -122,7 +122,7 @@ const Planner = ((data) => {
           (p) => p.id !== id && p.damage && near.some((at) => distance(p.id, at) <= p.range)
         );
         score *= 1 + allies.length;
-        label = allies.length + ' attackers share burst territory';
+        label = countLabel(allies.length, 'other tower') + ' in range of the same path';
         break;
       }
       case 8: {
@@ -135,7 +135,7 @@ const Planner = ((data) => {
           if (gain) count++;
           score += gain;
         }
-        label = count + ' boosted · +' + Math.round(100 * score) + '% total speed gain';
+        label = countLabel(count, 'tower') + ' boosted · +' + Math.round(100 * score) + '% total attack speed';
         break;
       }
       case 9:
@@ -143,26 +143,26 @@ const Planner = ((data) => {
           (sum, p) => sum + p.filter((n, i) => i >= p.length / 2 && near.includes(n)).length,
           0
         );
-        label = score + ' late route steps across lanes';
+        label = countLabel(score, 'tile') + ' in the second half of the path';
         break;
       case 10: {
         extra = tiles.filter((p) => !near.includes(p) && near.some((q) => distance(p, q) <= t.jumpRange));
         score += extra.length / speed;
-        label = extra.length + ' extra tiles within one jump';
+        label = countLabel(extra.length, 'extra tile') + ' within one jump';
         break;
       }
       case 11: {
         const prey = g.wave.roster.reduce((n, p) => n + (p.key === 'a' || p.key === 'r' ? p.size : 0), 0);
         score = prey ? time : 0;
-        label = prey + ' edible foes · ' + t.digest + 's digestion';
+        label = countLabel(prey, 'enemy', 'enemies') + ' to swallow · ' + t.digest + 's to digest';
         break;
       }
       case 12:
         score = tiles.reduce((sum, p) => sum + distance(id, p), 0) / tiles.length;
-        label = '+' + Math.round(score * t.perTile * 100) + '% average distance damage';
+        label = '+' + Math.round(score * t.perTile * 100) + '% average damage from distance';
         break;
     }
-    if (!near.length && type !== 8) label = 'No route in reach';
+    if (!near.length && type !== 8) label = 'No path in range';
     return { score, label, point, marks, extra };
   }
 
@@ -193,7 +193,7 @@ const Planner = ((data) => {
       return this.paths ? Math.min(this.cells.size, Math.floor(this.run.gold / towers[0].cost)) : 0;
     }
     get summary() {
-      return this.paths ? steps(this.paths) + ' steps' : 'Blocked plan · erase a Bud';
+      return this.paths ? steps(this.paths) + ' steps' : 'Path blocked · erase a Bud';
     }
     clear() {
       if (this.run.phase !== 'plan' || !this.cells.size) return;

@@ -73,7 +73,7 @@
           id="ground"
           width="1672"
           height="941"
-          aria-label="Thornkeep clearing. Select an open square to plant, or a tower to improve it."
+          aria-label="Thornkeep map. Select an empty tile to build a tower or an existing tower to upgrade it."
         ></canvas>
         <canvas id="air" width="1254" height="706" aria-hidden="true"></canvas>
         <canvas id="action" width="1672" height="941" aria-hidden="true"></canvas>
@@ -92,7 +92,7 @@
         <span id="recap" class="recap" hidden></span>
         <span id="build-hint">
           <strong>Bud · 10 gold</strong>
-          <kbd>E</kbd> Plant / select <kbd>R</kbd> Grow <kbd>?</kbd> Help
+          <kbd>E</kbd> Build / pin <kbd>R</kbd> Upgrade <kbd>?</kbd> Help
         </span>
         <span id="map-tools">
           <button id="blueprint" title="Draw a blueprint (P)">Blueprint</button>
@@ -132,7 +132,7 @@
         </div>
         <button id="statistics" title="Tower statistics (T)">Stats <kbd>T</kbd></button>
         <div class="wallet">
-          <div class="nest" title="Nest health">
+          <div class="nest" title="Lives">
             <span id="health"></span>
           </div>
           <div class="money" title="Gold">

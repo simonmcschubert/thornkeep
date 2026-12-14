@@ -491,7 +491,7 @@ footer {
     color: #c9ded8;
   }
   #gold::before { content: 'GOLD'; }
-  #health::before { content: 'NEST'; }
+  #health::before { content: 'LIVES'; }
   footer #speed, footer #auto, footer #start {
     width: 100%;
   }
