@@ -1,5 +1,7 @@
 // Browser drawing backend for the shared clearing and combat effects.
 const spriteSheets = [
+  { sheet: 'mutations', first: 60, cols: 3, rows: 3 },
+  { sheet: 'spirits', first: 56, cols: 2, rows: 2 },
   { sheet: 'bosses', first: 36, cols: 5, rows: 4 },
   { sheet: 'enemies', first: 20, cols: 4, rows: 4 },
   { sheet: 'towers', first: 16, cols: 2, rows: 2 },

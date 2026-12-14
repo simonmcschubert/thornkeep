@@ -137,6 +137,7 @@
     panel = '';
     notice = '';
     clearHover();
+    if (run.garden?.choices.length) show('garden');
   }
   function fresh() {
     return !run || (run.phase === 'plan' && !run.waveIndex && !run.plants.size && !run.history.length);
@@ -264,9 +265,10 @@
   }
   function panelKey(k) {
     const current = targets[focus];
+    if (panel === 'garden' && k === 'k' && run.garden.swapping) return pickMutation('keep');
     if (panel === 'garden' && ['1', '2', '3'].includes(k)) {
-      const choice = run.garden.choices[Number(k) - 1];
-      if (choice) pickMutation(choice);
+      const choice = run.garden.offers[Number(k) - 1];
+      if (choice) pickMutation(choice.id);
       return;
     }
     if (panel === 'custom' && k === ' ') return requestMap(setup.build());
@@ -313,7 +315,7 @@
       if (panel === 'statistics') return back();
       if (['', 'results', 'forecast', 'garden'].includes(panel)) return show('statistics');
     }
-    if (!home && !panel && hover < 0 && ['e', 'r', 'u', 'g', 'x', 'd'].includes(k))
+    if (!home && !panel && hover < 0 && ['e', 'r', 'u', 'x', 'd'].includes(k))
       pointer(mouseX, mouseY, false);
     if (!home && !panel && controls.key(k, hover)) {
       dirty = true;
@@ -335,7 +337,7 @@
     if (k === 'z') undo();
     if (k === 'w') show('forecast');
     if (k === 'a') run.toggleAutoStart();
-    if (k === 'v' && run.phase === 'plan' && run.garden) show('garden');
+    if (k === 'v' && run.garden) show('garden');
   }
   function pointer(px, py, click, held = false) {
     mouseX = px;
@@ -455,7 +457,11 @@
     const planning = run.phase === 'plan',
       fighting = run.phase === 'fight';
     if (run.planner.mode) planTools();
-    else if (!controls.tower && (planning || run.active) && !run.plants.has(hover)) {
+    else if (planning && !controls.tower && run.garden?.recap.length && !run.plants.has(hover)) {
+      button(76, 15, 174, 54, 'Blueprint  P', () => tool('draw'));
+      button(1422, 15, 174, 54, 'Heatmap  H', () => tool('heat'));
+      gardenRecap(260, 12, 1152);
+    } else if (!controls.tower && (planning || run.active) && !run.plants.has(hover)) {
       if (planning) {
         button(270, 15, 174, 54, 'Blueprint  P', () => tool('draw'));
         button(1228, 15, 174, 54, 'Heatmap  H', () => tool('heat'));
@@ -491,20 +497,24 @@
         text(cx, cy + 14, unit.size, 15, cream, 'center', true);
       });
       if (run.history.length) button(556, cy - 27, 93, 54, 'Undo  Z', undo, 'normal', 17);
-      if (run.garden)
-        button(
-          657,
-          cy - 27,
-          138,
-          54,
-          run.garden.choices.length ? 'Pick mutation  V' : 'Garden  V',
-          () => show('garden'),
-          'active',
-          15
-        );
     } else if (run.phase === 'pause') text(505, cy, 'PAUSED', 20, gold, 'center', true);
     else if (fighting) text(505, cy, 'In progress', 18, pale, 'center');
 
+    if (run.garden) {
+      const g = run.garden;
+      const inspect = () => show('garden');
+      if (g.choices.length || !g.picks.length)
+        button(657, cy - 27, 138, 54, g.choices.length ? 'Pick  V' : 'Garden  V', inspect, 'active', 15);
+      else {
+        const start = 795 - 44 * g.picks.length;
+        g.picks.forEach((card, i) => {
+          const lit = run.active && run.elapsed - g.scores[card.id].pulse < 0.6;
+          button(start + 44 * i, cy - 24, 41, 48, '', inspect, lit ? 'primary' : 'active', 23);
+          screen.sprite(card.icon, start + 44 * i + 21, cy, 37);
+        });
+        if (g.picks.length < 3) button(657, cy - 24, start - 660, 48, 'V', inspect, 'normal', 16);
+      }
+    }
     button(803, cy - 27, 103, 54, 'Stats  T', () => show('statistics'), 'normal', 17);
     screen.rect(917, cy - 19, 1.5, 38, edge);
     text(949, cy, '♥', 29, red, 'center');
@@ -550,7 +560,6 @@
     text(1553, cy + 14, 'Space', 15, dark, 'center');
   }
   function choices(t) {
-    const graft = !!t.type;
     const ids = controls.choices;
     const preview = controls.preview;
     area(88, 8, 1496, 142, null);
@@ -564,31 +573,29 @@
         text(a + 18, b + 20, TowerControls.keys[id - 1].toUpperCase(), 16, edge, 'center');
         return;
       }
-      const enabled = graft || run.gold >= k.cost;
+      const enabled = run.gold >= k.cost;
       area(a, b, 208, 40, enabled ? () => controls.buy(id) : null, id);
       box(a, b, 208, 40, id === preview ? '#423923' : '#10241f', id === preview ? gold : edge, 7);
       text(a + 16, b + 20, TowerControls.keys[id - 1].toUpperCase(), 17, gold, 'center', true);
       screen.sprite(k.sprite, a + 44, b + 20, 38);
       text(a + 63, b + 20, k.name, 16, enabled ? cream : dim, 'left', true, 97);
-      text(a + 199, b + 20, graft ? 'Free' : k.cost + 'g', 15, enabled ? gold : dim, 'right');
+      text(a + 199, b + 20, k.cost + 'g', 15, enabled ? gold : dim, 'right');
     });
     button(1464, 15, 110, 34, 'Back  Esc', () => controls.back(), 'normal', 16);
     caption(
       970,
       32,
-      preview ? towers[preview].name : graft ? 'Choose one free graft' : 'Choose a permanent form'
+      preview ? towers[preview].name : 'Choose a permanent form'
     );
     if (preview) {
-      const info = graft ? Garden.traits[preview] : towers[preview].info;
+      const info = towers[preview].info;
       wrap(970, 54, 590, info, 16, pale);
-      if (!graft) {
-        const plant = Object.assign({ type: preview }, stats(preview));
-        text(970, 103, describe(plant).join(' · '), 16, cream, 'left', false, 590);
-        text(970, 130, run.planner.preview(t.id, plant).label, 17, gold, 'left', false, 590);
-      }
+      const plant = Object.assign({ type: preview }, stats(preview));
+      text(970, 103, describe(plant).join(' · '), 16, cream, 'left', false, 590);
+      text(970, 130, run.planner.preview(t.id, plant).label, 17, gold, 'left', false, 590);
       text(1438, 32, controls.previewHint, 16, gold, 'right');
     } else {
-      text(970, 79, 'Press a form key to preview ' + (graft ? 'its trait.' : 'its reach.'), 20);
+      text(970, 79, 'Press a form key to preview its reach.', 20);
       text(970, 116, 'Press the same key again or Enter to confirm.', 18, pale);
     }
   }
@@ -612,7 +619,6 @@
     }
     const kind = towers[t.type];
     const sell = run.phase === 'plan' && run.selling;
-    const graft = run.garden?.partners(t).length;
     const cost = run.price(t.id, t.type);
     const next = t.type && isFinite(cost);
     const details = controls.view === 'details';
@@ -639,7 +645,6 @@
         20
       );
     button(991, 18, 120, 52, 'Details  D', () => controls.key('d'), details ? 'active' : 'normal', 18);
-    if (graft) button(1121, 18, 105, 52, 'Graft  G', () => controls.key('g'), 'active', 18);
     if (sell)
       button(
         1236,
@@ -656,13 +661,13 @@
     box(16, 85, 1640, 68, '#07130ff5', edge);
     const bonus = run.haste(t);
     const [branch, info] = branchInfo(t);
-    caption(32, 99, branch + (t.graft ? ' · Grafted with ' + towers[t.graft].name : ''));
-    wrap(32, 111, 616, info + (t.graft ? ' ' + Garden.traits[t.graft] : ''), 16);
+    caption(32, 99, branch);
+    wrap(32, 111, 616, info, 16);
     function column(a, name, plant) {
       caption(a, 99, name);
       describe(plant).forEach((line, i) => text(a, 120 + i * 21, line, 17, i ? gold : cream));
     }
-    column(670, bonus ? 'Current   ·   Attack speed +' + percent(bonus) : 'Current', t);
+    column(670, bonus ? 'Current   ·   Attack speed ' + (bonus > 0 ? '+' : '') + percent(bonus) : 'Current', t);
     if (next) column(1165, upgradeLabel(t) + (!t.level ? ' · A' : ''), stats(t.type, t.level + 1, t.branch));
   }
   function menuItems() {
@@ -845,12 +850,12 @@
       )
     );
     if (garden) {
-      const size = (width + 10) / 3;
+      const size = (width + 10) / 2;
       section = 'modes';
       Garden.modes.forEach((name, i) =>
         button(
-          l + (i % 3) * size,
-          y + 271 + Math.floor(i / 3) * 53,
+          l + (i % 2) * size,
+          y + 271 + Math.floor(i / 2) * 53,
           size - 10,
           46,
           name,
@@ -884,7 +889,12 @@
       const lines = Garden.rules.filter(([key]) => s[key] !== 'Off').map(([key]) => Garden.descriptions[key]);
       if (!lines.length)
         lines.push('Pick a garden mode or combine individual rules. Classic turns them all off.');
-      lines.forEach((line, i) => text(l, y + 690 + i * 34, line, 16, pale, 'left', false, width));
+      lines.forEach((line, i) => text(l, y + 578 + i * 34, line, 17, pale, 'left', false, width));
+      if (s.ecosystem === 'On') Garden.Spirits.list.forEach((spirit, i) => {
+        const at = l + (i + 0.5) * width / 4;
+        screen.sprite(spirit.sprite, at, y + 699, 94);
+        text(at, y + 763, spirit.title, 16, gold, 'center', true);
+      });
     }
     if (advanced) {
       text(l, y + 618, 'Available towers', 19, pale, 'left', true);
@@ -913,33 +923,51 @@
     text(right + 250, y + 704, 'Garden   ·   ' + Garden.name(s), 18, gold, 'center', true);
     button(right, y + 738, 500, 71, 'Start game', () => requestMap(setup.build()), 'primary', 25);
   }
-  function pickMutation(card) {
-    if (run.garden.choose(card.id)) {
-      show('');
-      notify('New mutation   ·   ' + card.title);
-      tone(659);
-    }
+  function pickMutation(id) {
+    const g = run.garden;
+    if (!g.choose(id)) return;
+    if (g.pending) return show('garden');
+    show('');
+    if (g.lastPick) notify('New mutation   ·   ' + g.lastPick.title);
+    tone(659);
   }
+
+  function gardenRecap(l, y, w) {
+    const rows = run.garden.recap;
+    if (!rows.length) return;
+    box(l, y, w, 62, '#0b211df7', edge, 10);
+    const step = w / rows.length;
+    rows.forEach(({ title, info }, i) => {
+      const x = l + (i + 0.5) * step;
+      text(x, y + 18, title, 17, gold, 'center', true, step - 10);
+      text(x, y + 43, info, 16, cream, 'center', false, step - 10);
+    });
+  }
+
   function gardenPanel(l, y, r) {
-    const choices = run.garden.choices;
-    if (choices.length) {
-      text(l, y + 141, 'Choose one for the rest of this run. Press 1, 2 or 3 to pick.', 21, pale);
-      choices.forEach((card, i) => {
-        const top = y + 181 + i * 113;
-        const over = area(l, top, r - l, 99, () => pickMutation(card));
-        box(l, top, r - l, 99, over ? moss : dark, over ? gold : edge);
-        screen.sprite(card.form || [7, 5, 6][i], l + 55, top + 49, 88);
-        text(l + 111, top + 30, i + 1 + '   ' + card.title, 23, gold, 'left', true);
-        text(l + 111, top + 67, card.info, 19, cream, 'left', false, r - l - 125);
+    const g = run.garden;
+    if (g.choices.length) {
+      text(l, y + 140, g.hint, 21, pale);
+      g.offers.forEach((card, i) => {
+        const top = y + 175 + i * 120;
+        const over = area(l, top, r - l, 108, () => pickMutation(card.id));
+        box(l, top, r - l, 108, over ? moss : dark, over ? gold : edge);
+        screen.sprite(card.icon, l + 49, top + 52, 74);
+        text(l + 100, top + 24, i + 1 + '   ' + card.title, 23, cream, 'left', true);
+        text(l + 100, top + 56, card.info, 19, cream, 'left', false, r - l - 125);
+        text(l + 100, top + 85, g.context(card), 17, pale, 'left', false, r - l - 125);
       });
+      if (g.swapping) button(r - 210, y + 110, 210, 47, 'Keep all three   K', () => pickMutation('keep'));
     } else {
-      run.garden.notes.forEach(({ title, info }, i) => {
-        const a = l + (i % 2) * 650,
-          b = y + 133 + Math.floor(i / 2) * 87;
-        text(a, b, title, 19, gold, 'left', true);
-        wrap(a, b + 17, 615, info, 17);
+      g.notes.forEach(({ title, info, sprite }, i) => {
+        const a = l + (i % 2) * 650, b = y + 136 + Math.floor(i / 2) * 98;
+        if (sprite) screen.sprite(sprite, a + 37, b + 23, 78);
+        const offset = sprite ? 88 : 0;
+        text(a + offset, b, title, 20, gold, 'left', true);
+        wrap(a + offset, b + 14, 622 - offset, info, 17);
       });
     }
+    if (!run.active) gardenRecap(l, y + (g.choices.length ? 542 : 148 + 98 * Math.ceil(g.notes.length / 2)), r - l);
   }
   function statisticsPanel(l, y, r) {
     const { metrics, labels, number, format } = Statistics;
@@ -1039,7 +1067,6 @@
       text(a + 99, top - 20, s.heading(t), 24, cream, 'left', true, width - 113);
       const info =
         (t.branch ? branchInfo(t)[0] + ' · ' : '') +
-        (t.graft ? '+ ' + towers[t.graft].name + ' · ' : '') +
         t.spent +
         ' gold';
       text(a + 99, top + 13, info, 18, gold);
@@ -1103,7 +1130,8 @@
               ? 1200
               : 790;
     const h = {
-      garden: run?.garden?.choices.length ? 544 : 158 + 87 * Math.ceil((run?.garden?.notes.length || 0) / 2),
+      garden: run?.garden?.choices.length ? (run.garden.recap.length ? 638 : 557)
+        : 158 + 98 * Math.ceil((run?.garden?.notes.length || 0) / 2) + (run?.garden?.recap.length && !run.active ? 80 : 0),
       custom: 844,
       maps: 764,
       forecast: 720,
@@ -1111,7 +1139,7 @@
       settings: 544,
       help: 704,
       confirm: 318,
-      results: 388,
+      results: run?.garden ? 490 : 388,
     }[panel];
     const x = (1672 - w) / 2,
       y = (height - h) / 2,
@@ -1124,7 +1152,7 @@
     const heading = {
       maps: 'Campaign',
       custom: 'Custom Game',
-      garden: run?.garden?.choices.length ? 'Choose a mutation' : 'Your garden',
+      garden: run?.garden?.choices.length ? run.garden.heading : 'Your garden',
       forecast: 'Wave forecast',
       statistics: 'Tower statistics',
       settings: 'Settings',
@@ -1244,7 +1272,7 @@
       text(
         l,
         y + 668,
-        'D   Details     G   Graft     X   Sell     V   Garden     F   Fullscreen     M   Sound',
+        'D   Details     X   Sell     V   Garden     F   Fullscreen     M   Sound',
         18,
         cream
       );
@@ -1318,6 +1346,8 @@
           ? 'All ' + run.map.waves.length + ' waves cleared.'
           : 'Personal best   ·   ' + score(run.mapId, run.difficulty) + '%';
       text(l, y + 234, summary, 21, pale);
+      if (run.garden) run.garden.recap.forEach((row, i) =>
+        text(l, y + 374 + 24 * i, row.title + '    ' + row.info, 17, gold));
       section = 'report';
       button(r - 165, y + 143, 165, 52, 'Statistics  T', () => show('statistics'));
       section = 'actions';
@@ -1452,8 +1482,10 @@
     screen.translate(0, -(height - 941) / 2);
     hud();
     if (controls.tower) inspector(controls.tower);
+    if (controls.tower && !controls.view && run.phase === 'plan' && run.garden?.recap.length)
+      gardenRecap(260, 85, 1152);
     if (panel) modal();
-    else if (!controls.view) tooltip();
+    else if (!controls.view && !(controls.tower && run.phase === 'plan' && run.garden?.recap.length)) tooltip();
     return run.phase === 'fight';
   }
   function check() {

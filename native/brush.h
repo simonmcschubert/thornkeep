@@ -103,12 +103,16 @@ public:
     Q_INVOKABLE void sprite(int id, double x, double y, double size, bool flip = false) {
         static const QImage towers(":/towers.webp");
         static const QImage enemies(":/enemies.webp");
+        static const QImage mutations(":/mutations.webp");
+        static const QImage spirits(":/spirits.webp");
         static const QImage bosses(":/boss-levels.webp");
         struct Sheet {
             const QImage &image;
             int first, cols;
         };
-        const auto [sheet, first, cols] = id >= 36 ? Sheet{bosses, 36, 5}
+        const auto [sheet, first, cols] = id >= 60 ? Sheet{mutations, 60, 3}
+                                         : id >= 56 ? Sheet{spirits, 56, 2}
+                                         : id >= 36 ? Sheet{bosses, 36, 5}
                                          : id >= 20 ? Sheet{enemies, 20, 4}
                                          : id >= 16 ? Sheet{towers, 16, 2}
                                                     : Sheet{atlas, 0, 4};

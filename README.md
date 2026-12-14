@@ -67,32 +67,23 @@ In both modes, **Back home** returns to the main menu and **Quit game** closes T
 
 ### Garden modes
 
-Open **Custom Game → Garden**. Each mode works with any preset. Mix the switches yourself or choose **Wild Garden** for all four. **Classic** disables garden rules. Open **Garden** between waves to review the active effects.
+Open **Custom Game → Garden**. Each preset supports **Mutations** or **Living Ecosystem** on its own. **Wild Garden** combines both. **Classic** turns both off.
 
-- **Mutations** offers three cards before every third wave by default. Change the interval to 2 or 5 waves, or use **Random** for automatic picks. Choices last until the run ends. Replaying a clearing with the same choices repeats the offers.
-- **Crossbreeding** gives each level 3 plant three possible graft partners. Select the plant and click **Graft** to choose one for free. Disabling a tower in Advanced also removes it as a partner. The plant keeps its own skill and gains the partner’s trait. You can undo the graft during the same planning phase.
-- **Living Ecosystem** grows a temporary seedling on the first death on a tile. Water next to a planting grows twins. Deaths next to rocks scatter damaging shards.
-- **Enemy Carriers** marks the first three enemies at each entrance. Seeds plant at bends, Nectar speeds nearby attacks by 60%, and Frost chills nearby enemies on death.
-- **Wild Garden** combines all of these. Try grafting Bloom onto Venom. A hit from the hybrid passes Bloom pollen to the enemy. With **Seed Trail**, poisoned enemies grow little Blooms as they turn, so a long route beside water can set up a chain reaction.
+**Mutations** offers three cards before you build and again on waves 4 and 7. A five-wave game uses waves 1, 2 and 3. **Random** makes these opening picks for you. Every five waves after the third pick, keep all three or choose a new card and the one it replaces. The same seed and choices repeat the draw.
 
-Seedlings grow once per tile per wave, leave routes open and disappear between waves. A seedling planted by a moving enemy spares its carrier. Without pollen, seedlings are Buds.
+- **The Moon Blinks** sends enemies running back when one reaches halfway. **Briar Teeth** makes them bleed with every step, even in retreat.
+- **The Afterlife** sends a ghost back along the route. **The Other Side** reflects plants across the center at 35% power, except Beam. Reflections only appear when they act.
+- **Fairy Rings** curse nearby enemies when plants surround an empty square on four sides. **Scorched Earth** leaves burning trails at bends. **Thunderstorm** charges pairs of enemies.
+- **Last Wishes** marks and haunts every third arrival. **Blood Sacrifice** spreads the effects on every fifth kill to the whole wave. Frost and Venom can supply chill and poison.
 
-| Tower | Graft partners |
-| --- | --- |
-| Guard | Beam, Venom, Reaper |
-| Focus | Frost, Beacon, Hawkeye |
-| Mortar | Frost, Bloom, Flytrap |
-| Beam | Guard, Venom, Beacon |
-| Venom | Guard, Beam, Bloom |
-| Frost | Focus, Mortar, Thunder |
-| Bloom | Mortar, Venom, Flytrap |
-| Beacon | Focus, Beam, Flytrap |
-| Reaper | Guard, Thunder, Hawkeye |
-| Thunder | Frost, Reaper, Hawkeye |
-| Flytrap | Mortar, Bloom, Beacon |
-| Hawkeye | Focus, Reaper, Thunder |
+**Living Ecosystem** brings at most one forest spirit to a fight. A dashed circle shows where it will act. After 1.5 game seconds the circle turns solid for three seconds. Spirits leave the maze intact and give recent locations a break.
 
-The twelve mutations are Seed Trail, Crystal Skin, Spring Fever, Briar Bends, Spore Cloud, First Snow, Ice Flowers, Tangled Roots, Afterglow, Golden Pollen, Thorn Rain and Second Spring. When fewer than three new cards remain, Tangled Roots, Golden Pollen and Second Spring can stack.
+- **Grave Robber** steals effects and gives them to a foe that can explode on death.
+- **Dream Bat** slows plant attacks by 40%, then scares enemies back as it wakes.
+- **Hungry Mushroom** feeds on three nearby deaths and releases poison.
+- **Moon Weaver** links nearby enemies so a partner also takes 30% of each hit.
+
+Watch the dock icons light up when a mutation triggers. Press **V** to pause and inspect the rules. Between waves the recap shows what each card and spirit did or why it stayed quiet.
 
 ## First wave
 
@@ -124,7 +115,7 @@ Press **T** or choose **Stats** during play or from Results. Combat pauses and t
 - **By type** shows totals and the lowest and highest individual results for the selected column. Sort by damage, kills or damage per gold. Expand a type and select a tower to inspect its damage history. Opening statistics with a tower pinned selects it if it fought in the last wave.
 - **On the map** colors towers by the selected metric on the last wave’s layout. Gold dots mark tiles enemies reached that wave. Select a tower to shade its range. **No targets** means no eligible enemy was in reach when the tower checked. A quiet tower may still shape the route or protect the nest.
 
-Damage counts health removed after resistance, capped at remaining health. The finishing hit gets the kill. Frost also reports time enemies spent slowed. Beacon reports cooldown seconds saved. Grafted attacks count toward their host. Free seedlings and independent Garden effects earn no tower credit.
+Damage counts health removed after resistance, capped at remaining health. The finishing hit gets the kill. Frost also reports time enemies spent slowed. Beacon reports cooldown seconds saved. Independent Garden effects and reflections earn no tower credit.
 
 Gold includes the Bud, form and upgrades at wave end. For **All waves**, damage per gold divides total damage by the sum of those costs across the waves each tower played. A tower keeps its Bud history under its latest form. Sold towers remain in the totals. Replanting on the same square starts a new history.
 
@@ -149,7 +140,7 @@ Summoned mites, hatchlings and decoys pay no gold. Each campaign map ends with o
 
 ## Choosing a defense
 
-Specializing a Bud gives it a level 1 skill. At level 2, choose one of two permanent paths for the same price. **Levels 3 and 5** strengthen that path. Garden grafts still add a separate trait. The descriptions below follow path A.
+Specializing a Bud gives it a level 1 skill. At level 2, choose one of two permanent paths for the same price. **Levels 3 and 5** strengthen that path. The descriptions below follow path A.
 
 - **Guard** picks off the leader. Each kill earns another shot, up to 1, 2 or 3 follow-ups per attack. Place it near the eggs to finish wounded enemies.
 - **Focus** locks onto the toughest enemy in reach. Damage builds over three seconds to 5×, 6× or 7× the first hit. Cover a bend to hold the lock. Its reach grows from 4.5 to 6.5 tiles.
@@ -190,19 +181,19 @@ Specializing a Bud gives it a level 1 skill. At level 2, choose one of two perma
 | B | Build affordable planned Buds in blueprint mode |
 | A, B | Choose a path in the level 2 picker |
 | R or U | Choose a Bud’s form or upgrade the pinned or hovered tower |
-| D, G, X | Toggle details, choose a graft or sell |
+| D, X | Toggle details or sell |
 | Space | Start, pause or resume. In Custom Game, start the previewed map. |
 | 1, 2, 4 | Change game speed |
 | A | Toggle automatic waves outside the pickers |
 | Z | Undo a planning change |
 | W | Inspect waves |
 | T | Open or close tower statistics |
-| V | Open the Garden between waves. Use 1, 2 or 3 for a mutation. |
+| V | Inspect your Garden. In a draft, use 1, 2 or 3 to pick or K to keep all three. |
 | M, F | Toggle sound or fullscreen |
 | ? | Open help |
 | Esc | Back out of a picker or dialog, release a tower or toggle the menu |
 
-While choosing a form or graft, these keys take over from the board shortcuts. Press once to preview, then repeat the key or press **Enter** to confirm. Unavailable forms leave gaps so the others keep their keys.
+While choosing a form, these keys take over from the board shortcuts. Press once to preview, then repeat the key or press **Enter** to confirm. Unavailable forms leave gaps so the others keep their keys.
 
 | | | | |
 | --- | --- | --- | --- |
@@ -231,7 +222,7 @@ Run `node --test` from the repository root with Node.js 22 for gameplay, interfa
 - [Enemies](src/enemies.js) defines the ten families, their abilities and the boss rotation.
 - [Campaign](src/campaign.js) defines the maps, wave schedules and tower stats.
 - [Planning](src/planning.js) tracks blueprints and scores placement previews for both clients.
-- [Garden](src/garden.js) defines the optional rules, graft partners, carriers, seedlings and mutation draws.
+- [Garden](src/garden.js) handles mutation offers, interactions and recaps. [Spirits](src/spirits.js) schedules visits. Both use the same [combat effects](src/effects.js) as plants.
 - [Custom Game](src/custom.js) defines the presets, random clearings and custom wave schedules.
 - [Simulation](src/game.js) steps at 30 ticks per game second. Reverse flood fill supplies routes for planning and combat. Building during a wave reroutes affected enemies from their current positions.
 - [Statistics](src/statistics.js) records each placement’s contribution and prepares the same comparisons for both clients.

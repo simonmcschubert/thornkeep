@@ -111,3 +111,19 @@ Use case: background-extraction. Request: extract the SIX existing game sprites 
 ```
 
 </details>
+
+## Forest spirits (spirits.webp)
+
+The built-in ImageGen tool generated the transparent sheet from this prompt. It ships at 640 × 640 pixels.
+
+```text
+One square transparent sprite atlas for Thornkeep, an original moonlit woodland tower defense game. EXACTLY two equal rows of two equal columns, four isolated floating forest spirits on transparent alpha, centered precisely at (25%,25%), (75%,25%), (25%,75%), (75%,75%) of the whole square. Each fills 78 percent of its cell with generous completely clear gutter and outer margin, no overlap. Front facing magical little creatures, painterly storybook realism, exquisite hand painted highlights with a pale luminous rim and dark contrasting outlines for a deep forest background, very clear silhouettes readable at tiny size. Upper left Grave Robber, mysterious small floating raccoon in teal hood with a white leaf mask, two glowing eyes and a large square glass lantern of amber soul light. Upper right Dream Bat, lavender fluffy bat with starry purple wings folded like a cape, closed eyes and pale crescent marking on forehead. Lower left Hungry Mushroom, plump curious floating orange red toadstool spirit with bright ivory spots, open round hungry mouth on cream stem, tiny leaf arms. Lower right Moon Weaver, a small magical silvery pale blue spider with eight elegant curved legs holding a fine circular silver silk web and a silver moon marking. No bells anywhere. No bases, backgrounds, roots, ground, frames, shadows, text or UI.
+```
+
+## Mutation icons (mutations.webp)
+
+The built-in ImageGen tool generated the transparent sheet from this prompt. It ships at 576 × 576 pixels.
+
+```text
+One square transparent sprite sheet for a fantasy woodland game. STRICT 3x3 grid of NINE separate magic spell icons. Cells of equal size in three rows of three. Center each at 16.7%,50%,83.3% on both axes with lots of transparent padding around each symbol. Each silhouette fits inside 80 percent of its cell. No frames. Handsome high contrast painterly fantasy game inventory icons, jewel colors bright ivory highlights, deep shaded outlines, simple unmistakable shapes readable at 24px against a dark background. FIRST ROW left to right: (1) brilliant golden crescent moon (2) a friendly translucent turquoise ghost wisp with two eyes (3) a wreath of tiny lavender flowers with an open center. SECOND ROW left to right: (4) a large blood red ruby teardrop (5) ornate teal oval mirror with silver rim and reflection streak (6) fiery orange flame. THIRD ROW left to right: (7) curved emerald briar stem with sharp triangular ivory thorns (8) vivid sky blue lightning bolt (9) pale spectral purple skull crowned with a small gold star. No bells, letters, text, interface, numbers, glow cloud, grid lines, ground, borders, background or cast shadows. Nine isolated items with genuine alpha transparency.
+```
