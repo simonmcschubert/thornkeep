@@ -28,7 +28,10 @@ test('all maps have 20 fixed waves, available forms and accurate rewards', () =>
         roster.reduce((sum, p) => sum + p.size, 0),
         wave.length
       );
-      for (const e of wave) assert.ok(e.door < map.entrances.length && e.hp > 0);
+      for (const e of wave) {
+        assert.ok(Number.isInteger(e.door) && e.door >= 0 && e.door < map.entrances.length);
+        assert.ok(e.hp > 0);
+      }
     }
   }
 });
