@@ -92,16 +92,30 @@ The twelve mutations are Seed Trail, Crystal Skin, Spring Fever, Briar Bends, Sp
 
 - Each clearing has an 18 × 11 grid. The burrows and nest sit outside it in different places on each map. Follow the gold arrows and keep the gold-outlined edge squares open.
 - Hover over a square to preview the new route. A red cross means you cannot plant there.
-- Point at a free square and press **E** to plant a Bud for 10 gold. **R** opens the form grid. Press **1** to preview Guard and **1** again to buy it. Press **R** once more to reach level 2. That uses the starting 50 gold in First Hollow.
+- Point at a free square and press **E** to plant a Bud for 10 gold. **R** opens the form grid. Press **1** to preview Guard and **1** again to buy it. Press **R** and choose **A** for Volley or **B** for Heavy. That uses the starting 50 gold in First Hollow.
 - Point at a tower to act on it. Press **E** or click the tower to pin it in the top strip. The range and upgrades stay on that tower even if the pointer moves. Select another tower to switch, or press **Esc** to release it. **D** compares the current and next levels.
 - You can plant, specialize and upgrade during combat or pause. Enemies reroute immediately. Keep the squares they are crossing clear and leave every enemy and entrance a path to the nest.
 - Mouse controls still work. Click an empty square to plant, or a tower to inspect it. With the strip open, the first click on an empty square dismisses it. Right-click also dismisses it.
 - The bottom dock shows incoming enemies, gold, health and wave controls. **Z** undoes a planning change. You can undo repeatedly until the wave starts. Changes during combat are permanent. Kills pay immediately. Survivors deal full nest damage and pay at wave end.
 - Press **X** to sell between waves. Campaign refunds the full cost including upgrades. **W** opens the wave forecast, including resistances. Hover over an entrance to isolate its route.
 
+## Plan a maze
+
+Between waves, press **P** for a blueprint. Drag from an empty square to draw a wall or from a translucent Bud to erase. **E** toggles one square. The arrows show the finished maze and the top strip shows its remaining cost and the length of each route. A stroke skips blocked squares. **Z** undoes a stroke, a build or a clear.
+
+Press **B** to plant as many planned Buds as you can afford, in drawing order. For a particular section, choose **Done** and plant those squares normally. Only paid plants affect combat. Unbuilt Buds stay on the plan through later waves of this run. If a separate purchase blocks the draft, erase a planned Bud to reopen it.
+
+Press **H** for the heatmap. Use **← →** to switch between available level 1 forms. Gold squares rate highest for that form. Hover to preview the route after planting, including the blueprint. Dots mark relevant route tiles. Rings show an example Mortar blast, possible Thunder jumps or how far a Frost slow could travel. The form picker also shows estimates for the selected Bud on the actual board.
+
+These are placement estimates. They use the fastest incoming enemy's base speed and the geometry of the lanes. For example, Focus favors a long uninterrupted lock and Frost gets credit for slowing enemies within Mortar reach. Neither tool spends gold on its own. Both pause the automatic countdown. **Esc** returns to planting and **Space** starts the wave with your paid plants.
+
+## Enemy phases
+
+Open **W** to see phase changes in the forecast. A Pale runner rests for 0.6 seconds after five seconds, then sprints 40% faster for 1.5 seconds. An Ironhorn that survives a hit at half health loses its resistances and speeds up by 30%. A Crown eater that reaches half health alive calls two mites at its current position. Each can damage the nest for 5 and pays no bounty.
+
 ## Choosing a defense
 
-Specializing a bud gives it a level 1 skill. Levels 2 and 4 focus on basic stats. **Levels 3 and 5** strengthen the skill and give a smaller damage increase.
+Specializing a Bud gives it a level 1 skill. At level 2, choose one of two permanent paths for the same price. **Levels 3 and 5** strengthen that path. Garden grafts still add a separate trait. The descriptions below follow path A.
 
 - **Guard** picks off the leader. Each kill earns another shot, up to 1, 2 or 3 follow-ups per attack. Place it near the eggs to finish wounded enemies.
 - **Focus** locks onto the toughest enemy in reach. Damage builds over three seconds to 5×, 6× or 7× the first hit. Cover a bend to hold the lock. Its reach grows from 4.5 to 6.5 tiles.
@@ -116,6 +130,21 @@ Specializing a bud gives it a level 1 skill. Levels 2 and 4 focus on basic stats
 - **Flytrap** (Hush Lake) swallows a Cinder mite or Pale runner instantly. It ignores larger enemies. The green bar fills as it digests for 5, 4 or 3 seconds. A nearby Beacon speeds this up.
 - **Hawkeye** (Last Light) hits the farthest enemy on the map. Each tile of straight-line distance adds 10%, 15% or 20% of its base damage. Try a corner far from the burrows.
 
+| Form | A | B |
+| --- | --- | --- |
+| Guard | Volley chains kills | Heavy trades follow-ups for slower, harder hits |
+| Focus | Surge reaches a higher peak | Memory holds charge for 1–3 seconds between locks |
+| Mortar | Crater widens the blast | Barrage fires smaller blasts that land after 0.35 seconds |
+| Beam | Prism widens the beam | Pierce gains damage through the first five enemies |
+| Venom | Spores passes remaining poison to a nearby foe on death | Toxin concentrates stronger poison on the toughest target |
+| Frost | Winter slows more strongly for longer | Mist chills a wider area |
+| Bloom | Meadow spreads bursts farther | Briar concentrates the burst damage |
+| Beacon | Chorus boosts surrounding attackers | Solo doubles the boost for the most expensive adjacent attacker |
+| Reaper | Harvest hits harder below half health | Cull starts finishing at 70–90% health |
+| Thunder | Chain reaches more targets | Bolt strikes harder and jumps once |
+| Flytrap | Hunger digests faster | Vines reaches farther |
+| Hawkeye | Horizon rewards distance | Patrol fires faster with a smaller distance bonus |
+
 ## Keys
 
 | Key | Action |
@@ -123,11 +152,14 @@ Specializing a bud gives it a level 1 skill. Levels 2 and 4 focus on basic stats
 | Tab, Shift+Tab | Jump between sections in a dialog |
 | Arrows, Enter | Move within a section and confirm. In Campaign, use ↑ ↓ for maps and ← → for difficulty. |
 | E | Plant on a free square or pin the tower under the cursor |
+| P, H | Blueprint or heatmap between waves |
+| B | Build affordable planned Buds in blueprint mode |
+| A, B | Choose a path in the level 2 picker |
 | R or U | Choose a Bud’s form or upgrade the pinned or hovered tower |
 | D, G, X | Toggle details, choose a graft or sell |
 | Space | Start, pause or resume. In Custom Game, start the previewed map. |
 | 1, 2, 4 | Change game speed |
-| A | Toggle automatic waves |
+| A | Toggle automatic waves outside the pickers |
 | Z | Undo a planning change |
 | W | Inspect waves |
 | V | Open the Garden between waves. Use 1, 2 or 3 for a mutation. |
@@ -162,6 +194,7 @@ Run `bash test/linux.sh build/Thornkeep` from the repository root to test deskto
 Run `node --test` from the repository root with Node.js 22 for gameplay, interface, update and balance tests. The campaign tests include complete solutions.
 
 - [Campaign](src/campaign.js) defines the maps, wave schedules and tower stats.
+- [Planning](src/planning.js) tracks blueprints and scores placement previews for both clients.
 - [Garden](src/garden.js) defines the optional rules, graft partners, carriers, seedlings and mutation draws.
 - [Custom Game](src/custom.js) defines the presets, random clearings and custom wave schedules.
 - [Simulation](src/game.js) steps at 30 ticks per game second. Reverse flood fill supplies routes for planning and combat. Building during a wave reroutes affected enemies from their current positions.

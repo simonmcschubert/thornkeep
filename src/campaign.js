@@ -93,8 +93,128 @@ const Campaign = (() => {
   ].map(([name, cost, info, sprite], id) => ({ name, cost, info, id, sprite: sprite ?? id }));
 
   const upgradeCosts = [20, 30, 40, 60];
+  // The first branch keeps the original specialization. Both cost the same.
+  const branches = [
+    null,
+    [
+      ['Volley', 'Chain extra shots on kills.'],
+      ['Heavy', 'Slower, heavy hits with no follow-ups.'],
+    ],
+    [
+      ['Surge', 'Build a higher peak on one target.'],
+      ['Memory', 'Keep charge briefly between locks at a lower peak.'],
+    ],
+    [
+      ['Crater', 'Cover a wider area.'],
+      ['Barrage', 'Smaller, faster blasts land sooner.'],
+    ],
+    [
+      ['Prism', 'Widen the beam to catch loose groups.'],
+      ['Pierce', 'Narrow beam gains damage with each enemy pierced.'],
+    ],
+    [
+      ['Spores', 'Spread poison to a neighbor on death.'],
+      ['Toxin', 'Concentrate stronger poison on the toughest target.'],
+    ],
+    [
+      ['Winter', 'Stronger, longer slow.'],
+      ['Mist', 'Chill a larger area with a lighter slow.'],
+    ],
+    [
+      ['Meadow', 'Spread bursts farther.'],
+      ['Briar', 'Smaller, harder-hitting bursts.'],
+    ],
+    [
+      ['Chorus', 'Boost all adjacent attackers.'],
+      ['Solo', 'Give the most expensive adjacent attacker a larger boost.'],
+    ],
+    [
+      ['Harvest', 'Deal more damage below half health.'],
+      ['Cull', 'Start finishing sooner with a smaller bonus.'],
+    ],
+    [
+      ['Chain', 'Jump to more enemies.'],
+      ['Bolt', 'Hit fewer enemies with stronger strikes.'],
+    ],
+    [
+      ['Hunger', 'Digest prey faster.'],
+      ['Vines', 'Catch prey farther away but digest slowly.'],
+    ],
+    [
+      ['Horizon', 'Gain more damage per tile.'],
+      ['Patrol', 'Shoot faster with less distance bonus.'],
+    ],
+  ];
+  function branchInfo(t) {
+    return t.branch ? branches[t.type][t.branch - 1] : [towers[t.type].name, towers[t.type].info];
+  }
+  function stats(type, level = 0, branch = 1) {
+    const s = baseStats(type, level);
+    if (!type || !level) return s;
+    const skill = Math.floor(level / 2);
+    if (branch === 1) {
+      if (type === 5) s.spread = 1.5 + 0.25 * skill;
+      return s;
+    }
+    switch (type) {
+      case 1:
+        s.followUps = 0;
+        s.rate = 0.9;
+        s.damage = Math.round(s.damage * (2 + 0.42 * skill));
+        break;
+      case 2:
+        s.max = 4;
+        s.memory = 1 + skill;
+        break;
+      case 3:
+        s.blast = 1.2;
+        s.rate = 0.9 + 0.15 * skill;
+        s.damage = Math.round(s.damage * 0.68);
+        s.delay = 0.35;
+        break;
+      case 4:
+        s.beamWidth = 0.72;
+        s.pierce = 0.12 + 0.06 * skill;
+        break;
+      case 5:
+        s.concentrate = true;
+        s.duration = 4;
+        s.dot = Math.round(s.dot * (1.3 + 0.2 * skill));
+        break;
+      case 6:
+        s.slow = 0.35;
+        s.duration = 2.5;
+        s.blast = 2.1 + 0.4 * skill;
+        break;
+      case 7:
+        s.blast = 1.2;
+        s.burst = Math.round(s.burst * (1.4 + 0.3 * skill));
+        break;
+      case 8:
+        s.solo = true;
+        s.haste *= 2;
+        break;
+      case 9:
+        s.threshold = 0.7 + 0.1 * skill;
+        s.finisher = 0.35;
+        break;
+      case 10:
+        s.jumps = 1;
+        s.damage = Math.round(s.damage * (1.5 + 0.35 * skill));
+        break;
+      case 11:
+        s.digest = 5;
+        s.range = 2.5 + 0.6 * skill;
+        break;
+      case 12:
+        s.perTile = 0.04;
+        s.rate = 0.77 + 0.15 * skill;
+        break;
+    }
+    return s;
+  }
   // Internal level 0 is displayed as level 1. Levels 3 and 5 trade some damage for stronger skills.
-  function stats(type, level = 0) {
+  function baseStats(type, level) {
     const skill = Math.floor(level / 2);
     const power = [1, 1.88, 3, 5.25, 7.75][level];
     const hit = (n) => Math.round(n * power);
@@ -111,7 +231,7 @@ const Campaign = (() => {
       case 2:
         return { range: 4.5 + level * 0.5, damage: hit(6), rate: 3, max: 5 + skill };
       case 3:
-        return { range: 3.55, damage: hit(62), rate: 0.55, blast: 1.5 + 0.25 * skill };
+        return { range: 3.55, damage: hit(62), rate: 0.55, blast: 1.5 + 0.25 * skill, delay: 0.65 };
       case 4:
         return { range: Infinity, damage: hit(14), rate: 0.65, beamWidth: 0.84 * (1 + 0.25 * skill) };
       case 5:
@@ -143,22 +263,41 @@ const Campaign = (() => {
   function describe(t) {
     const percent = (n) => Math.round(n * 100) + '%';
     const number = (n) => Number(n.toFixed(2));
-    if (t.haste) return ['+' + percent(t.haste) + ' fire rate on all 8 surrounding tiles'];
-    if (t.digest) return ['Instant kill · ' + number(t.range) + ' reach', 'Digests for ' + t.digest + ' seconds'];
+    if (t.haste)
+      return [
+        '+' +
+          percent(t.haste) +
+          (t.solo ? ' fire rate on one neighbor' : ' fire rate on all 8 surrounding tiles'),
+      ];
+    if (t.digest)
+      return ['Instant kill · ' + number(t.range) + ' reach', 'Digests for ' + t.digest + ' seconds'];
     const attack = [
       t.damage + ' damage',
       number(t.rate) + '/s',
       t.range === Infinity ? 'whole map' : number(t.range) + ' reach',
     ].join(' · ');
+    if (t.followUps === 0) return [attack, 'One heavy shot'];
     if (t.followUps)
       return [attack, 'Up to ' + t.followUps + ' follow-up shot' + (t.followUps > 1 ? 's' : '')];
+    if (t.memory) return [attack, t.max + '× peak · hold charge for ' + t.memory + 's'];
     if (t.max) return [attack, t.max + '× at full charge · ' + t.damage * t.max + ' damage'];
+    if (t.pierce) return [attack, '+' + percent(t.pierce) + ' per enemy pierced, up to 5'];
     if (t.beamWidth) return [attack, 'Beam width · ' + number(t.beamWidth) + ' tiles'];
-    if (t.dot) return [attack, t.dot + ' poison/s for ' + t.duration + ' seconds'];
+    if (t.dot)
+      return [
+        attack,
+        t.dot + ' poison/s for ' + t.duration + ' seconds' + (t.spread ? ' · ' + t.spread + ' spread' : ''),
+      ];
+    if (t.slow && t.blast > 1.5)
+      return [attack, percent(t.slow) + ' slow for 2.5s · ' + number(t.blast) + ' radius'];
     if (t.slow) return [attack, percent(t.slow) + ' slow for ' + t.duration + ' seconds'];
     if (t.burst) return [attack, t.burst + ' burst damage · ' + t.blast + ' tile radius'];
-    if (t.blast) return [attack, 'Blast radius · ' + t.blast + ' tiles'];
-    if (t.finisher) return [attack, '+' + percent(t.finisher) + ' damage at half health or less'];
+    if (t.blast) return [attack, 'Blast radius · ' + t.blast + ' tiles · ' + t.delay + 's delay'];
+    if (t.finisher)
+      return [
+        attack,
+        '+' + percent(t.finisher) + ' damage at ' + percent(t.threshold || 0.5) + ' health or less',
+      ];
     if (t.jumps) return [attack, t.jumps + ' jumps · up to ' + t.jumpRange + ' tiles each'];
     if (t.perTile) return [attack, '+' + percent(t.perTile) + ' damage per tile'];
     return [attack];
@@ -171,12 +310,19 @@ const Campaign = (() => {
 
   // Highlight the skill when it improves. Details still shows both full stat lines.
   function upgradeChange(t) {
-    const next = stats(t.type, t.level + 1);
+    const next = stats(t.type, t.level + 1, t.branch);
     const change = (key, unit, format = (n) => +n.toFixed(2)) =>
       format(t[key]) + ' → ' + format(next[key]) + ' ' + unit;
     const pct = (n) => Math.round(n * 100) + '%';
     if (t.haste) return change('haste', 'speed', pct);
-    if (t.slow) return change('slow', 'slow', pct);
+    if (t.memory !== next.memory) return change('memory', 's memory');
+    if (t.threshold !== next.threshold) return change('threshold', 'threshold', pct);
+    if (t.pierce !== next.pierce) return change('pierce', 'piercing', pct);
+    if (t.slow && t.slow !== next.slow) return change('slow', 'slow', pct);
+    if (t.branch === 2 && (t.type === 3 || t.type === 12) && t.rate !== next.rate)
+      return change('rate', 'shots/s');
+    if (t.branch === 2 && t.dot) return change('dot', 'poison/s');
+    if (t.branch === 2 && t.burst) return change('burst', 'burst damage');
     if (t.digest) return t.digest === next.digest ? change('range', 'reach') : change('digest', 's digest');
     if (t.followUps !== next.followUps) return change('followUps', 'follow-ups');
     if (t.max !== next.max) return change('max', '× charge');
@@ -463,6 +609,9 @@ const Campaign = (() => {
       const base = Math.round(health * kind.hp);
       const hp = Math.round((base * difficulty.health) / 100);
       const pack = Object.assign({}, kind, { hp, key, resist, size });
+      if (key === 'b') pack.phase = resist[3] ? '50% HP · loses armor, +30% speed' : '50% HP · +30% speed';
+      if (key === 'r') pack.phase = 'After 5s · rests, then sprints';
+      if (key === 'k') pack.phase = '50% HP · calls two mites';
       roster.push(pack);
       for (let j = 0; j < size; j++) {
         const n = wave.length;
@@ -500,6 +649,8 @@ const Campaign = (() => {
     maps,
     towers,
     upgradeCosts,
+    branches,
+    branchInfo,
     stats,
     describe,
     upgradeLabel,

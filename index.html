@@ -10,6 +10,7 @@
     <script defer src="src/updates.js"></script>
     <script defer src="src/campaign.js"></script>
     <script defer src="src/garden.js"></script>
+    <script defer src="src/planning.js"></script>
     <script defer src="src/game.js"></script>
     <script defer src="src/custom.js"></script>
     <script defer src="src/controls.js"></script>
@@ -78,8 +79,20 @@
         <button id="guide">Help</button>
       </nav>
       <header id="hint" hidden>
-        <strong>Bud · 10 gold</strong>
-        <kbd>E</kbd> Plant / select <kbd>R</kbd> Grow <kbd>?</kbd> Help
+        <span id="build-hint">
+          <strong>Bud · 10 gold</strong>
+          <kbd>E</kbd> Plant / select <kbd>R</kbd> Grow <kbd>?</kbd> Help
+        </span>
+        <button id="blueprint" title="Draw a blueprint (P)">Blueprint</button>
+        <button id="heat" title="Placement heatmap (H)">Heatmap</button>
+        <span id="draft" hidden></span>
+        <button id="clear-plan" hidden>Clear</button>
+        <button id="build-plan" hidden>Build</button>
+        <button id="previous-form" hidden aria-label="Previous tower">←</button>
+        <span id="heat-form" hidden></span>
+        <button id="next-form" hidden aria-label="Next tower">→</button>
+        <span id="heat-key" hidden>Low <i></i> High</span>
+        <button id="done" hidden>Done</button>
       </header>
       <div id="notice" role="status" hidden></div>
       <div id="tooltip" hidden></div>

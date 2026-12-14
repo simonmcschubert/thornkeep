@@ -105,8 +105,11 @@ function createForest(tiles, ctx, pathInk) {
       tiles.oval(px, b + 19, 3.3, 3.3, '#ffda79');
     }
   }
-  function hedge(t, other) {
-    const boosted = !!t.haste !== !!other.haste;
+  function hedge(t, other, g) {
+    const boosted =
+      !!t.haste !== !!other.haste &&
+      (!t.solo || g.soloTarget(t) === other.id) &&
+      (!other.solo || g.soloTarget(other) === t.id);
     if (!boosted && t.x !== other.x && t.y !== other.y) return;
     const [a, b] = center(t.id),
       [u, v] = center(other.id);
@@ -132,6 +135,21 @@ function createForest(tiles, ctx, pathInk) {
     }
     tiles.restore();
   }
+  function opportunity(id, t, info) {
+    range({ id, type: t.type, range: t.range });
+    for (const p of info.marks) {
+      if (p !== edgeTile(p) || t.type === 8) continue;
+      const [a, b] = center(p);
+      tiles.oval(a, b, 7, 6, colors[t.type]);
+    }
+    for (const p of info.extra) {
+      if (p === edgeTile(p)) tiles.ring(...center(p), 9, 7, colors[t.type], 2, false);
+    }
+    if (info.point !== undefined) {
+      const [a, b] = center(info.point);
+      tiles.ring(a, b, t.blast * 70, t.blast * 57, colors[t.type], 3, false);
+    }
+  }
   function paint(g, hover, selected, previewForm = 0) {
     tiles.clear();
     pathInk.clear();
@@ -139,9 +157,12 @@ function createForest(tiles, ctx, pathInk) {
     const planning = g.phase === 'plan';
     // With tower details open, clicking an empty square only dismisses the card.
     if (selected !== -1 && g.previews.has(hover)) hover = -1;
-    const placement = g.placement(hover);
+    const draft = g.planner;
+    const heat = draft.mode === 'heat' ? draft.heatmap() : null;
+    const spot = heat?.entries.get(hover);
+    const placement = !draft.mode && g.placement(hover);
     const preview = placement && !placement.error && g.previews.get(hover);
-    const paths = preview || g.paths;
+    const paths = spot?.paths || (draft.mode && draft.paths) || preview || g.paths;
     const door = g.map.entrances.indexOf(hover);
     if (planning || g.phase === 'pause') {
       tiles.outline(X(-0.5), Y(-0.5), width * 70, height * 57, '#b8deb95e', 2);
@@ -162,6 +183,16 @@ function createForest(tiles, ctx, pathInk) {
               1.65
             );
           }
+      }
+    }
+    if (heat) {
+      for (const [id, info] of heat.entries) {
+        const [a, b] = center(id);
+        const ratio = heat.max ? info.score / heat.max : 0;
+        const color =
+          ratio > 0.8 ? '#ffdb69' : ratio > 0.55 ? '#86e6a3' : ratio > 0.25 ? '#48cdb6' : '#446778';
+        tiles.rect(a - 32, b - 25, 64, 50, color + (ratio ? '85' : '41'));
+        if (ratio) tiles.rect(a - 29, b + 20, 58 * ratio, 4, color);
       }
     }
     paths.forEach((path, i) => {
@@ -195,15 +226,30 @@ function createForest(tiles, ctx, pathInk) {
       }
     });
     const target = g.plants.get(selected) || g.plants.get(hover);
-    if (target && !preview) {
-      if (!target.type && previewForm)
-        range({ id: target.id, type: previewForm, range: stats(previewForm).range });
-      else range(target);
+    if (spot) {
+      opportunity(hover, heat.t, spot);
+      edge(tiles, hover, '#fff3ba', 4);
+    } else if (target && !draft.mode && !preview) {
+      if (!target.type && previewForm) {
+        const t = Object.assign({ type: previewForm }, stats(previewForm));
+        opportunity(target.id, t, g.planner.preview(target.id, t));
+      } else range(target);
     }
     for (const t of g.plants.values()) {
-      for (const n of surrounding[t.id]) if (n > t.id && g.plants.has(n)) hedge(t, g.plants.get(n));
+      for (const n of surrounding[t.id]) if (n > t.id && g.plants.has(n)) hedge(t, g.plants.get(n), g);
     }
     for (const t of g.plants.values()) tower(t, selected);
+    if (planning) {
+      for (const id of draft.cells) {
+        const [a, b] = center(id);
+        edge(tiles, id, draft.paths ? '#78eaff' : '#ff9878', 2);
+        tiles.opacity(0.5);
+        tiles.sprite(0, a, b - 6, 55);
+        tiles.opacity(1);
+      }
+      if (draft.mode === 'draw' && g.previews.has(hover))
+        edge(tiles, hover, draft.cells.has(hover) ? '#ffac85' : '#c1faff', 4);
+    }
     if (placement) {
       const [a, b] = center(hover);
       if (preview) {
@@ -237,7 +283,7 @@ function createForest(tiles, ctx, pathInk) {
       bite: 0.34,
       focus: 0.29,
       beam: 0.26,
-      shell: 0.65,
+      shell: value,
       blast: 0.35,
       venom: 0.3,
       frost: 0.42,
@@ -399,6 +445,12 @@ function createForest(tiles, ctx, pathInk) {
       ctx.oval(u, v + 9, s * 0.4, 9, '#0b0706a0');
       ctx.glow(u, v, s * 0.6, e.slow ? '#45bcff9f' : e.poisonTime ? '#bcff3caa' : '#ae290957');
       ctx.sprite(e.sprite, u, v - 6, s, e.facing === -1);
+      if (e.resting || e.sprinting || e.transformed) {
+        const color = e.resting ? '#fff1ac' : '#ff9258';
+        ctx.ring(u, v + 5, s * 0.46, s * 0.24, color, 3, true);
+        const phase = e.resting ? 'Rest' : e.sprinting ? 'Sprint' : e.key === 'b' ? 'Unarmored' : 'Brood';
+        ctx.text(u, v + s * 0.44, phase, 16, color, 'center', true);
+      }
       if (e.role) {
         const color = e.role === 'Seeds' ? colors[5] : e.role === 'Nectar' ? colors[8] : colors[6];
         ctx.ring(u, v + 5, s * 0.51, s * 0.29, color, 2.5, false);

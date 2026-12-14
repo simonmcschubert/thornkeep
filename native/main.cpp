@@ -188,7 +188,7 @@ class Game : public QWidget {
     QJSValue call(QString name, QJSValueList args = {}) { return checked(ui.property(name).call(args)); }
     void pointer(QMouseEvent *event, bool click) {
         const auto pos = transform.inverted().map(event->position());
-        const auto over = call("pointer", {pos.x(), pos.y(), click}).toBool();
+        const auto over = call("pointer", {pos.x(), pos.y(), click, event->buttons().testFlag(Qt::LeftButton)}).toBool();
         setCursor(over ? Qt::PointingHandCursor : Qt::ArrowCursor);
         update();
     }
@@ -211,7 +211,7 @@ public:
         global.setProperty("trail", engine.newQObject(&trail));
         global.setProperty("screen", engine.newQObject(&screen));
         QString program;
-        for (auto file : {":/campaign.js", ":/garden.js", ":/game.js", ":/custom.js",
+        for (auto file : {":/campaign.js", ":/garden.js", ":/planning.js", ":/game.js", ":/custom.js",
                           ":/controls.js", ":/forest.js", ":/desktop.js"})
             program += QString::fromUtf8(readFile(file)) + "\n";
         ui = checked(engine.evaluate(program, "Thornkeep"));

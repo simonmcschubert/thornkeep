@@ -12,6 +12,8 @@
     describe,
     upgradeLabel,
     upgradeChange,
+    branches,
+    branchInfo,
     step,
     cell,
     difficulties,
@@ -171,7 +173,8 @@
     else if (home && run) {
       home = false;
       targets = [];
-    } else if (!home && controls.tower) {
+    } else if (!home && run?.planner.mode) tool('');
+    else if (!home && controls.tower) {
       controls.back();
       dirty = true;
     } else if (!home && openMenu) menu();
@@ -233,6 +236,12 @@
     forest.effect('grow', { x: x(id), y: y(id) });
     tone(440 + run.plants.get(id).level * 66);
     dirty = true;
+  }
+  function tool(mode) {
+    controls.select(-1);
+    clearHover();
+    notice = '';
+    run.planner.open(mode);
   }
   function undo() {
     if (run.undo()) {
@@ -318,7 +327,7 @@
     if (k === 'a') run.toggleAutoStart();
     if (k === 'v' && run.phase === 'plan' && run.garden) show('garden');
   }
-  function pointer(px, py, click) {
+  function pointer(px, py, click, held = false) {
     mouseX = px;
     mouseY = py;
     const hit = targets
@@ -345,6 +354,14 @@
       return !!hit.action;
     }
     if (panel || home) return false;
+    if (run.planner.mode) {
+      if (run.planner.mode === 'draw' && (click || held)) {
+        const error = run.planner.draw(at, click);
+        if (error) notify(error);
+        dirty = true;
+      }
+      return run.previews.has(at);
+    }
     if (click) {
       const dismiss = controls.locked && controls.selected === at;
       controls.place(at, true);
@@ -366,10 +383,73 @@
       2
     );
   }
+  function planTools() {
+    const p = run.planner,
+      drawing = p.mode === 'draw';
+    area(116, 10, 1440, 68, null);
+    box(116, 10, 1440, 68, '#0b211df7', '#b69a62', 12);
+    button(125, 19, 170, 50, 'Blueprint  P', () => tool('draw'), drawing ? 'active' : 'normal');
+    button(303, 19, 158, 50, 'Heatmap  H', () => tool('heat'), drawing ? 'normal' : 'active');
+    if (drawing) {
+      text(484, 31, p.cells.size + ' planned  ·  ' + p.cost + ' gold', 20, gold, 'left', true);
+      text(484, 57, p.summary, 18, p.paths ? pale : red);
+      button(
+        1030,
+        19,
+        150,
+        50,
+        'Clear',
+        p.cells.size
+          ? () => {
+              p.clear();
+              dirty = true;
+            }
+          : null
+      );
+      button(
+        1200,
+        19,
+        200,
+        50,
+        'Build ' + p.count + ' · ' + p.count * towers[0].cost + 'g',
+        p.count
+          ? () => {
+              p.build();
+              dirty = true;
+              tone(440);
+            }
+          : null,
+        'primary'
+      );
+    } else {
+      button(495, 19, 65, 50, '←', () => p.cycle(-1));
+      screen.sprite(towers[p.type].sprite, 603, 44, 56);
+      text(642, 44, towers[p.type].name, 23, cream, 'left', true);
+      button(787, 19, 65, 50, '→', () => p.cycle(1));
+      text(887, 32, 'Low', 17, pale);
+      ['#446778', '#48cdb6', '#86e6a3', '#ffdb69'].forEach((color, i) =>
+        screen.rect(934 + 44 * i, 25, 41, 13, color)
+      );
+      text(1122, 32, 'High', 17, gold);
+      text(
+        887,
+        56,
+        p.cells.size ? 'Includes planned Buds  ·  Level 1' : 'Current layout  ·  Level 1',
+        17,
+        pale
+      );
+    }
+    button(1410, 19, 136, 50, 'Done  Esc', () => tool(''), 'primary');
+  }
   function hud() {
     const planning = run.phase === 'plan',
       fighting = run.phase === 'fight';
-    if (!controls.tower && (planning || run.active) && !run.plants.has(hover)) {
+    if (run.planner.mode) planTools();
+    else if (!controls.tower && (planning || run.active) && !run.plants.has(hover)) {
+      if (planning) {
+        button(270, 15, 174, 54, 'Blueprint  P', () => tool('draw'));
+        button(1228, 15, 174, 54, 'Heatmap  H', () => tool('heat'));
+      }
       box(454, 12, 764, 60, '#0b211df7', '#90794d');
       screen.sprite(0, 490, 42, 52);
       text(526, 42, 'Bud · ' + towers[0].cost + ' gold', 21, gold, 'left', true);
@@ -490,7 +570,11 @@
     if (preview) {
       const info = graft ? Garden.traits[preview] : towers[preview].info;
       wrap(970, 54, 590, info, 16, pale);
-      if (!graft) wrap(970, 98, 590, describe(stats(preview)).join('  ·  '), 16, cream);
+      if (!graft) {
+        const plant = Object.assign({ type: preview }, stats(preview));
+        text(970, 103, describe(plant).join(' · '), 16, cream, 'left', false, 590);
+        text(970, 130, run.planner.preview(t.id, plant).label, 17, gold, 'left', false, 590);
+      }
       text(1438, 32, controls.previewHint, 16, gold, 'right');
     } else {
       text(970, 79, 'Press a form key to preview ' + (graft ? 'its trait.' : 'its reach.'), 20);
@@ -499,6 +583,22 @@
   }
   function inspector(t) {
     if (controls.view === 'choices') return choices(t);
+    if (controls.view === 'branch') {
+      const cost = run.price(t.id, t.type);
+      area(28, 8, 1616, 136, null);
+      box(28, 8, 1616, 136, '#0b211df7', '#b69a62', 12);
+      caption(48, 37, towers[t.type].name + ' · Level 2');
+      text(48, 67, cost + ' gold · Permanent', 18, pale);
+      button(48, 91, 178, 39, 'Back', () => controls.back());
+      branches[t.type].forEach(([name, info], i) => {
+        const a = 261 + i * 687;
+        const over = button(a, 18, 676, 114, '', cost <= run.gold ? () => controls.buy(t.type, i + 1) : null);
+        text(a + 18, 41, (i ? 'B' : 'A') + '   ' + name, 22, over ? cream : gold, 'left', true);
+        text(a + 18, 74, info, 18, cream, 'left', false, 635);
+        text(a + 18, 106, describe(stats(t.type, 1, i + 1)).join(' · '), 16, pale, 'left', false, 640);
+      });
+      return;
+    }
     const kind = towers[t.type];
     const sell = run.phase === 'plan' && run.selling;
     const graft = run.garden?.partners(t).length;
@@ -513,7 +613,7 @@
     text(431, 44, controls.locked ? 'Pinned' : 'E  Pin', 17, pale, 'center');
     screen.rect(479, 23, 1.5, 42, edge);
     if (next) {
-      caption(500, 30, upgradeLabel(t));
+      caption(500, 30, !t.level ? 'Level 2 · Choose path' : upgradeLabel(t));
       text(500, 55, upgradeChange(t), 19, cream, 'left', true, 263);
     } else text(500, 44, t.type ? 'Fully grown' : 'Pick a permanent form', 20, gold);
     if (!t.type || next)
@@ -544,14 +644,15 @@
     if (!details) return;
     box(16, 85, 1640, 68, '#07130ff5', edge);
     const bonus = run.haste(t);
-    caption(32, 99, t.graft ? 'Grafted with ' + towers[t.graft].name : kind.name);
-    wrap(32, 111, 616, t.graft ? Garden.traits[t.graft] : kind.info, 16);
+    const [branch, info] = branchInfo(t);
+    caption(32, 99, branch + (t.graft ? ' · Grafted with ' + towers[t.graft].name : ''));
+    wrap(32, 111, 616, info + (t.graft ? ' ' + Garden.traits[t.graft] : ''), 16);
     function column(a, name, plant) {
       caption(a, 99, name);
       describe(plant).forEach((line, i) => text(a, 120 + i * 21, line, 17, i ? gold : cream));
     }
     column(670, bonus ? 'Current   ·   Attack speed +' + percent(bonus) : 'Current', t);
-    if (next) column(1165, upgradeLabel(t), stats(t.type, t.level + 1));
+    if (next) column(1165, upgradeLabel(t) + (!t.level ? ' · A' : ''), stats(t.type, t.level + 1, t.branch));
   }
   function menuItems() {
     const items = [
@@ -928,6 +1029,7 @@
           17,
           pale
         );
+        if (p.phase) text(l + 290, b + 23, p.phase, 16, gold, 'left', false, 245);
         let right = r;
         for (const [id, n] of Object.entries(p.resist)) {
           if (!run.forms.includes(+id)) continue;
@@ -940,7 +1042,7 @@
       const entries = [
         [
           'Shape the lane',
-          'Point and press E to plant for 10 gold or pin a tower. Plant during combat or pause. Leave a path to the eggs.',
+          'E plants or pins. P draws blueprints. H estimates placement. ← → switch forms. Esc returns to planting.',
         ],
         [
           'Grow your towers',
@@ -948,7 +1050,7 @@
         ],
         [
           'Choose a form',
-          'Use 1234 / QWER / ASDF to preview. Repeat the key or press Enter to confirm. Levels 3 and 5 boost the skill.',
+          'Use 1234 / QWER / ASDF to preview. Repeat the key or press Enter to confirm. Choose path A or B at level 2.',
         ],
         [
           'Protect the nest',
@@ -1096,12 +1198,23 @@
   }
   function tooltip() {
     let message = until > time ? notice : '';
+    const planner = run.planner;
     const door = run.map.entrances.indexOf(hover);
-    if (door >= 0)
+    if (planner.mode === 'draw') {
+      message =
+        message || 'Drag or E to draw or erase  ·  B builds in order  ·  Done lets you plant individual Buds';
+    } else if (planner.mode === 'heat') {
+      const info = planner.heatmap().entries.get(hover);
+      message = !planner.paths
+        ? planner.summary
+        : info
+          ? 'Estimate  ·  ' + info.label
+          : 'Hover a square to preview its new route and reach  ·  Arrows switch forms';
+    } else if (door >= 0)
       message =
         'Entrance ' + String.fromCharCode(65 + door) + '   ·   ' + (run.paths[door].length - 1) + ' steps';
-    if (hover === run.map.gate) message = 'Nest   ·   ' + run.healthLabel + ' health';
-    if (!controls.tower && (run.phase === 'plan' || run.active) && run.previews.has(hover)) {
+    else if (hover === run.map.gate) message = 'Nest   ·   ' + run.healthLabel + ' health';
+    else if (!controls.tower && (run.phase === 'plan' || run.active) && run.previews.has(hover)) {
       const paths = run.previews.get(hover);
       if (hoverError) message = hoverError;
       else if (paths !== run.paths)
@@ -1120,7 +1233,7 @@
           .join('     ');
     }
     const t = run.plants.get(hover);
-    if (t && !controls.tower) {
+    if (!planner.mode && t && !controls.tower) {
       const cost = run.price(t.id, t.type);
       const action = !t.type
         ? 'R   Choose form'
@@ -1130,6 +1243,7 @@
       message =
         towers[t.type].name +
         (t.type ? '   ·   Level ' + (t.level + 1) : '') +
+        (t.branch ? ' · ' + branchInfo(t)[0] : '') +
         '     ' +
         describe(t).join(' · ') +
         '     E   Pin       ' +
@@ -1137,7 +1251,7 @@
     }
     if (message) {
       const w = Math.min(1300, message.length * 11 + 60);
-      const cy = t && !controls.tower ? 42 : 125;
+      const cy = t && !controls.tower && !planner.mode ? 42 : 125;
       box((1672 - w) / 2, cy - 22, w, 44, '#07130ff5', edge);
       text(836, cy, message, 18, cream, 'center', false, w - 24);
     }
