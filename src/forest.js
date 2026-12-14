@@ -118,6 +118,7 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
     ];
   }
   const effects = [];
+  const habitat = createHabitat(tiles, ctx, X, Y);
   const motes = Array.from({ length: 22 }, (_, i) => ({
     x: (i * 733 + 109) % W,
     y: (i * 397 + 182) % H,
@@ -187,7 +188,15 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
       p.save();
       p.translate(midX, midY);
       p.rotate((a === u ? Math.PI / 2 : 0) + wave * 0.1 + (id % 3 ? 0 : Math.PI));
-      p.terrain(landscape.path[side > 0 ? 0 : 1], 0, 0, (a === u ? 84 : 96) + wave * 7, 61 + side * 8);
+      const variant = side > 0 ? 0 : 1;
+      const w = (a === u ? 84 : 96) + wave * 7, h = 61 + side * 8;
+      p.terrain(landscape.path[variant], 0, 0, w, h);
+      // Keep the lane legible against a changing floor, even in Moonveil.
+      const strength = habitat.cover(x(id), y(id));
+      if (strength) {
+        p.opacity(opacity * strength * 0.83);
+        p.terrain(landscapes[0].path[variant], 0, 0, w, h);
+      }
       p.restore();
       if (id % 3) {
         const offset = side > 0 ? 21 : -21;
@@ -315,7 +324,12 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
       if (!pending.delete(id)) continue;
       const [a, b] = center(id);
       const left = pending.has(id - 1);
-      if (pending.delete(left ? id - 1 : id + 1)) {
+      const next = left ? id - 1 : id + 1;
+      const cover = habitat.cover(x(id), y(id));
+      tiles.save();
+      const depth = pending.has(next) ? Math.min(cover, habitat.cover(x(next), y(next))) : cover;
+      tiles.opacity(1 - depth);
+      if (pending.delete(next)) {
         const mid = a + (left ? -35 : 35);
         tiles.stamp(shadow, mid + 8, b + 18, 174, 118, false);
         if (water) tiles.terrain(landscape.water[variant], mid, b - 3, 167, 80);
@@ -329,6 +343,7 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
         tiles.sprite(kind, a, water ? b - 2 : b + 25 - size * 0.42, size, id % 5 === 0);
         if (kind === 43) tiles.glow(a, b - 13, 46, '#93ecff5c');
       }
+      tiles.restore();
     }
   }
 
@@ -345,6 +360,8 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
   let cascadeTop = 241;
   function paint(g, hover, selected, previewForm = 0) {
     tiles.clear();
+    if (habitat.changed(g)) lastPaths = null;
+    habitat.ground(g);
     const planning = g.phase === 'plan';
     // With tower details open, clicking an empty square only dismisses the card.
     if (selected !== -1 && g.previews.has(hover)) hover = -1;
@@ -399,6 +416,20 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
       });
     obstacles(g.map.water, true);
     obstacles(g.map.stone, false);
+    if (g.garden?.spirits) {
+      for (const id of g.map.water) habitat.detail(0, x(id), y(id), X(x(id)), Y(y(id)), 82);
+      for (const id of g.map.stone) habitat.detail(1, x(id), y(id), X(x(id)), Y(y(id)) - 6, 74);
+      for (const path of paths) {
+        for (let i = 2; i < path.length - 2; i++) {
+          const id = path[i];
+          if (id % 3 === 0) continue;
+          const side = id % 2 ? 24 : -24;
+          const vertical = x(id) === x(path[i + 1]);
+          habitat.detail(2, x(id), y(id), X(x(id)) + (vertical ? side : 0),
+            Y(y(id)) + (vertical ? 0 : side), 20 + id % 10, id % 2 === 0);
+        }
+      }
+    }
     const [u, v] = center(g.map.gate);
     // On maps with an eastern nest or burrow, spray starts below the roots.
     cascadeTop = u > X(width) && v < 390 ? Math.max(241, v + 68) : 241;
@@ -696,6 +727,7 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
       air.stamp(mist, cascade - 2 + breeze * 6, 310, 93, 30 + breeze * 5, false);
     }
     for (const id of g.map.water) {
+      if (g.garden?.spirits?.owner({ x: x(id), y: y(id) })?.kind === 0) continue;
       const a = X(x(id)),
         b = Y(y(id)) + 2;
       const t = (id * 0.37 + now * 0.54) % 1;
@@ -796,7 +828,6 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
     frightened: '←', volatile: '!', charged: 67, soulbound: '∞', burning: 65,
     haunted: 68, cursed: 62, bleeding: 66, marked: '+',
   };
-  const apparition = createApparition(ctx, X, Y, center, { glint, firefly, spore, spark, mist });
   function gardenFrame(g) {
     const garden = g.garden;
     for (const ring of garden.rings) {
@@ -834,7 +865,7 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
       ctx.rect(a - 18, b + 24, 36 * (1 - t.cd / t.digest), 4, colors[11]);
     }
     if (g.garden) gardenFrame(g);
-    apparition(g, dt, fraction);
+    habitat.inhabitants(g);
     for (const s of g.shells) {
       if (s.mirror) continue;
       ctx.oval(X(s.x), Y(s.y), s.blast * 70, s.blast * 57, '#ff73301e');
@@ -976,6 +1007,7 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
   }
   return {
     paint,
+    needsPaint: habitat.changed,
     frame,
     ambience,
     pick,

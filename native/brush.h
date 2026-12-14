@@ -293,6 +293,21 @@ public:
         if (flip)
             p->restore();
     }
+    Q_INVOKABLE void spread(int kind, const QByteArray &coverage, int cols, int rows) {
+        static const QImage fields = QImage(":/territories.webp").convertToFormat(QImage::Format_RGB32);
+        if (coverage.size() != cols * rows)
+            return;
+        const QImage mask(reinterpret_cast<const uchar *>(coverage.constData()), cols, rows, cols, QImage::Format_Alpha8);
+        const int w = fields.width() / 2, h = fields.height() / 2;
+        static QImage patch(w, h, QImage::Format_ARGB32_Premultiplied);
+        QPainter paint(&patch);
+        paint.drawImage(0, 0, fields, (kind % 2) * w, (kind / 2) * h, w, h);
+        paint.setRenderHint(QPainter::SmoothPixmapTransform);
+        paint.setCompositionMode(QPainter::CompositionMode_DestinationIn);
+        paint.drawImage(patch.rect(), mask);
+        paint.end();
+        p->drawImage(0, 0, patch);
+    }
     Q_INVOKABLE void apparition(int frame, double x, double y, double size, double angle, double projection,
                                 bool flip = false) {
         static const QImage sheet = QImage(":/apparitions.webp").convertToFormat(QImage::Format_ARGB32_Premultiplied);
@@ -309,6 +324,7 @@ public:
         // Keep sprite indices in sync with spriteFrame in src/canvas.js.
         if (id >= 16 && id < 36)
             return stamp((id - 16) * 16, x, y, size, size, flip);
+        static const QImage habitats = QImage(":/habitats.webp").convertToFormat(QImage::Format_ARGB32_Premultiplied);
         static const QImage ruins = QImage(":/relics.webp").convertToFormat(QImage::Format_ARGB32_Premultiplied);
         static const QImage magic = QImage(":/magic.webp").convertToFormat(QImage::Format_ARGB32_Premultiplied);
         static const QImage bosses(":/boss-levels.webp");
@@ -318,7 +334,8 @@ public:
             const QImage &image;
             int first, cols, rows;
         };
-        const auto [sheet, first, cols, rows] = id >= 100 ? Sheet{magic, 100, 4, 7}
+        const auto [sheet, first, cols, rows] = id >= 128 ? Sheet{habitats, 128, 4, 3}
+                                            : id >= 100 ? Sheet{magic, 100, 4, 7}
                                             : id >= 72 ? Sheet{ruins, 72, 4, 7}
                                             : id >= 60 ? Sheet{mutations, 60, 3, 3}
                                             : id >= 56 ? Sheet{spirits, 56, 2, 2}

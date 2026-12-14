@@ -214,68 +214,88 @@ test('reflected pollen is weaker and extends timed Garden effects without stacki
 });
 
 function visit(kind) {
-  const g = battle();
+  const d = setup('Living Ecosystem');
+  d.set('entrances', 2);
+  const g = new Run(d.build());
   const visits = g.garden.spirits;
-  visits.kind = kind;
-  visits.at = 0;
-  g.plant(cell(7, 4));
+  visits.deck = [kind];
+  g.start();
   const e = mob(g);
   const far = mob(g, 14);
+  far.door = 1;
+  const decoy = mob(g, 8, 5, 1);
+  decoy.decoy = true;
   visits.tick(g.garden);
-  assert.ok(visits.visitor.warning);
-  g.elapsed = visits.visitor.starts;
-  return { g, visits, e, far, fx: g.garden.fx };
+  const [spirit] = visits.visitors;
+  assert.ok(spirit.warning);
+  Object.assign(e, { x: spirit.home.x - 1.15, y: spirit.home.y });
+  Object.assign(far, { x: spirit.home.x + 1.15, y: spirit.home.y });
+  Object.assign(decoy, spirit.home);
+  g.elapsed = spirit.starts;
+  return { g, visits, spirit, e, far, decoy, fx: g.garden.fx };
 }
 
-test('Grave Robber takes a local effect, returns it and creates one explosion', () => {
-  const { g, visits, e, far, fx } = visit(0);
-  fx.apply(e, 'marked', { duration: 4, bonus: 0.25 });
+test('Grave Robber gathers on dry ground from both entrances, primes the weakest from each, then steals again', () => {
+  const { g, visits, e, far, decoy, fx } = visit(0);
+  const other = mob(g, e.x, e.y, 120);
+  const remote = mob(g, 17 - e.x, 10 - e.y);
+  fx.apply(remote, 'bleeding', { duration: 2, damage: 1 });
+  fx.apply(other, 'marked', { duration: 4, bonus: 0.25 });
+  fx.apply(far, 'chilled', { duration: 2, slow: 0.4 });
+  fx.apply(far, 'frightened');
+  fx.apply(e, 'soulbound', { duration: 5, fraction: 0.3 });
   visits.tick(g.garden);
-  assert.equal(fx.get(e, 'marked'), undefined);
-  const other = mob(g, 8);
-  g.elapsed += 2;
+  assert.ok(fx.get(remote, 'bleeding'));
+  assert.equal(fx.get(other, 'marked'), undefined);
+  assert.equal(fx.get(far, 'chilled'), undefined);
+  assert.ok(fx.get(far, 'frightened'));
+  assert.ok(fx.get(e, 'soulbound'));
+  g.elapsed += 1;
   visits.tick(g.garden);
-  assert.ok(fx.get(e, 'marked'));
-  assert.ok(fx.get(e, 'volatile'));
+  for (const target of [e, far]) {
+    assert.ok(fx.get(target, 'marked'));
+    assert.ok(fx.get(target, 'chilled'));
+    assert.ok(fx.get(target, 'volatile'));
+  }
+  for (const target of [other, decoy]) assert.equal(fx.get(target, 'volatile'), undefined);
   g.strike(e, 500, 1);
-  assert.ok(other.life < 100);
+  assert.ok(other.life < 120);
   assert.equal(far.life, 100);
+  g.elapsed += 4;
+  visits.tick(g.garden);
+  assert.equal(fx.get(far, 'marked'), undefined);
+  g.elapsed++;
+  visits.tick(g.garden);
+  assert.ok(fx.get(other, 'volatile'));
 });
 
-test('Dream Bat slows but never stops plants, wakes once and avoids the same spot', () => {
-  const { g, visits, e, far } = visit(1);
-  const t = g.plants.get(cell(7, 4));
+test('Dream Bat changes only local towers and each local enemy retreats only once', () => {
+  const { g, visits, e, far, decoy, fx } = visit(1);
+  const t = { x: e.x, y: e.y };
+  const outside = mob(g, 16, 9);
   assert.equal(g.haste(t), 0);
   visits.tick(g.garden);
   assert.equal(g.haste(t), -0.4);
+  assert.equal(g.haste({ ...t, thorns: true }), 0);
+  assert.equal(g.haste(outside), 0);
   g.elapsed += 3;
   visits.tick(g.garden);
+  assert.equal(g.haste(t), 0.4);
+  assert.equal(fx.travel(outside, 1), 1);
+  assert.equal(fx.travel(decoy, 1), 1);
+  for (const target of [e, far]) assert.equal(fx.travel(target, 3), -2);
+  g.elapsed += 4;
+  visits.tick(g.garden);
+  assert.equal(g.haste(t), -0.4);
+  const newcomer = mob(g, e.x, e.y);
+  g.elapsed += 3;
+  visits.tick(g.garden);
+  assert.equal(fx.travel(e, 1), 1);
+  assert.equal(fx.travel(newcomer, 1), -1);
+  assert.equal(fx.travel(outside, 1), -1);
+  g.garden.finish();
   assert.equal(g.haste(t), 0);
-  assert.equal(g.garden.fx.travel(e, 1), -1);
-  assert.equal(g.garden.fx.travel(far, 1), 1);
-  visits.start((n) => 1 % n);
-  visits.at = 0;
-  visits.tick(g.garden);
-  assert.equal(visits.visitor, null);
-  visits.start((n) => 1 % n);
-  visits.at = 0;
-  visits.tick(g.garden);
-  assert.ok(visits.visitor.warning);
-});
-
-test('a visitor waits until a fight is within reach of a plant', () => {
-  const g = battle();
-  const visits = g.garden.spirits;
-  visits.kind = 2;
-  visits.at = 0;
-  g.plant(cell(7, 4));
-  const e = mob(g, 14);
-  visits.tick(g.garden);
-  assert.equal(visits.visitor, null);
-  e.x = 7;
-  visits.tick(g.garden);
-  assert.equal(visits.visitor.x, 7);
-  assert.equal(visits.inside(e), false);
+  assert.equal(g.garden.recap[0].info, '4 retreated');
 });
 
 test('retreat stops at a newly planted square and bleeding can prevent a last-step leak', () => {
@@ -297,43 +317,94 @@ test('retreat stops at a newly planted square and bleeding can prevent a last-st
   assert.equal(g.garden.scores.thorn.kills, 1);
 });
 
-test('Hungry Mushroom poisons after three deaths and Moon Weaver links nearby survivors only', () => {
-  const { g, visits, e, far } = visit(2);
+test('newcomers get a dose and only local kills renew the spores', () => {
+  const { g, visits, e, decoy } = visit(2);
+  assert.equal(e.poisonTime, 0);
   visits.tick(g.garden);
-  for (let i = 0; i < 3; i++) g.strike(mob(g), 150, 1);
+  assert.equal(e.poisonTime, 3);
+  assert.equal(decoy.poisonTime, 0);
+  g.elapsed += 8;
+  const newcomer = mob(g, e.x, e.y, 3);
   visits.tick(g.garden);
-  assert.ok(e.poisonTime > 0);
-  assert.equal(far.poisonTime, 0);
-  const web = visit(3);
-  const linked = mob(web.g);
-  web.visits.tick(web.g.garden);
-  web.g.strike(web.e, 30, 1);
-  assert.deepEqual([web.e.life, linked.life, web.far.life], [70, 91, 100]);
+  assert.equal(newcomer.poisonTime, 3);
+  assert.ok(newcomer.venom * 3 < newcomer.hp);
+  newcomer.poisonTime = 0;
+  for (const x of [e.x, e.x, 17, e.x]) {
+    const target = mob(g, x, e.y);
+    visits.tick(g.garden);
+    assert.equal(newcomer.poisonTime, 0);
+    g.strike(target, 150, 1);
+  }
+  visits.tick(g.garden);
+  assert.equal(newcomer.poisonTime, 3);
 });
 
-test('Blood Sacrifice spreads both a real Frost hit and the Mushroom’s poison beyond the circle', () => {
+test('Moon Weaver links nearby survivors, doubles the echo and relaxes it again', () => {
+  const { g, visits, e, far, decoy, fx, spirit } = visit(3);
+  for (const expected of [91, 73, 64]) {
+    visits.tick(g.garden);
+    g.strike(e, 30, 1);
+    assert.equal(far.life, expected);
+    assert.equal(fx.get(decoy, 'soulbound'), undefined);
+    g.elapsed += 3;
+  }
+  assert.equal(e.life, 10);
+  assert.equal(spirit.record.damage, 36);
+  far.x = 16;
+  visits.tick(g.garden);
+  assert.equal(fx.get(far, 'soulbound'), undefined);
+  g.strike(e, 3, 1);
+  assert.equal(far.life, 64);
+});
+
+test('Blood Sacrifice passes Frost across a border and keeps the Mushroom’s poison local', () => {
   const g = new Run(setup().build());
   g.garden.choices = Garden.cards;
   g.garden.choose('blood');
   const id = cell(7, 4);
   g.plant(id);
   g.upgrade(id, 6);
-  g.start();
   const v = g.garden.spirits;
-  v.at = 0;
-  v.kind = 2;
-  const target = mob(g);
-  const far = mob(g, 14);
+  v.deck = [2];
+  g.start();
+  g.elapsed = v.visitors[0].starts;
   v.tick(g.garden);
-  g.elapsed = v.visitor.starts;
+  g.elapsed += 9;
+  const target = mob(g);
+  v.tick(g.garden);
+  g.elapsed += 1;
+  const far = mob(g, 15);
   v.tick(g.garden);
   for (let i = 0; i < 4; i++) g.strike(mob(g), 120, 1);
-  v.tick(g.garden);
   g.fire(g.plants.get(id), 0);
   assert.ok(target.slowTime && target.poisonTime);
   assert.equal(far.slowTime + far.poisonTime, 0);
   g.strike(target, 100, 1);
   assert.equal(far.slowTime, target.slowTime);
-  assert.equal(far.poisonTime, target.poisonTime);
+  assert.equal(far.poisonTime, 0);
   assert.equal(g.garden.scores.blood.count, 1);
+});
+
+test('mushrooms poison only on reached ground and dormant traces have no magic', () => {
+  const { g, visits, spirit, e, far } = visit(2);
+  Object.assign(e, spirit.home);
+  Object.assign(far, { x: e.x < 9 ? 17 : 0, y: 5 });
+  visits.tick(g.garden);
+  assert.ok(e.poisonTime > 0);
+  assert.equal(far.poisonTime, 0);
+  g.elapsed += 6;
+  visits.tick(g.garden);
+  assert.equal(visits.owner(e), spirit);
+  g.garden.finish();
+  assert.equal(visits.owner(e), undefined);
+  assert.equal(e.poisonTime, 0);
+  assert.equal(visits.traces.length, 1);
+  assert.equal(visits.traces[0].kind, 2);
+  g.elapsed = 0;
+  visits.start(() => 0, g);
+  assert.equal(visits.owner(e), undefined);
+  assert.equal(visits.traces.length, 1);
+  g.elapsed = 7;
+  visits.tick(g.garden);
+  assert.equal(visits.traces.length, 0);
 });

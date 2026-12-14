@@ -384,7 +384,7 @@ const Thornkeep = ((data, Garden, Planning, Reports, Effects, modes) => {
       for (const t of this.flowers) if (distance(t, e) <= t.range) return t;
     }
     haste(t) {
-      return !t.thorns && this.active && this.garden?.spirits?.slows(t) ? -0.4 : 0;
+      return t.thorns ? 0 : this.garden?.spirits?.haste(t) || 0;
     }
     strike(e, amount, type, record, bloom = null, poison = null) {
       if (e.life <= 0) return;
@@ -665,6 +665,8 @@ const Thornkeep = ((data, Garden, Planning, Reports, Effects, modes) => {
         p = e.walked - i;
       e.x = x(a) + (x(b) - x(a)) * p;
       e.y = y(a) + (y(b) - y(a)) * p;
+      // Leave old magic before thorns or a movement effect can trigger a kill.
+      if (this.garden?.spirits) this.garden.fx.enter(e, this.garden.spirits.owner(e));
       // Crossing the boundary triggers thorns once, even on a diagonal tile
       // or in reverse. A pause, a stop or a reroute in place never retriggers.
       if (from !== to && this.thorns.size) {

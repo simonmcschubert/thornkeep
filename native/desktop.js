@@ -1462,7 +1462,7 @@
     if (focused && !panel && run.advanceCountdown(dt)) advance();
     else simulate(motion);
     const error = !controls.tower ? run.placement(hover)?.error : undefined;
-    if (dirty || error !== hoverError) {
+    if (dirty || error !== hoverError || forest.needsPaint(run)) {
       hoverError = error;
       forest.paint(run, hover, controls.selected, controls.preview);
       dirty = false;

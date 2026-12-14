@@ -47,6 +47,21 @@ const Effects = (() => {
       this.trails = new Map();
     }
 
+    // Clear just the departing spirit’s spell. A tower can replace a dose,
+    // and a retreat caused by a mutation must still finish across a border.
+    enter(e, spirit) {
+      if (e.spirit === spirit) return;
+      if (e.spirit) {
+        const { record } = e.spirit;
+        if (e.poisonRecord === record) e.poisonTime = e.venom = 0;
+        const effects = this.active.get(e);
+        if (effects) {
+          for (const [id, effect] of effects) if (effect.record === record) effects.delete(id);
+        }
+      }
+      e.spirit = spirit;
+    }
+
     // Read the same chill and poison that Run.move already ticks for Frost and Venom.
     get(e, id) {
       if (id === 'chilled' && e.slowTime > 0)
@@ -188,6 +203,7 @@ const Effects = (() => {
       for (const { id } of list) {
         if (skipHaunted && id === 'haunted') continue;
         const remaining = this.get(e, id);
+        if (remaining && e.spirit && remaining.record === e.spirit.record && other.spirit !== e.spirit) continue;
         if (remaining && this.apply(other, id, remaining)) copied = true;
       }
       return copied;
@@ -195,6 +211,8 @@ const Effects = (() => {
 
     steal(e, bag) {
       for (const { id } of list) {
+        // Never interrupt a retreat, disarm a blast or unravel the Weaver's web.
+        if (id === 'frightened' || id === 'volatile' || id === 'soulbound') continue;
         const effect = this.get(e, id);
         if (!effect) continue;
         bag.set(id, effect);
@@ -215,7 +233,8 @@ const Effects = (() => {
       if (blast) this.run.emit?.('blast', e, null, blast.radius);
       if (blast)
         for (const other of this.run.enemies)
-          if (other !== e && !other.decoy && other.life > 0 && distance(e, other) <= blast.radius)
+          if (other !== e && !other.decoy && other.life > 0 && distance(e, other) <= blast.radius &&
+              (!e.spirit || blast.record !== e.spirit.record || other.spirit === e.spirit))
             this.run.strike(other, blast.damage, 0, blast.record);
     }
   }

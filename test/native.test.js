@@ -855,11 +855,11 @@ test('Wild Garden starts with cards, preserves planning controls and reports the
   press('Auto off');
   key(' ');
   paint(2.5);
-  label('Hungry Mushroom');
+  assert.equal(visible('Grave Robber'), false);
   key('v');
   label('Your garden');
   label('Briar Teeth');
-  label('Grave Robber');
+  label('Grave Robber ·');
   key('escape');
   label('Resume');
   key(' ');
@@ -1144,7 +1144,7 @@ test('campaign pages preview locked bosses, preserve all six old clears and reje
   label('Choose three mutations');
   press('Living Map');
   label('0 / 30 cleared');
-  label('A spirit may visit');
+  label('Magic spreads from a spirit’s home');
   press('Basic');
   label('6 / 30 cleared');
   press('07');
