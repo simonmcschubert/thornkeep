@@ -27,6 +27,8 @@
     <file alias="spirits.js">../src/spirits.js</file>
     <file alias="mutations.webp">../assets/mutations.webp</file>
     <file alias="spirits.webp">../assets/spirits.webp</file>
+    <file alias="territories.webp">../tools/art/territories.webp</file>
+    <file alias="habitats.webp">../assets/habitats.webp</file>
     <file alias="apparitions.webp">../assets/apparitions.webp</file>
     <file alias="garden.js">../src/garden.js</file>
     <file alias="campaign-modes.js">../src/campaign-modes.js</file>

@@ -35,7 +35,7 @@ Choose **Campaign** and pick one of three modes. All three share the same 30 map
 
 - **Basic** uses the original campaign rules.
 - **Mutation** lets you choose a card before waves 1, 4 and 7. Before waves 12 and 17, keep all three or swap one.
-- **Living Map** brings forest spirits to the battlefield. Watch for a dashed circle before a spirit acts.
+- **Living Map** grows enchanted terrain around a forest spirit. Every fifth wave, two spirits compete for ground.
 
 Press **V** to inspect your mutations or read about the spirits. Replaying a map with the same choices and defenses repeats the draws and visits. See [Garden modes](#garden-modes) for the effects.
 
@@ -88,12 +88,14 @@ Open **Custom Game → Garden**. Each preset supports **Mutations** or **Living 
 - With **Fairy Rings**, build towers on all four sides of an empty tile to remove nearby enemies’ resistances. **Scorched Earth** leaves burning trails at bends. **Thunderstorm** charges pairs of enemies.
 - **Last Wishes** makes every third enemy take 25% more damage for 12 seconds. If it dies during that time, its effects pass to the nearest enemy. **Blood Sacrifice** spreads the effects of every fifth enemy killed to all other enemies.
 
-**Living Ecosystem** brings at most one forest spirit to a fight. A dashed circle shows where it will act. After 1.5 game seconds the circle turns solid for three seconds. Spirits leave the maze intact and give recent locations a break.
+**Living Ecosystem** uses the same spirits as Living Map. Look for a small creature beside the path, among the rocks and ponds or on the bank. Its magic spreads outward as the ground changes. Spells start after 1.5 game seconds and work only on the ground the spirit has reached. The paths, obstacles and building spots stay in place.
 
-- **Grave Robber** steals effects and gives them to the nearby enemy with the least health. That enemy explodes if killed within five seconds.
-- **Dream Bat** makes nearby towers attack 40% slower, then sends enemies back when it wakes.
-- **Hungry Mushroom** releases poison when three nearby enemies die.
-- **Moon Weaver** links nearby enemies. When a linked enemy takes damage, the nearest linked enemy also takes 30% of that damage.
+All four spirits lead a wave before the order shuffles again. Every fifth wave, a second spirit arrives four seconds into the fight. The first to reach each spot keeps it. Crossing into another territory ends the previous spirit’s spell. At wave end, all magic stops. Traces of the changed landscape linger while you build and fade during the next six game seconds.
+
+- **Grave Robber** dries up ponds and uncovers tombs. It steals effects on dry ground every five seconds. A second later, the weakest enemy there from each entrance gets the stolen effects. Kill a marked enemy within four seconds on dry ground to damage nearby enemies in that territory.
+- **Dream Bat** brings moonlight. Towers there fire 40% slower for three seconds, then 40% faster for four. At dawn, enemies there retreat up to two tiles, once per enemy.
+- **Hungry Mushroom** grows moss and fungi. Enemies on fungal ground take poison for up to three seconds. Every three kills there release fresh spores.
+- **Moon Weaver** grows silvery grass and spins silk across ruins. Each hit on woven ground echoes to the nearest other enemy there. Echoes alternate between 30% and 60% damage every three seconds.
 
 Watch the dock icons light up when a mutation triggers. Press **V** to pause and inspect the rules. Between waves the recap shows what each card and spirit did or why it stayed quiet.
 
@@ -238,7 +240,7 @@ Run `node --test` from the repository root with Node.js 22 for gameplay, interfa
 - [Clearings](src/clearings.js) lists the shared layouts, wave orders and boss families in save order. [Campaign](src/campaign.js) builds the maps and waves and defines tower stats.
 - [Campaign modes](src/campaign-modes.js) maps stable mode IDs to Garden rules and creates fresh settings for each run. Both clients share its selection and progress logic. Keep IDs stable across rule changes so scores and restarts stay with the right mode.
 - [Planning](src/planning.js) tracks blueprints and scores placement previews for both clients.
-- [Garden](src/garden.js) handles mutation offers, interactions and recaps. [Spirits](src/spirits.js) schedules visits. Both use the same [combat effects](src/effects.js) as towers.
+- [Garden](src/garden.js) handles mutation offers, interactions and recaps. [Spirits](src/spirits.js) schedules visits and tracks the spread of each territory. Both use the same [combat effects](src/effects.js) as towers.
 - [Custom Game](src/custom.js) defines the presets, random maps and custom wave schedules.
 - [Simulation](src/game.js) steps at 30 ticks per game second. Reverse flood fill supplies routes for planning and combat. Building during a wave reroutes affected enemies from their current positions.
 - [Statistics](src/statistics.js) records each placement’s contribution and prepares the same comparisons for both clients.

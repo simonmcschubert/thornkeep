@@ -404,9 +404,9 @@ Use case: background-extraction. Request: extract the SIX existing game sprites 
 
 ## Forest spirits (spirits.webp and apparitions.webp)
 
-The built-in ImageGen tool painted the [four spirits](../tools/art/spirits-source.webp) and their [magic circles](../tools/art/wreaths-source.webp) on two 1254 × 1254 transparent sheets. The [campaign packer](../tools/campaign-art.cjs) makes the 256 × 256 sheet for the menus.
+The built-in ImageGen tool painted the [four spirits](../tools/art/spirits-source.webp). The [campaign packer](../tools/campaign-art.cjs) makes their 256 × 256 sheet for the menus.
 
-Run `node tools/spirits.cjs` with `@napi-rs/canvas` installed to rebuild the 768 × 768 [animation sheet](apparitions.webp). Each column belongs to one spirit. The rows contain the body, two moving parts and the wreath. The [renderer](../src/apparitions.js) rotates each part around its painted joint and projects the wreath onto the ground. Keep the cut lines in the packer and the pivots in the renderer aligned if a painting changes.
+Run `node tools/spirits.cjs` with `@napi-rs/canvas` installed to rebuild the 320 × 240 [animation sheet](apparitions.webp) and the [portable landscapes](territories.webp). Each column of the animation sheet belongs to one spirit. The rows contain the body and two moving parts. Keep the packer’s cut lines aligned with the pivots in the [renderer](../src/apparitions.js).
 
 <details>
 <summary>Creature prompt</summary>
@@ -422,16 +422,22 @@ Precise square layout: center the four full silhouettes at 25% 25%, 75% 25%, 25%
 
 </details>
 
+### Living terrain
+
+The [native landscapes](../tools/art/territories.webp) are four 1672 × 941 fields with no built-in route. Read across each row in spirit order, Grave Robber and Dream Bat above Hungry Mushroom and Moon Weaver. The portable copy uses 576 × 324 fields to fit the browser update cache. The [habitats](habitats.webp) have one 96 × 96 column per spirit and three rows for ponds, ruins and verge plants. Each image appears only where the corresponding territory has spread. The board keeps its original paths and blocked plots.
+
+The built-in ImageGen tool cleared the roads and obstacles from four Glasswater concept paintings. Each used the same edit prompt, changing only the ground description. For Dream Bat, Hungry Mushroom and Moon Weaver, substitute “moonlit blue grassy meadow and the shadows of the trees”, “thick soft emerald moss with a few ochre root fans near the outer edges” and “gentle long brushstrokes of silvery sea-green grass like plaited silk” respectively.
+
 <details>
-<summary>Magic circle prompt</summary>
+<summary>Landscape and habitat prompts</summary>
 
 ```text
-A square game VFX texture atlas with exactly FOUR SEPARATE circular elemental magic wreaths, one in each quadrant of a precise 2 by 2 grid. True transparent background and fully transparent holes in the middle. These are isolated additive-looking special effects, hand painted in a rich, high-end painterly fantasy game style, fine luminous specks, vivid saturated colours with thin near-white hot cores and a sweeping sense of motion. Directly facing the camera, all four perfectly round, same diameter, each with a large circular VOID of completely empty transparent space in the middle that occupies about 76% of its diameter. Art is confined to the outer edge only. Fine, elegant, airy, asymmetrical, implied circular motion, with gaps and irregularities, no solid outlines. Full separate circles with clear margins on all sides.
-TOP LEFT: Three beautiful streaming tendrils of turquoise and deep sea green spectral foxfire with thin curls of amber light twisting in the same direction around a circle, like a swift whirlpool.
-TOP RIGHT: A celestial wreath of luminous magenta and violet stardust sweeping around a thin arc of gold, three small four-pointed white stars and a delicate golden crescent moon in the rim, dreamy magical Milky Way.
-BOTTOM LEFT: Wreath made from a spiraling trail of bright golden orange and chartreuse bioluminescent fungal spores and curling translucent acid-green mist with a few bright ember flecks.
-BOTTOM RIGHT: A glistening icy cyan and silver circle of woven moonlit spider silk, scalloped luminous lace along the rim, bright cut diamond-like dew drops at the intersections. A completely empty center.
-Only effects, NO people, creatures, scenery, background, bases, symbols, runes, UI, text, watermarks, black borders or bells. Each wreath is centered precisely in its own quarter with 8% margin inside its cell. Leave completely empty transparent gutters.
+Edit target: the supplied full landscape painting for our original game. Produce the clean empty environmental background layer in exactly the same composition, wide 16:9 full-bleed image. This is a PRECISE OBJECT REMOVAL job. Remove every last trace of the zigzagging cobblestone path through the field including both ends, all of the little ponds, all stone circles and the gold pad in the lower left, the small arches, crystals, rocks and all obstacles in the field. Fill them seamlessly with a continuous uninterrupted expanse of parched rusty earth with cracks and dry grass. No visible route, no lines, grid, water holes, arches or other objects in the meadow. The empty surface should be subtly varied and legible, with gentle low contrast across the entire playable area. Keep the beautiful outermost scenery of this exact image intact, including the big tree along the left edge, the large arch and cliff waterfall on the upper right edge, the panoramic distant aqueduct along the top, the cliff edge along the bottom, original sky, light and colours. Keep the artwork at the same camera and scale. Do not zoom in. No text, bells, characters, interface, or border.
+
+Game art sprite sheet. An ORIGINAL set of 12 small terrain sprites for a painted fantasy tower defense game, on a perfectly TRANSPARENT background, no backdrop. Landscape 4:3 image arranged in EXACTLY FOUR EQUAL COLUMNS and THREE EQUAL ROWS. Each cell has the same width and height. One separate object perfectly centered per cell with 10 percent transparent padding on all sides. Absolutely no crossing cell boundaries. Each sprite viewed from a high three-quarter overhead angle, painterly finely detailed, soft bevelled volumes, clean silhouettes, warmly rim lit, tiny details kept legible at 70 pixels. Earthy, magical but restrained. Each object sits on the ground. No cast shadows outside the object.
+Top row, left to right, FOUR different small low oval garden ponds of the SAME size, from above, with stony rims, no pedestal: (1) a DRAINED pond with bare cracked golden mud and a tiny dry reed, absolutely no water (2) moonlit deep indigo pond with white moonlight reflecting across it and purple closed lily buds (3) green yellow pond with duckweed and a tiny red toadstool cluster on the rim (4) pearl turquoise pond with a tuft of silk at its rim.
+Middle row, left to right, FOUR small stone ruins of the SAME size: (1) ancient cracked sepulchre with golden carved lintel in dry grass (2) dark moonlit ruined column with sleeping violet flowers (3) mossy ruin covered in small orange and red mushroom caps (4) pale crumbling arch covered with gossamer spider silk in its opening.
+Bottom row left to right, FOUR very low small ground plants of the same size: (1) faded rust dry grass and half buried worn piece of carved stone (2) small cluster of luminous lavender flower buds in dark blue leaves (3) a group of three small red toadstools growing out of rich green moss (4) tiny tuft of pale fern with a silver cobweb across its fronds. No labels, grid lines, stray elements, border, letters, humans, animals, or bells.
 ```
 
 </details>

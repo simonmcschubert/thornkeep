@@ -15,7 +15,7 @@ const Garden = ((data, Effects, Spirits) => {
   }
   const descriptions = {
     mutations: 'Choose three mutations in the first few waves. Later you can keep all three or swap one.',
-    ecosystem: 'A spirit may visit during a wave. Its circle shows where it will help or hurt you.',
+    ecosystem: 'Magic spreads from a spirit’s home. Every fifth wave two spirits compete for ground.',
   };
   const cards = [
     [
@@ -200,7 +200,12 @@ const Garden = ((data, Effects, Spirits) => {
     }
     get notes() {
       const rows = this.picks.map((card) => ({ sprite: card.icon, title: card.title, info: card.info }));
-      if (this.spirits) rows.push(...Spirits.list);
+      if (this.spirits) {
+        for (const note of Spirits.list) {
+          const active = this.spirits.visitors.find((s) => s.kind === note.kind);
+          rows.push(active ? Object.assign({}, note, { title: note.title + ' · ' + active.phase }) : note);
+        }
+      }
       return rows;
     }
     layout() {
@@ -223,7 +228,7 @@ const Garden = ((data, Effects, Spirits) => {
       this.power = (first.baseHp || first.hp) / data.species[first.key].hp;
       const seed = this.s.seed ^ Math.imul(this.run.waveIndex + 1, 0x9e3779b9);
       this.draw = random(seed);
-      this.spirits?.start(random(seed ^ 0x51e9c1));
+      this.spirits?.start(random(seed ^ 0x51e9c1), this.run);
       for (const t of this.run.plants.values()) this.reflect(t);
     }
     trigger(id, n = 1) {
@@ -294,7 +299,7 @@ const Garden = ((data, Effects, Spirits) => {
       }
     }
     death(e) {
-      this.spirits?.death(e);
+      this.spirits?.death(e, this.run.elapsed);
       if (this.scores.ghost && ++this.tally.ghost % 10 === 0) {
         this.ghosts.push({ x: e.x, y: e.y, sprite: e.sprite, path: e.path, at: e.walked, hit: new Set() });
         this.trigger('ghost');
@@ -352,7 +357,10 @@ const Garden = ((data, Effects, Spirits) => {
             (s.damage ? ' · ' + Math.round(s.damage) + ' damage' : ''),
         };
       });
-      if (this.spirits) this.recap.push(this.spirits.summary());
+      if (this.spirits) {
+        for (const enemy of this.run.enemies) this.fx.enter(enemy, undefined);
+        this.recap.push(...this.spirits.finish());
+      }
     }
   }
   return { State, active, name, defaults, options, modes, rules, descriptions, cards, Spirits };

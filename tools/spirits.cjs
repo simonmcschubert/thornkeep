@@ -27,10 +27,16 @@ const parts = [
 ];
 
 async function bake() {
+  // Qt embeds the full painting. Fit a small copy in the portable update cache.
+  const fields = createCanvas(1152, 648);
+  const ground = fields.getContext('2d');
+  ground.imageSmoothingQuality = 'high';
+  ground.drawImage(await loadImage('tools/art/territories.webp'), 0, 0, fields.width, fields.height);
+  writeFileSync('assets/territories.webp', fields.toBuffer('image/webp', 40));
+
   const spirits = await loadImage('tools/art/spirits-source.webp');
-  const wreaths = await loadImage('tools/art/wreaths-source.webp');
-  const size = 192;
-  const sheet = createCanvas(size * 4, size * 4);
+  const size = 80;
+  const sheet = createCanvas(size * 4, size * 3);
   const ink = sheet.getContext('2d');
   ink.imageSmoothingQuality = 'high';
   const tile = createCanvas(627, 627);
@@ -38,32 +44,21 @@ async function bake() {
   for (let i = 0; i < 4; i++) {
     const x = (i % 2) * 627, y = Math.floor(i / 2) * 627;
     const cuts = parts[i].map((path) => new Path2D(path));
-    for (let row = 0; row < 4; row++) {
+    for (let row = 0; row < 3; row++) {
       p.clearRect(0, 0, 627, 627);
       p.save();
-      if (row === 3) {
-        p.drawImage(wreaths, -x, -y);
-        // Feather the rim so that the corners never show as it revolves.
-        const rim = p.createRadialGradient(314, 314, 0, 314, 314, 312);
-        for (const [at, color] of [[0.56, 'transparent'], [0.74, 'white'], [0.84, 'white'], [1, 'transparent']])
-          rim.addColorStop(at, color);
-        p.globalCompositeOperation = 'destination-in';
-        p.fillStyle = rim;
-        p.fillRect(0, 0, 627, 627);
-      } else {
-        if (row) p.clip(cuts[row - 1]);
-        p.drawImage(spirits, -x, -y);
-        if (!row) {
-          // Leave a little material behind each hinge as it flexes.
-          p.globalCompositeOperation = 'destination-out';
-          for (const cut of cuts) p.fill(cut);
-          p.globalCompositeOperation = 'source-over';
-          const paint = p.createPattern(spirits, 'no-repeat');
-          paint.setTransform({ a: 1, b: 0, c: 0, d: 1, e: -x, f: -y });
-          p.lineWidth = 34;
-          p.strokeStyle = paint;
-          for (const cut of cuts) p.stroke(cut);
-        }
+      if (row) p.clip(cuts[row - 1]);
+      p.drawImage(spirits, -x, -y);
+      if (!row) {
+        // Leave a little material behind each hinge as it flexes.
+        p.globalCompositeOperation = 'destination-out';
+        for (const cut of cuts) p.fill(cut);
+        p.globalCompositeOperation = 'source-over';
+        const paint = p.createPattern(spirits, 'no-repeat');
+        paint.setTransform({ a: 1, b: 0, c: 0, d: 1, e: -x, f: -y });
+        p.lineWidth = 34;
+        p.strokeStyle = paint;
+        for (const cut of cuts) p.stroke(cut);
       }
       p.restore();
       ink.drawImage(tile, i * size + 2, row * size + 2, size - 4, size - 4);

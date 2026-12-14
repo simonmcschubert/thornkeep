@@ -36,6 +36,8 @@
     bosses: $('bosses'),
     spirits: $('spirits'),
     apparitions: $('apparitions'),
+    habitats: $('habitats'),
+    territories: $('territories'),
     mutations: $('mutations'),
     court: $('court-art'),
     botany: $('botany'),
@@ -1298,6 +1300,7 @@
     if (run.phase === 'fight') {
       const gold = run.gold,
         sent = run.spawned,
+        haste = controls.tower && run.haste(controls.tower),
         hp = run.hp;
       animationTime = dt * speed;
       accumulator += animationTime;
@@ -1307,7 +1310,7 @@
       }
       if (run.phase !== 'fight') endWave();
       else {
-        if (gold !== run.gold || hp !== run.hp) wallet();
+        if (gold !== run.gold || hp !== run.hp || (controls.tower && haste !== run.haste(controls.tower))) wallet();
         if (sent !== run.spawned) waveTrack();
         if (hover >= 0 && pointer && !controls.tower && run.placement(hover)?.error !== hoverError)
           ground.onpointermove(pointer);
@@ -1322,6 +1325,7 @@
       run.garden.picks.forEach((card, i) => icons[i]?.classList.toggle('lit',
         run.elapsed - run.garden.scores[card.id].pulse < 0.6));
     }
+    if (Forest.needsPaint(run)) paint();
     Forest.frame(run, now / 1000, animationTime, accumulator / step);
   }
   for (const image of [...Object.values(sheets), $('nest'), ...landscapes.map(({ id }) => $(id))])

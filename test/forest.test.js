@@ -125,45 +125,76 @@ test('a swarm costs one atlas draw per fly and a fixed amount of scenery', () =>
   assert.ok(stamps.every(({ frame }) => frame >= 0 && frame <= 366));
 });
 
-test('each spirit moves, pauses and fades without extending the spell or carrying over to a restart', () => {
-  const layers = [], rings = [];
+test('the terrain grows beneath the trail, pauses, then fades during the next wave', () => {
+  const events = [], actors = [];
   const brush = new Proxy({
-    apparition: (id, x, y, size, angle) => layers.push({ id, x, y, size, angle }),
-    ring: (x, y, rx, ry, color, weight, dashed) => rings.push({ x, y, rx, ry, dashed }),
+    spread(kind, buffer) { events.push({ kind, area: new Uint8Array(buffer).reduce((a, b) => a + b, 0) }); },
+    overlay() { events.push('trail'); },
+    apparition(id, x, y, size, angle) { actors.push({ id, x, y, size, angle }); },
   }, { get: (obj, prop) => obj[prop] || (() => {}) });
   const forest = createForest(brush, brush, brush);
-  const draw = (run, dt = 0) => {
-    layers.length = rings.length = 0;
-    forest.frame(run, run.elapsed, dt);
-    return layers.filter((layer) => layer.id < 12);
-  };
-  for (let kind = 0; kind < 4; kind++) {
-    const run = new Thornkeep.Run(0, undefined, Thornkeep.normal, 'living-map');
-    run.plant(Thornkeep.cell(7, 8));
+  const run = new Thornkeep.Run(0, undefined, Thornkeep.normal, 'living-map');
+  function paint() {
+    events.length = actors.length = 0;
+    forest.paint(run, -1, -1);
+    forest.frame(run, run.elapsed, 0);
+    assert.equal(events.at(-1), 'trail');
+    return events[0];
+  }
+  run.start();
+  while (run.elapsed < 2) run.tick();
+  const early = paint();
+  assert.equal(early.kind, 2);
+  assert.equal(forest.needsPaint(run), false);
+  assert.ok(actors.every((a) => a.size < 80));
+  assert.deepEqual(actors.map((a) => a.id), [2, 6, 10]);
+  const pose = actors.slice();
+  run.pause();
+  run.tick();
+  assert.deepEqual(paint(), early);
+  assert.deepEqual(actors, pose);
+  run.pause();
+  while (run.elapsed < 10) run.tick();
+  assert.ok(forest.needsPaint(run));
+  assert.ok(paint().area > early.area * 2);
+  while (run.active) run.tick();
+  const after = paint();
+  assert.equal(after.kind, 2);
+  assert.equal(actors.length, 0);
+  run.start();
+  while (run.elapsed < 3) run.tick();
+  assert.ok(paint().area < after.area);
+  assert.deepEqual(events.map((e) => e.kind), [2, 3, undefined]);
+  while (run.elapsed < 6.1) run.tick();
+  assert.equal(paint().kind, 3);
+  assert.equal(events.length, 2);
+});
+
+test('both spirits take root off the build grid or on obstacles, away from ports', () => {
+  const { Setup } = require('../src/custom.js');
+  const custom = new Setup();
+  custom.mode('Living Ecosystem');
+  custom.set('entrances', 4);
+  custom.set('seed', 2739);
+  const crowded = custom.build();
+  custom.set('seed', 3942); // The near bank used to swallow the last guest before arrival.
+  for (const map of [...Thornkeep.maps.keys(), crowded, custom.build()]) {
+    const run = new Thornkeep.Run(map, undefined, Thornkeep.normal, 'living-map');
+    run.waveIndex = run.map.waves.length - 1;
     run.start();
     const visits = run.garden.spirits;
-    visits.kind = kind;
-    visits.at = 0;
-    while (!visits.visitor && run.active) run.tick();
-    const { x, y, radius } = visits.visitor;
-    const warning = draw(run);
-    assert.deepEqual(warning.map((layer) => layer.id).sort((a, b) => a - b), [kind, kind + 4, kind + 8]);
-    assert.deepEqual(rings[0], { x: 241 + x * 70, y: 185 + y * 57, rx: radius * 70, ry: radius * 57, dashed: true });
-    while (visits.visitor.warning) run.tick();
-    const active = draw(run);
-    assert.equal(rings[0].dashed, false);
-    assert.ok(active[0].size > warning[0].size);
-    run.pause();
-    assert.deepEqual(draw(run), active);
-    run.pause();
-    run.tick();
-    assert.notDeepEqual(draw(run).map((layer) => layer.angle), active.map((layer) => layer.angle));
-    while (visits.visitor && run.active) run.tick();
-    assert.equal(visits.visitor, null);
-    assert.equal(draw(run, 0.3).length, 3);
-    assert.equal(rings.length, 0);
-    const next = kind % 2 ? new Thornkeep.Run(0, undefined, Thornkeep.normal, 'living-map') : run;
-    assert.deepEqual(draw(next, next === run ? 0.5 : 0), []);
+    run.elapsed = 6;
+    visits.tick(run.garden);
+    assert.equal(visits.visitors.length, 2);
+    const [a, b] = visits.visitors.map((s) => s.home);
+    assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 7);
+    for (const s of visits.visitors) {
+      const { x, y } = s.home;
+      assert.equal(visits.owner(s.home), s, run.map.name);
+      assert.ok(x < 0 || x >= 18 || !run.map.build.includes(Thornkeep.cell(x, y)));
+      for (const id of [run.map.gate, ...run.map.entrances])
+        assert.ok(Math.hypot(x - Thornkeep.x(id), y - Thornkeep.y(id)) >= 1.8);
+    }
   }
 });
 

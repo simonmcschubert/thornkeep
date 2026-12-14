@@ -1,5 +1,6 @@
 // Browser drawing backend for the shared clearing and combat effects.
 const spriteSheets = [
+  { sheet: 'habitats', first: 128, cols: 4, rows: 3 },
   { sheet: 'magic', first: 100, cols: 4, rows: 7 },
   { sheet: 'ruins', first: 72, cols: 4, rows: 7 },
   { sheet: 'mutations', first: 60, cols: 3, rows: 3 },
@@ -15,6 +16,7 @@ function spriteFrame(id) {
   return { sheet, cols, rows, col: index % cols, row: Math.floor(index / cols) };
 }
 function browserForest(grid, live, sheets, moth, air) {
+  let patch, mask;
   function brush(canvas) {
     const p = canvas.getContext('2d');
     // Only the action layer changes every display frame. In a typical wave
@@ -163,6 +165,29 @@ function browserForest(grid, live, sheets, moth, air) {
           height
         );
         if (flip) p.restore();
+      },
+      spread(kind, buffer, cols, rows) {
+        const image = sheets.territories;
+        const w = image.naturalWidth / 2, h = image.naturalHeight / 2;
+        if (!w) return;
+        if (!patch) {
+          patch = document.createElement('canvas');
+          patch.width = w;
+          patch.height = h;
+          mask = document.createElement('canvas');
+          mask.width = cols;
+          mask.height = rows;
+        }
+        const alpha = new Uint8Array(buffer);
+        const m = mask.getContext('2d'), pixels = m.createImageData(cols, rows);
+        for (let i = 0; i < alpha.length; i++) pixels.data[i * 4 + 3] = alpha[i];
+        m.putImageData(pixels, 0, 0);
+        const layer = patch.getContext('2d');
+        layer.globalCompositeOperation = 'copy';
+        layer.drawImage(image, (kind % 2) * w, Math.floor(kind / 2) * h, w, h, 0, 0, w, h);
+        layer.globalCompositeOperation = 'destination-in';
+        layer.drawImage(mask, 0, 0, w, h);
+        p.drawImage(patch, 0, 0, grid.width, grid.height);
       },
       apparition(frame, x, y, size, angle, projection, flip) {
         const sheet = sheets.apparitions;

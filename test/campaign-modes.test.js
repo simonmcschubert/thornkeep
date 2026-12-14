@@ -118,17 +118,85 @@ test('Living Map repeats the spirit warning, visit and recap when replaying the 
     const visit = [];
     while (run.phase === 'fight') {
       run.tick();
-      const spirit = run.garden.spirits.visitor;
+      const [spirit] = run.garden.spirits.visitors;
+      if (run.active) assert.ok(spirit);
       if (spirit && spirit.warning !== visit.at(-1)?.warning)
-        visit.push({ warning: spirit.warning, x: spirit.x, y: spirit.y, time: run.elapsed });
+        visit.push({ warning: spirit.warning, title: spirit.title, time: run.elapsed });
     }
     assert.deepEqual(visit.map((event) => event.warning), [true, false]);
+    assert.ok(run.elapsed - visit[1].time > 12);
+    assert.equal(run.garden.spirits.visitors.length, 0);
     const [recap] = run.garden.recap;
     assert.equal(recap.title, 'Hungry Mushroom');
     assert.match(recap.info, /poisoned/);
     return { visit, recap };
   }
   assert.deepEqual(firstWave(), firstWave());
+});
+
+test('every four waves feature all four spirits and every fifth wave brings a distinct guest', () => {
+  function sequence(map) {
+    const run = new Run(map, undefined, normal, 'living-map');
+    const visits = run.garden.spirits;
+    const waves = [];
+    for (run.waveIndex = 0; run.waveIndex < 20; run.waveIndex++) {
+      run.garden.resetWave();
+      const [lead] = visits.visitors;
+      assert.equal(lead.arrived, 0);
+      assert.notEqual(lead.title, waves.at(-1)?.[0]);
+      run.elapsed = 3.9;
+      visits.tick(run.garden);
+      assert.equal(visits.visitors.length, 1);
+      run.elapsed = 6;
+      visits.tick(run.garden);
+      const titles = visits.visitors.map((s) => s.title);
+      assert.ok(visits.visitors.every((s) => !s.warning));
+      assert.equal(titles.length, (run.waveIndex + 1) % 5 === 0 ? 2 : 1);
+      assert.equal(new Set(titles).size, titles.length);
+      run.garden.finish();
+      assert.deepEqual(run.garden.recap.map((s) => s.title), titles);
+      waves.push(titles);
+      if (waves.length % 4 === 0) assert.equal(new Set(waves.slice(-4).map((w) => w[0])).size, 4);
+    }
+    return waves;
+  }
+  assert.deepEqual(sequence(0), sequence(0));
+  assert.notDeepEqual(sequence(0), sequence(1));
+});
+
+test('First Hollow’s fifth wave changes the spell as each enemy crosses the frontier', () => {
+  const run = new Run(0, undefined, normal, 'living-map');
+  const id = cell(10, 4);
+  run.plant(id);
+  run.upgrade(id, 1);
+  run.upgrade(id, 1);
+  for (let wave = 1; wave <= 5; wave++) {
+    assert.ok(run.start());
+    if (wave === 5) {
+      while (run.elapsed < 6) run.tick();
+      const [mushroom, weaver] = run.garden.spirits.visitors;
+      assert.equal(mushroom.title, 'Hungry Mushroom');
+      assert.equal(weaver.title, 'Moon Weaver');
+      assert.equal(run.plants.get(id).record.damage, 0);
+      assert.ok(mushroom.record.damage > 0);
+      assert.equal(weaver.record.damage, 0);
+      let crossed = false;
+      while (run.active) {
+        run.tick();
+        for (const enemy of run.enemies) {
+          if (run.garden.fx.get(enemy, 'soulbound')) {
+            assert.equal(enemy.spirit, weaver);
+            assert.equal(enemy.poisonTime, 0);
+            if (mushroom.affected.has(enemy)) crossed = true;
+          }
+        }
+      }
+      assert.equal(crossed, true);
+    }
+    while (run.active) run.tick();
+  }
+  assert.equal(run.garden.recap.length, 2);
+  for (const row of run.garden.recap) assert.match(row.info, /damage/);
 });
 
 test('selection resumes the current run or the first uncleared map and can preview every page', () => {
