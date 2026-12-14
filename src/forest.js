@@ -244,7 +244,8 @@ function createForest(tiles, ctx, pathInk) {
     for (const id of g.map.stone) tiles.sprite(9, ...center(id), 77);
     const [u, v] = center(g.map.gate);
     tiles.glow(u, v, 110, '#ffc36480');
-    tiles.nest(u, v, 192);
+    // The top and bottom margins are only one tile deep.
+    tiles.nest(u, v, y(g.map.gate) < 0 || y(g.map.gate) >= height ? 96 : 192);
     if (planning) edge(tiles, edgeTile(g.map.gate), '#ffdc96ba', 2);
     g.map.entrances.forEach((id, i) => {
       const [a, b] = center(id);

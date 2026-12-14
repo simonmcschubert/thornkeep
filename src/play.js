@@ -33,24 +33,26 @@
     ground = $('ground');
   const sheets = { grove: $('grove'), towers: $('towers'), enemies: $('enemies'), bosses: $('bosses'), spirits: $('spirits'), mutations: $('mutations') };
   const Forest = browserForest(ground, $('action'), sheets, $('nest'));
-  const saveKey = (mode) => 'thornkeep.records.v1' + (mode === normal ? '' : '.' + mode.name);
-  const scores = new Map();
+  const { basic, modes, pages, Progress, Selection, byId } = CampaignModes;
+  const saveKey = (id, difficulty) =>
+    'thornkeep.records.v1' + (id === basic.id ? '' : '.' + id) + (difficulty === normal ? '' : '.' + difficulty.name);
   let saved = true;
-  for (const mode of difficulties) {
-    let found;
-    try {
-      found = JSON.parse(localStorage.getItem(saveKey(mode)));
-    } catch {
-      saved = false;
+  const progress = new Progress(
+    (id, difficulty) => {
+      try {
+        return JSON.parse(localStorage.getItem(saveKey(id, difficulty)));
+      } catch {
+        saved = false;
+      }
+    },
+    (id, difficulty, row) => {
+      try {
+        localStorage.setItem(saveKey(id, difficulty), JSON.stringify(row));
+      } catch {
+        saved = false;
+      }
     }
-    scores.set(
-      mode,
-      maps.map((_, i) =>
-        Array.isArray(found) && Number.isInteger(found[i]) && found[i] > 0 && found[i] <= 100 ? found[i] : 0
-      )
-    );
-  }
-  const unlocked = (i) => i === 0 || difficulties.some((mode) => scores.get(mode)[i - 1] > 0);
+  );
   const atMenu = () => !$('menu').hidden;
   let run,
     speed = 1,
@@ -478,10 +480,11 @@
   }
   $('home').onclick = () => showMenu(true);
   $('return').onclick = () => showMenu(false);
-  function load(id, mode = run?.difficulty || normal) {
-    if (Updates.applyPending(id?.custom ? null : id, mode.name, id?.custom)) return;
+  function load(id, difficulty = run?.difficulty || normal, modeId = run?.modeId || basic.id) {
+    if (!id?.custom && (!byId(modeId) || !progress.unlocked(modeId, id))) return showMenu(true);
+    if (Updates.applyPending(id?.custom ? null : id, difficulty.name, id?.custom, modeId)) return;
     if (panel.open) panel.close();
-    run = new Run(id, event, mode);
+    run = new Run(id, event, difficulty, modeId);
     controls = new TowerControls(run, grow, () => chime(247), notify);
     showMenu(false);
     accumulator = 0;
@@ -707,66 +710,84 @@
     refresh();
   }
   function campaign() {
-    let id = run?.mapId || 0,
-      mode = run?.difficulty || normal;
-    const items = maps
-      .map(
-        (m, i) => `
-      <button class="tile" data-map="${i}" ${unlocked(i) ? '' : 'disabled'}>
-        <small>${pad(i + 1)}</small>
-        <span><b>${m.name}</b><em>${m.entrances.length} ${m.entrances.length === 1 ? 'entrance' : 'entrances'} · ${m.forms} forms</em></span>
-        <span></span>
-      </button>`
-      )
-      .join('');
-    const modes = difficulties.map((d) => `<button data-mode="${d.name}">${d.name}</button>`).join('');
+    const selection = new Selection(progress, run);
+    const tabs = modes.map((mode) => `<button data-campaign="${mode.id}">${mode.name}</button>`).join('');
+    const ranges = pages.map((page) => `<button data-page="${page.start}">${page.label}</button>`).join('');
+    const levels = difficulties.map((d) => `<button data-difficulty="${d.name}">${d.name}</button>`).join('');
     modal(
       'The Last Moth',
       'Campaign',
-      `<p>Survive 20 waves on any difficulty to unlock the next clearing.</p>
-      <div class="campaign">
-        <div class="maps">${items}</div>
+      `<div class="campaign">
+        <div class="modes campaigns" role="group" aria-label="Campaign mode">${tabs}</div>
+        <div class="row campaign-progress">
+          <strong id="cleared"></strong><span class="end" id="mode-description"></span>
+        </div>
+        <div class="maps">
+          <div class="modes pages" role="group" aria-label="Maps">${ranges}</div>
+          <div id="map-list"></div>
+        </div>
         <div class="setup">
           <canvas id="preview" width="500" height="260" aria-label="Opening routes"></canvas>
-          <div class="row"><small>Difficulty</small><span class="end" id="health-scale"></span></div>
-          <div class="modes" role="group" aria-label="Difficulty">${modes}</div>
           <div id="selection" aria-live="polite"></div>
+          <div class="row"><small>Difficulty</small><span class="end" id="health-scale"></span></div>
+          <div class="modes" role="group" aria-label="Difficulty">${levels}</div>
           <button id="begin" class="primary">Start map</button>
         </div>
       </div>` + (saved ? '' : '<p>Scores are available only in this session.</p>')
     );
+    let shown;
     function select() {
+      const { mapId, modeId, difficulty, page, canStart } = selection;
+      if (shown !== page) {
+        shown = page;
+        $('map-list').innerHTML = maps.slice(page.start, page.end).map((m, n) =>
+          `<button class="tile" data-map="${page.start + n}">
+            <small>${pad(page.start + n + 1)}</small>${token(m.boss.sprite)}
+            <span><b>${m.name}</b><em>${m.boss.name} · Lv ${m.boss.bossLevel}</em></span>
+            <span></span>
+          </button>`
+        ).join('');
+      }
       for (const tile of panel.querySelectorAll('[data-map]')) {
         const i = Number(tile.dataset.map);
-        const best = scores.get(mode)[i];
-        tile.setAttribute('aria-pressed', String(i === id));
-        tile.lastElementChild.textContent = tile.disabled
-          ? 'Locked'
-          : best
-            ? 'Best ' + best + '%'
-            : i === id
-              ? 'Selected'
-              : 'Open';
+        tile.setAttribute('aria-pressed', String(i === mapId));
+        tile.classList.toggle('locked', !progress.unlocked(modeId, i));
+        tile.lastElementChild.textContent = selection.status(i);
       }
-      for (const b of panel.querySelectorAll('[data-mode]'))
-        b.setAttribute('aria-pressed', String(b.dataset.mode === mode.name));
-      $('health-scale').textContent = mode.health + '% enemy health';
-      $('selection').textContent = maps[id].name + ' · ' + mode.name;
-      $('preview').map = maps[id];
-      Forest.preview($('preview'), maps[id]);
+      for (const b of panel.querySelectorAll('[data-campaign]'))
+        b.setAttribute('aria-pressed', String(b.dataset.campaign === modeId));
+      for (const b of panel.querySelectorAll('[data-page]'))
+        b.setAttribute('aria-pressed', String(Number(b.dataset.page) === page.start));
+      for (const b of panel.querySelectorAll('[data-difficulty]'))
+        b.setAttribute('aria-pressed', String(b.dataset.difficulty === difficulty.name));
+      const map = maps[mapId];
+      const count = map.entrances.length;
+      $('mode-description').textContent = selection.description;
+      $('cleared').textContent = selection.completed + ' / ' + maps.length + ' cleared';
+      $('health-scale').textContent = difficulty.health + '% enemy health';
+      $('selection').innerHTML =
+        `<div class="row"><b>${map.name}</b><em class="end">${count} entrance${count > 1 ? 's' : ''} · ${map.forms} forms</em></div>
+         <strong>${map.boss.name} · Level ${map.boss.bossLevel}</strong><em>${map.boss.phase}</em>`;
+      $('preview').map = map;
+      Forest.preview($('preview'), map);
+      $('begin').disabled = !canStart;
+      $('begin').textContent = selection.startLabel;
     }
-    for (const tile of panel.querySelectorAll('[data-map]'))
-      tile.onclick = () => {
-        id = Number(tile.dataset.map);
-        select();
-      };
-    for (const b of panel.querySelectorAll('[data-mode]'))
-      b.onclick = () => {
-        mode = difficultyNamed(b.dataset.mode);
-        select();
-      };
-    $('begin').onclick = () => confirmMap(id, mode);
-    panel.querySelector('.campaign').onkeydown = (e) => {
+    const chooser = panel.querySelector('.campaign');
+    chooser.onclick = (e) => {
+      const b = e.target.closest('button');
+      if (!b || b.disabled) return;
+      const { campaign, page, map, difficulty } = b.dataset;
+      if (campaign) selection.selectMode(campaign);
+      else if (page) selection.mapId = Number(page);
+      else if (map) selection.mapId = Number(map);
+      else if (difficulty) selection.difficulty = difficultyNamed(difficulty);
+      else if (b === $('begin')) return confirmMap(selection.mapId, selection.difficulty, selection.modeId);
+      select();
+    };
+    const selected = (attr) => chooser.querySelector('[' + attr + '][aria-pressed="true"]');
+    chooser.onkeydown = (e) => {
+      if (!e.target.matches('[data-map], [data-difficulty]')) return;
       if (e.key === 'Enter' && e.target.getAttribute('aria-pressed') === 'true') {
         e.preventDefault();
         if (!e.repeat) $('begin').click();
@@ -776,29 +797,25 @@
       if (!step) return;
       e.preventDefault();
       const vertical = e.key === 'ArrowUp' || e.key === 'ArrowDown';
-      const next = vertical
-        ? panel.querySelectorAll('.tile')[id + step]
-        : panel.querySelectorAll('[data-mode]')[difficulties.indexOf(mode) + step];
-      if (next && !next.disabled) {
-        next.focus();
-        next.click();
-      }
+      if (vertical) selection.move(step);
+      else selection.changeDifficulty(step);
+      select();
+      selected(vertical ? 'data-map' : 'data-difficulty').focus();
     };
     select();
-    panel.querySelector('.tile[aria-pressed="true"]').focus({ preventScroll: true });
+    selected('data-map').focus({ preventScroll: true });
   }
   $('campaign').onclick = campaign;
   $('custom').onclick = () => custom();
   function canRestart() {
-    const fresh = !run || (run.phase === 'plan' && !run.waveIndex && !run.plants.size && !run.history.length);
-    return fresh || run.phase === 'won' || run.phase === 'lost';
+    return !run || run.fresh || run.phase === 'won' || run.phase === 'lost';
   }
-  function confirmMap(id, mode) {
+  function confirmMap(id, difficulty, modeId = run?.modeId || basic.id) {
     if (canRestart()) {
-      load(id, mode);
+      load(id, difficulty, modeId);
       return;
     }
-    const same = run.source === id;
+    const same = run.source === id && (run.custom || modeId === run.modeId);
     showMenu(false);
     modal(
       'Leave this run?',
@@ -812,13 +829,13 @@
         (same ? 'Restart' : 'Change map') +
         '</button></div>'
     );
-    $('replace').onclick = () => load(id, mode);
+    $('replace').onclick = () => load(id, difficulty, modeId);
   }
   $('again').onclick = () => confirmMap(run.source, run.difficulty);
   $('preferences-menu').onclick = () => {
     Updates.settings(modal, canRestart, () => {
       const current = run?.phase === 'plan' ? run : null;
-      Updates.applyPending(current?.mapId, current?.difficulty.name, current?.custom);
+      Updates.applyPending(current?.mapId, current?.difficulty.name, current?.custom, current?.modeId);
     });
     $('audio').onclick = toggleSound;
     $('display').onclick = toggleFullscreen;
@@ -1044,9 +1061,8 @@
     let details = '';
     if (run.custom) {
       wave += ' of ' + run.map.waves.length;
-      if (run.garden) details = '<div class="recap">' + recapRows() + '</div>';
     } else {
-      const best = scores.get(run.difficulty)[run.mapId];
+      const best = progress.scores(run.modeId, run.difficulty)[run.mapId];
       const message = next
         ? 'Next clearing · ' + maps[run.mapId + 1].name
         : won
@@ -1055,6 +1071,7 @@
       details = `<p>${message}<br>Personal best · ${best ? best + '%' : 'No clear yet'}</p>`;
       if (!saved) details += '<p>Scores are available only in this session.</p>';
     }
+    if (run.garden) details += '<div class="recap">' + recapRows() + '</div>';
     modal(
       run.map.name + ' · ' + run.difficulty.name + ' · ' + wave,
       won ? (run.hp === run.maxHp ? 'A perfect defense' : 'The eggs are safe') : 'The nest has fallen',
@@ -1194,13 +1211,7 @@
       return;
     }
     if (run.phase === 'won' && !run.custom) {
-      const records = scores.get(run.difficulty);
-      records[run.mapId] = Math.max(records[run.mapId], run.hp);
-      try {
-        localStorage.setItem(saveKey(run.difficulty), JSON.stringify(records));
-      } catch {
-        saved = false;
-      }
+      progress.record(run);
       chime(523, 0.9);
       chime(784, 1, 0.025);
     }
@@ -1248,8 +1259,8 @@
   const initial = Updates.initialRun();
   const restored = Custom.restore(initial?.custom);
   if (restored) load(restored);
-  else if (Number.isInteger(initial?.mapId) && maps[initial.mapId] && unlocked(initial.mapId))
-    load(initial.mapId, difficultyNamed(initial.difficulty));
+  else if (Number.isInteger(initial?.mapId))
+    load(initial.mapId, difficultyNamed(initial.difficulty), initial.modeId);
   else showMenu(true);
   requestAnimationFrame(frame);
   document.documentElement.dataset.ready = 'yes';

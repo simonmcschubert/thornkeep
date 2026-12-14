@@ -1,5 +1,5 @@
 // Both the game and its tests use this campaign. No network or module loader required.
-const Campaign = ((enemy) => {
+const Campaign = ((enemy, clearings) => {
   const { species, bosses, swarmSize } = enemy;
   const width = 18,
     height = 11;
@@ -344,7 +344,7 @@ const Campaign = ((enemy) => {
   }
 
   // A line of water or fallen stones is a natural anchor for a turn.
-  function map(name, title, forms, doors, nest, rocks, pools, order, finale, tint) {
+  function map({ name, forms = 12, doors, nest, rocks, pools, order, finale, tint }, index) {
     const line = (groups) =>
       flatten(groups, ([c, r, n = 1, dy = 0]) =>
         Array.from({ length: n }, (_, i) => cell(c + (dy ? 0 : i), r + dy * i))
@@ -356,7 +356,7 @@ const Campaign = ((enemy) => {
     const build = field.filter((i) => !stone.includes(i) && !water.includes(i));
     return {
       name,
-      title,
+      boss: enemy.bossVariant(finale, 1 + Math.floor(index / bosses.length)),
       forms,
       entrances,
       stone,
@@ -365,153 +365,10 @@ const Campaign = ((enemy) => {
       open: openTiles(build, entrances, gate),
       build,
       order: order.split(' '),
-      finale,
       tint,
     };
   }
-  const maps = [
-    map(
-      'First Hollow',
-      'The Ember chain',
-      3,
-      [[left, 9]],
-      [right, 1],
-      [
-        [3, 3, 2],
-        [8, 4, 3, 1],
-        [14, 9, 2],
-      ],
-      [
-        [5, 8, 2],
-        [11, 2, 2],
-      ],
-      'a a r a ar s a escort b ar f r rb escort ss b rr ab br',
-      'A',
-      '#183325'
-    ),
-    map(
-      'Glasswater',
-      'The Hive Queen',
-      5,
-      [[right, 1]],
-      [left, 9],
-      [
-        [3, 7, 3],
-        [8, 5, 4],
-        [12, 7, 2, 1],
-        [15, 3, 2],
-      ],
-      [
-        [5, 2, 4, 1],
-        [9, 9, 3],
-        [13, 1, 2, 1],
-      ],
-      'r a ar r s a rr escort b n ab f rb s c ar br n f',
-      'F',
-      '#14557c'
-    ),
-    map(
-      'Split Root',
-      'The Old Hart',
-      7,
-      [
-        [left, 8],
-        [3, -1],
-      ],
-      [right, 4],
-      [
-        [5, 3, 3, 1],
-        [6, 9, 2],
-        [12, 4, 2, 1],
-        [14, 7, 2],
-      ],
-      [
-        [7, 6, 3],
-        [9, 1, 2],
-        [11, 9, 2],
-      ],
-      'a r ar s a rs r escort b rr t ab f flank a br n ab ss',
-      'S',
-      '#324070'
-    ),
-    map(
-      'Emberfen',
-      'The Crown eater',
-      9,
-      [
-        [right, 9],
-        [12, -1],
-      ],
-      [left, 3],
-      [
-        [3, 6, 3],
-        [7, 4, 3, 1],
-        [14, 3, 3, 1],
-        [11, 8, 2],
-      ],
-      [
-        [4, 9, 2],
-        [8, 2, 3],
-        [13, 7, 2],
-      ],
-      'ar a s r escort rs b a rr ab v r b flank c br f ss n',
-      'k',
-      '#924923'
-    ),
-    map(
-      'Hush Lake',
-      'The Silk Matriarch',
-      11,
-      [
-        [right, 2],
-        [12, height],
-        [left, 2],
-      ],
-      [left, 8],
-      [
-        [5, 5, 2, 1],
-        [10, 8, 2],
-        [14, 4, 3],
-        [14, 5],
-      ],
-      [
-        [7, 3, 3],
-        [8, 4, 3, 1],
-        [9, 5, 3],
-        [13, 7, 2],
-        [12, 1, 2],
-      ],
-      'ar r s a escort rr b rs w rb t ab r br f n b w c',
-      'W',
-      '#134661'
-    ),
-    map(
-      'Last Light',
-      'The eclipse',
-      12,
-      [
-        [left, 10],
-        [4, -1],
-        [8, height],
-      ],
-      [right, 6],
-      [
-        [5, 3, 2, 1],
-        [8, 8, 3],
-        [13, 4, 2],
-        [15, 1, 2, 1],
-      ],
-      [
-        [6, 6, 2],
-        [9, 2, 2, 1],
-        [11, 5, 3, 1],
-        [14, 8, 2],
-      ],
-      'r ar s rs a b rr escort ab ss flank n w br t f v c br',
-      'k',
-      '#642556'
-    ),
-  ];
+  const maps = clearings({ left, right, height }).map(map);
 
   // Each map has a fixed score. Group symbols are expanded before planning starts.
   // Packs specify count, species and spacing. Coordinated groups also set
@@ -576,7 +433,7 @@ const Campaign = ((enemy) => {
 
   const baseHealth = (i) => 22 + 4.4 * i + 1.04 * i * i;
 
-  function bossPacks(key, flank = false, segments = 6) {
+  function bossPacks({ key, segments = 6 }, flank = false) {
     switch (key) {
       case 'A':
         return [[segments, 'A', 0.48, 0, 0]];
@@ -601,19 +458,22 @@ const Campaign = ((enemy) => {
   }
 
   function makeWave(m, i, difficulty) {
-    const map = maps[m],
-      last = i === 19;
-    const packs = last ? bossPacks(map.finale, m === 5) : groups[map.order[i]](i);
-    const scale = (1 + m * 0.085) * (last && m === 0 ? 0.85 : 1);
+    const map = maps[m];
+    const boss = i === map.order.length ? map.boss : null;
+    const packs = boss ? bossPacks(boss, boss.bossLevel > 1) : groups[map.order[i]](i);
+    // Keep the original ramp until all forms are available. Later bosses also gain
+    // health and stronger abilities, so regular enemies grow more slowly.
+    const scale = 1 + Math.min(m, 5) * 0.085 + Math.max(0, m - 5) * 0.015;
     return expandWave(
       map,
       i,
       difficulty,
       packs,
       26 + 2 * i,
-      baseHealth(i) * scale,
+      baseHealth(i) * scale * (boss && m === 0 ? 0.85 : 1),
       m,
-      last ? map.title : undefined
+      boss ? boss.name + ' · Level ' + boss.bossLevel : undefined,
+      boss
     );
   }
 
@@ -707,5 +567,8 @@ const Campaign = ((enemy) => {
     difficultyNamed,
     mapFor,
   };
-})(typeof module !== 'undefined' ? require('./enemies.js') : Enemies);
+})(
+  typeof module !== 'undefined' ? require('./enemies.js') : Enemies,
+  typeof module !== 'undefined' ? require('./clearings.js') : Clearings
+);
 if (typeof module !== 'undefined') module.exports = Campaign;

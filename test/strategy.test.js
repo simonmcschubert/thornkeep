@@ -195,7 +195,7 @@ test('Pierce increases damage in distance order, Barrage lands early and Spores 
 });
 
 test('runner sprints then stops once, Ironhorn sheds resistance once, summons keep route and budget', () => {
-  const g = new Run(5);
+  const g = new Run(3);
   g.start();
   const runner = enemy(g, 'r');
   for (let i = 0; i < 51; i++) g.move(runner, step);

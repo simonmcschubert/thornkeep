@@ -3,16 +3,37 @@ const assert = require('node:assert/strict');
 const { Run, step, maps, cell, species, bosses } = require('../src/game.js');
 const { Setup } = require('../src/custom.js');
 
-test('each family has one boss and the six finales each have one boss encounter', () => {
+test('each block of ten maps faces every boss family once at its own level', () => {
   const ordinary = Object.keys(species).filter((key) => !species[key].boss);
   assert.equal(ordinary.length, 10);
   assert.equal(bosses.length, 10);
   assert.deepEqual(new Set(bosses.map((key) => species[key].family)), new Set(ordinary));
+  assert.equal(maps.length, 30);
+  assert.equal(new Set(maps.map((m) => m.name)).size, 30);
+  assert.equal(new Set(maps.map((m) => m.boss.name)).size, 30);
+  assert.equal(new Set(maps.map((m) => m.boss.sprite)).size, 30);
+  for (let first = 0; first < 30; first += 10) {
+    const keys = maps.slice(first, first + 10).map((m) => m.boss.key);
+    assert.deepEqual(new Set(keys), new Set(bosses));
+  }
   const seen = new Set();
   for (const [i, map] of maps.entries()) {
     for (const [j, { roster, wave }] of map.waves.entries()) {
-      const encounters = roster.filter((p) => p.boss).map((p) => p.key);
-      assert.deepEqual(encounters, j === 19 ? ['A', 'F', 'S', 'k', 'W', 'k'].slice(i, i + 1) : []);
+      const encounters = roster.filter((p) => p.boss);
+      assert.equal(encounters.length, j === 19 ? 1 : 0);
+      if (j === 19) {
+        const [pack] = encounters;
+        assert.equal(pack.bossLevel, 1 + Math.floor(i / 10));
+        assert.equal(pack.name, map.boss.name);
+        assert.equal(pack.size, map.boss.segments ?? (pack.key === 'A' ? 6 : 1));
+        assert.ok(map.waves[j].title.includes(pack.name));
+        for (const unit of wave.filter((e) => e.boss)) {
+          assert.equal(unit.sprite, pack.sprite);
+          assert.equal(unit.hp, pack.hp);
+          if (pack.bossLevel > 1)
+            assert.equal(unit.hp, Math.round(unit.baseHp * (pack.bossLevel === 2 ? 115 : 130) / 100));
+        }
+      }
       for (const p of roster) if (!p.boss) seen.add(p.key);
       assert.ok(wave.every((e, n) => !n || wave[n - 1].time <= e.time));
     }

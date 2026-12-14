@@ -31,9 +31,13 @@
     red = '#ff9878';
   const pad = (n) => String(n).padStart(2, '0');
   const percent = (n) => Math.round(n * 100) + '%';
-  const scoreKey = (i, mode) => 'score/' + (mode === normal ? '' : mode.name + '/') + i;
-  const score = (i, mode) => Number(desktop.setting(scoreKey(i, mode), '0'));
-  const unlocked = (i) => i === 0 || difficulties.some((mode) => score(i - 1, mode) > 0);
+  const { basic, modes, pages, Progress, Selection, byId } = CampaignModes;
+  const scoreKey = (id, difficulty, i) =>
+    'score/' + (id === basic.id ? '' : id + '/') + (difficulty === normal ? '' : difficulty.name + '/') + i;
+  const progress = new Progress(
+    (id, difficulty) => maps.map((_, i) => Number(desktop.setting(scoreKey(id, difficulty, i), '0'))),
+    (id, difficulty, scores, i) => desktop.store(scoreKey(id, difficulty, i), String(scores[i]))
+  );
   let run,
     speed = 1,
     elapsed = 0,
@@ -47,8 +51,8 @@
     menuIndex = 0,
     panel = '',
     forecast = 0,
-    destination = 0,
-    difficulty = normal;
+    selection,
+    pending;
   let setup,
     report,
     previousPanel,
@@ -120,27 +124,28 @@
     hover = -1;
     dirty = true;
   }
-  function restart(source, mode) {
+  function restart(source, difficulty, modeId) {
     return source?.custom
       ? desktop.restart(-1, '', JSON.stringify(source.custom))
-      : desktop.restart(source, mode?.name || '');
+      : desktop.restart(source, difficulty?.name || '', '', modeId || '');
   }
-  function load(id, mode = run?.difficulty || normal) {
-    if (!id?.custom && (!maps[id] || !unlocked(id))) id = 0;
-    if (desktop.ready() && restart(id, mode)) return;
-    run = new Run(id, event, mode);
+  function load(id, difficulty = run?.difficulty || normal, modeId = run?.modeId || basic.id) {
+    if (!id?.custom) {
+      if (!byId(modeId)) return;
+      if (!progress.unlocked(modeId, id)) id = 0;
+    }
+    if (desktop.ready() && restart(id, difficulty, modeId)) return;
+    run = new Run(id, event, difficulty, modeId);
     controls = new TowerControls(run, grow, () => tone(247), notify);
     elapsed = 0;
     forest.clear();
     home = false;
     targets = [];
     panel = '';
+    pending = null;
     notice = '';
     clearHover();
     if (run.garden?.choices.length) show('garden');
-  }
-  function fresh() {
-    return !run || (run.phase === 'plan' && !run.waveIndex && !run.plants.size && !run.history.length);
   }
   function blur() {
     if (run?.phase === 'fight') {
@@ -156,6 +161,7 @@
     }
     targets = [];
     panel = name;
+    if (name !== 'confirm') pending = null;
     focus = -1;
     clearHover();
     if (name === 'custom') {
@@ -163,10 +169,7 @@
       setupTab = 0;
     }
     if (name === 'forecast') forecast = run.waveIndex;
-    if (name === 'maps') {
-      destination = run?.mapId || 0;
-      difficulty = run?.difficulty || normal;
-    }
+    if (name === 'maps') selection = new Selection(progress, run);
   }
   function menu() {
     controls.select(-1);
@@ -186,11 +189,13 @@
       dirty = true;
     } else if (!home && openMenu) menu();
   }
-  function requestMap(id, mode) {
-    if (fresh() || run.phase === 'won' || run.phase === 'lost') load(id, mode);
+  function startSelection() {
+    if (selection.canStart) requestMap(selection.mapId, selection.difficulty, selection.modeId);
+  }
+  function requestMap(id, difficulty, modeId = run?.modeId || basic.id) {
+    if (!run || run.fresh || run.phase === 'won' || run.phase === 'lost') load(id, difficulty, modeId);
     else {
-      destination = id;
-      difficulty = mode;
+      pending = { id, difficulty, modeId };
       show('confirm');
     }
   }
@@ -221,10 +226,7 @@
     } else {
       controls.select(-1);
       if (run.phase === 'won') {
-        if (!run.custom) {
-          const best = Math.max(run.hp, score(run.mapId, run.difficulty));
-          desktop.store(scoreKey(run.mapId, run.difficulty), String(best));
-        }
+        progress.record(run);
         tone(784);
       }
       show('results');
@@ -277,13 +279,15 @@
       const index = sections.indexOf(current?.section) + (k === 'tab' ? 1 : -1);
       const next = sections[(index + sections.length) % sections.length];
       focus = targets.findIndex((a) => a.action && a.section === next);
-      if (next === 'maps') focus += destination;
-      if (next === 'difficulty') focus += difficulties.indexOf(difficulty);
+      if (next === 'campaignMode') focus += modes.indexOf(byId(selection.modeId));
+      if (next === 'maps') focus += selection.mapId - selection.page.start;
+      if (next === 'pages') focus += pages.indexOf(selection.page);
+      if (next === 'difficulty') focus += difficulties.indexOf(selection.difficulty);
       if (next === 'waves') focus += forecast % 20;
       return;
     }
     if (k === 'enter') {
-      if (['maps', 'difficulty'].includes(current?.section)) requestMap(destination, difficulty);
+      if (['maps', 'difficulty'].includes(current?.section)) startSelection();
       else current?.action?.();
       return;
     }
@@ -292,12 +296,11 @@
     const vertical = k === 'up' || k === 'down';
     if (panel === 'maps' && ['maps', 'difficulty'].includes(current.section)) {
       if (vertical) {
-        const next = destination + delta;
-        if (maps[next] && unlocked(next)) destination = next;
-        focus = targets.findIndex((a) => a.section === 'maps') + destination;
+        selection.move(delta);
+        focus = targets.findIndex((a) => a.section === 'maps') + selection.mapId - selection.page.start;
       } else {
-        difficulty = difficulties[difficulties.indexOf(difficulty) + delta] || difficulty;
-        focus = targets.findIndex((a) => a.section === 'difficulty') + difficulties.indexOf(difficulty);
+        selection.changeDifficulty(delta);
+        focus = targets.findIndex((a) => a.section === 'difficulty') + difficulties.indexOf(selection.difficulty);
       }
     } else if (current.section === 'waves') {
       forecast = Math.max(0, Math.min(run.map.waves.length - 1, forecast + delta * (vertical ? 10 : 1)));
@@ -760,55 +763,55 @@
     });
   }
   function campaign(l, y) {
-    text(l, y + 137, 'Survive 20 waves on any difficulty to unlock the next clearing.', 21, pale);
-    section = 'maps';
-    maps.forEach((map, i) => {
-      const b = y + 181 + 93 * i,
-        allowed = unlocked(i),
-        active = i === destination;
-      const over = area(l, b, 540, 81, allowed ? () => (destination = i) : null);
-      box(l, b, 540, 81, active ? '#3b3625' : over && allowed ? moss : '#10231e', active ? gold : edge);
-      text(l + 24, b + 40, pad(i + 1), 22, allowed ? gold : dim);
-      text(l + 85, b + 28, map.name, 23, allowed ? cream : pale, 'left', true);
-      const count = map.entrances.length;
-      text(
-        l + 85,
-        b + 57,
-        count + (count > 1 ? ' entrances' : ' entrance') + '   ·   ' + map.forms + ' forms',
-        18,
-        pale
-      );
-      const best = score(i, difficulty);
-      text(
-        l + 516,
-        b + 40,
-        !allowed ? 'Locked' : best ? 'Best ' + best + '%' : active ? 'Selected' : 'Open',
-        19,
-        allowed ? gold : dim,
-        'right'
-      );
-    });
-    const right = l + 580;
-    previewMap(screen, maps[destination], right, y + 181);
-    screen.outline(right, y + 181, 500, 260, edge, 1.5);
-    caption(right, y + 487, 'Difficulty');
-    text(right + 500, y + 487, difficulty.health + '% enemy health', 19, gold, 'right');
-    section = 'difficulty';
-    difficulties.forEach((mode, i) =>
+    const { mapId, modeId, difficulty, page, canStart } = selection;
+    section = 'campaignMode';
+    modes.forEach((mode, i) =>
       button(
-        right + 127 * i,
-        y + 516,
-        119,
-        62,
-        mode.name,
-        () => (difficulty = mode),
-        mode === difficulty ? 'active' : 'normal',
-        20
+        l + 322 + i * 230, y + 39, 219, 56, mode.name,
+        () => selection.selectMode(mode.id), mode.id === modeId ? 'active' : 'normal'
       )
     );
-    text(right + 250, y + 622, maps[destination].name + '   ·   ' + difficulty.name, 22, cream, 'center');
+    text(l, y + 139, selection.completed + ' / ' + maps.length + ' cleared', 21, gold, 'left', true);
+    text(l + 1080, y + 139, selection.description, 20, pale, 'right', false, 880);
+    section = 'pages';
+    pages.forEach((group, i) =>
+      button(l + 110 * i, y + 174, 100, 46, group.label,
+        () => (selection.mapId = group.start), group === page ? 'active' : 'normal')
+    );
+    section = 'maps';
+    for (let i = page.start; i < page.end; i++) {
+      const map = maps[i], boss = map.boss;
+      const b = y + 234 + 95 * (i - page.start);
+      const active = i === mapId;
+      const allowed = progress.unlocked(modeId, i);
+      const over = area(l, b, 540, 84, () => (selection.mapId = i));
+      box(l, b, 540, 84, active ? '#3b3625' : over ? moss : '#10231e', active ? gold : edge);
+      text(l + 18, b + 42, pad(i + 1), 20, allowed || active ? gold : dim);
+      screen.sprite(boss.sprite, l + 89, b + 42, 72);
+      text(l + 138, b + 29, map.name, 22, allowed || active ? cream : pale, 'left', true);
+      text(l + 138, b + 58, boss.name + '   ·   Lv ' + boss.bossLevel, 17, pale);
+      text(l + 518, b + 42, selection.status(i), 18, allowed ? gold : dim, 'right');
+    }
+    const right = l + 580;
+    const map = maps[mapId];
+    previewMap(screen, map, right, y + 174);
+    screen.outline(right, y + 174, 500, 260, edge, 1.5);
+    const count = map.entrances.length;
+    text(right, y + 471, map.name, 24, cream, 'left', true);
+    const entrances = count + (count > 1 ? ' entrances' : ' entrance');
+    text(right + 500, y + 471, entrances + '   ·   ' + map.forms + ' forms', 18, pale, 'right');
+    text(right, y + 513, map.boss.name + '   ·   Level ' + map.boss.bossLevel, 20, gold);
+    text(right, y + 543, map.boss.phase, 17, pale, 'left', false, 500);
+    caption(right, y + 598, 'Difficulty');
+    text(right + 500, y + 598, difficulty.health + '% enemy health', 19, gold, 'right');
+    section = 'difficulty';
+    difficulties.forEach((d, i) =>
+      button(right + 127 * i, y + 621, 119, 62, d.name, () => (selection.difficulty = d),
+        d === difficulty ? 'active' : 'normal', 20)
+    );
     section = 'start';
-    button(right, y + 657, 500, 70, 'Start map', () => requestMap(destination, difficulty), 'primary', 25);
+    button(right, y + 721, 500, 72, selection.startLabel,
+      canStart ? startSelection : null, 'primary', canStart ? 25 : 20);
   }
   function custom(l, y, r) {
     const s = setup.settings;
@@ -1133,7 +1136,7 @@
       garden: run?.garden?.choices.length ? (run.garden.recap.length ? 638 : 557)
         : 158 + 98 * Math.ceil((run?.garden?.notes.length || 0) / 2) + (run?.garden?.recap.length && !run.active ? 80 : 0),
       custom: 844,
-      maps: 764,
+      maps: 830,
       forecast: 720,
       statistics: 830,
       settings: 544,
@@ -1146,6 +1149,8 @@
       l = x + 36,
       r = x + w - 36;
     const won = run?.phase === 'won';
+    const destination = pending?.id ?? 0;
+    const same = destination === run?.source && (run?.custom || pending?.modeId === run?.modeId);
     targets = [];
     screen.rect(0, 0, 1672, height, '#000806bb');
     box(x, y, w, h, '#091915fc', '#967e50', 20);
@@ -1158,7 +1163,7 @@
       settings: 'Settings',
       help: 'Protect the eggs',
       confirm:
-        destination === run?.source
+        same
           ? 'Restart this map?'
           : destination?.custom
             ? 'Start a custom game?'
@@ -1327,8 +1332,8 @@
         y + 216,
         300,
         62,
-        destination === run.source ? 'Restart' : 'Change map',
-        () => load(destination, difficulty),
+        same ? 'Restart' : 'Change map',
+        () => load(destination, pending.difficulty, pending.modeId),
         'primary'
       );
     } else {
@@ -1344,7 +1349,8 @@
       if (won)
         summary = run.custom
           ? 'All ' + run.map.waves.length + ' waves cleared.'
-          : 'Personal best   ·   ' + score(run.mapId, run.difficulty) + '%';
+          : (run.mapId + 1 === maps.length ? 'Campaign complete   ·   ' : '') +
+            'Personal best   ·   ' + progress.scores(run.modeId, run.difficulty)[run.mapId] + '%';
       text(l, y + 234, summary, 21, pale);
       if (run.garden) run.garden.recap.forEach((row, i) =>
         text(l, y + 374 + 24 * i, row.title + '    ' + row.info, 17, gold));
@@ -1378,7 +1384,8 @@
     }
     if (!targets[focus]?.action) {
       focus = targets.findIndex((a) => a.section !== 'close' && a.action);
-      if (panel === 'maps') focus += destination;
+      if (panel === 'maps')
+        focus = targets.findIndex((a) => a.section === 'maps') + selection.mapId - selection.page.start;
       if (panel === 'custom') focus = targets.findIndex((a) => a.section === 'presets');
       if (panel === 'forecast') focus = targets.findIndex((a) => a.section === 'waves') + (forecast % 20);
       if (panel === 'results') focus = targets.findIndex((a) => a.section === 'actions');
@@ -1458,7 +1465,7 @@
   function frame(dt, h, focused = true) {
     time += dt;
     height = h;
-    if (desktop.ready() && fresh() && panel !== 'custom' && restart(run?.source ?? -1, run?.difficulty))
+    if (desktop.ready() && (!run || run.fresh) && panel !== 'custom' && restart(run?.source ?? -1, run?.difficulty, run?.modeId))
       return false;
     targets = [];
     if (home) {
@@ -1508,7 +1515,7 @@
   }
   return {
     atMenu: () => home,
-    load: (id, name) => load(id, difficultyNamed(name)),
+    load: (id, name, modeId) => load(id, difficultyNamed(name), modeId || basic.id),
     loadCustom(raw) {
       let settings;
       try {

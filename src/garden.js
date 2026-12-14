@@ -1,4 +1,4 @@
-// Optional custom rules. The two independent draws repeat on a restart.
+// Optional campaign and custom rules. The two independent draws repeat on a restart.
 const Garden = ((data, Effects, Spirits) => {
   const { cell, x, y, width, height, neighbors, towers } = data;
   const rules = [
@@ -107,9 +107,9 @@ const Garden = ((data, Effects, Spirits) => {
   const live = (e) => !e.decoy && e.life > 0;
   const near = (a, b, radius) => Math.hypot(a.x - b.x, a.y - b.y) <= radius;
   class State {
-    constructor(run) {
+    constructor(run, settings) {
       this.run = run;
-      this.s = run.custom;
+      this.s = settings;
       this.picks = [];
       this.choices = [];
       this.recap = [];
@@ -154,7 +154,7 @@ const Garden = ((data, Effects, Spirits) => {
       this.lastPick = null;
       if (this.s.mutations !== 'On') return;
       const wave = this.run.waveIndex + 1;
-      const interval = this.s.waves === 5 ? 1 : 3;
+      const interval = this.run.map.waves.length === 5 ? 1 : 3;
       const full = 1 + 2 * interval;
       if (wave <= full ? (wave - 1) % interval : (wave - full) % 5) return;
       const draw = random(this.s.seed ^ Math.imul(wave, 0x85ebca6b));

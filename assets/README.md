@@ -51,7 +51,7 @@ Use case: background-extraction. Convert the provided bestiary sheet into a prod
 
 ## [Boss upgrades](boss-levels.webp)
 
-The ten level 1 bosses use [the original sheet](enemies.webp). Custom Game uses a separate transparent 1280 × 1024 WebP for the 20 upgraded bosses.
+The ten level 1 bosses use [the original sheet](enemies.webp). Campaign and Custom Game share a separate transparent 1280 × 1024 WebP for the 20 upgraded bosses.
 
 Read the sheet left to right in 256 × 256 cells. The first two rows hold level 2 (sprites 36–45) and the last two hold level 3 (sprites 46–55). Each pair follows the [boss rotation](../src/enemies.js).
 

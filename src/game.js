@@ -1,5 +1,5 @@
 // A run owns all mutable rules. Rendering observes it and consumes optional effects.
-const Thornkeep = ((data, Garden, Planning, Reports, Effects) => {
+const Thornkeep = ((data, Garden, Planning, Reports, Effects, modes) => {
   const { enemy, towers, upgradeCosts, stats, neighbors, surrounding, x, y, width, height, edgeTile } = data;
   const step = 1 / 30;
   const planningSeconds = 5;
@@ -99,22 +99,24 @@ const Thornkeep = ((data, Garden, Planning, Reports, Effects) => {
   }
 
   class Run {
-    constructor(source = 0, emit = () => {}, difficulty = data.normal) {
+    constructor(source = 0, emit = () => {}, difficulty = data.normal, modeId = modes.basic.id) {
       // A campaign index or an already generated clearing. Retain the latter for exact retries.
       this.source = source;
       this.mapId = Number.isInteger(source) ? source : null;
       this.map = this.mapId === null ? source : data.mapFor(source, difficulty);
       this.custom = this.map.custom;
       this.difficulty = this.custom ? data.difficultyNamed(this.custom.difficulty) : difficulty;
-      this.forms = this.custom?.towers ?? towers.slice(1, this.map.forms + 1).map((t) => t.id);
-      this.selling = this.custom?.selling ?? 100;
+      this.modeId = this.custom ? null : modeId;
+      const rules = this.custom || modes.rulesFor(modeId, this.mapId, this.map.forms);
+      this.forms = rules.towers;
+      this.selling = rules.selling;
       this.emit = emit;
       this.phase = 'plan';
       this.waveIndex = 0;
       this.autoStart = false;
       this.waited = 0;
-      this.gold = this.custom?.gold ?? 50;
-      this.maxHp = this.custom?.health ?? 100;
+      this.gold = rules.gold;
+      this.maxHp = rules.health;
       this.hp = this.maxHp;
       this.history = [];
       this.statistics = new Reports.Ledger();
@@ -124,7 +126,11 @@ const Thornkeep = ((data, Garden, Planning, Reports, Effects) => {
       this.shells = [];
       this.planner = new Planning(this, routes);
       this.refreshPaths();
-      this.garden = this.custom && Garden.active(this.custom).length ? new Garden.State(this) : null;
+      this.garden = Garden.active(rules).length ? new Garden.State(this, rules) : null;
+    }
+    get fresh() {
+      return this.phase === 'plan' && !this.waveIndex && !this.plants.size && !this.history.length &&
+        !this.garden?.picks.length;
     }
     get healthLabel() {
       return this.custom ? this.hp + '/' + this.maxHp : this.hp + '%';
@@ -702,6 +708,7 @@ const Thornkeep = ((data, Garden, Planning, Reports, Effects) => {
   typeof module !== 'undefined' ? require('./garden.js') : Garden,
   typeof module !== 'undefined' ? require('./planning.js') : Planner,
   typeof module !== 'undefined' ? require('./statistics.js') : Statistics,
-  typeof module !== 'undefined' ? require('./effects.js') : Effects
+  typeof module !== 'undefined' ? require('./effects.js') : Effects,
+  typeof module !== 'undefined' ? require('./campaign-modes.js') : CampaignModes
 );
 if (typeof module !== 'undefined') module.exports = Thornkeep;

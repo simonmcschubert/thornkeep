@@ -155,12 +155,12 @@ public:
                                   "thornkeep", channel, REVISION, installedPath(),
                                   QCoreApplication::applicationFilePath()});
     }
-    Q_INVOKABLE bool restart(int map, QString difficulty, QString custom = {}) {
+    Q_INVOKABLE bool restart(int map, QString difficulty, QString custom = {}, QString mode = {}) {
         QStringList args;
         if (!custom.isEmpty())
             args = {"--custom", custom};
         else if (map >= 0)
-            args = {"--map", QString::number(map), difficulty};
+            args = {"--map", QString::number(map), difficulty, mode};
         if (pending && QProcess::startDetached(installedPath(), args)) {
             // A frame can request the restart. Let Qt finish painting before it closes the Wayland window.
             pending = false;
@@ -213,13 +213,13 @@ public:
         global.setProperty("trail", engine.newQObject(&trail));
         global.setProperty("screen", engine.newQObject(&screen));
         QString program;
-        for (auto file : {":/enemies.js", ":/campaign.js", ":/effects.js", ":/spirits.js",
-                          ":/garden.js", ":/planning.js", ":/statistics.js", ":/game.js",
+        for (auto file : {":/enemies.js", ":/clearings.js", ":/campaign.js", ":/effects.js", ":/spirits.js",
+                          ":/garden.js", ":/campaign-modes.js", ":/planning.js", ":/statistics.js", ":/game.js",
                           ":/custom.js", ":/controls.js", ":/forest.js", ":/desktop.js"})
             program += QString::fromUtf8(readFile(file)) + "\n";
         ui = checked(engine.evaluate(program, "Thornkeep"));
         if (args.size() >= 3 && args[1] == "--map")
-            call("load", {args[2].toInt(), args.value(3)});
+            call("load", {args[2].toInt(), args.value(3), args.value(4)});
         if (args.size() == 3 && args[1] == "--custom")
             call("loadCustom", {args[2]});
         connect(&timer, &QTimer::timeout, this, [this] {

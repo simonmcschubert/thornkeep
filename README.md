@@ -29,11 +29,21 @@ The candidate runs an offline self-test before replacing the launcher copy. If y
 
 ## Start a campaign
 
-Choose **Campaign**, select an unlocked clearing and check its opening routes. Pick a difficulty and choose **Start map** to begin planning. Easy gives enemies 75% of their usual health, Normal keeps the original balance, Hard gives them 120% and Expert gives them 140%.
+Choose **Campaign** and pick one of three modes. All three share the same 30 clearings and bosses.
 
-Any win unlocks the next clearing on every difficulty. Choose **Next map** to continue on the same difficulty. After a loss or the final clearing, **Play again** restarts that map.
+- **Basic** uses the original campaign rules.
+- **Mutation** lets you choose a card before waves 1, 4 and 7. Before waves 12 and 17, keep all three or swap one.
+- **Living Map** brings forest spirits to the battlefield. Watch for a dashed circle before a spirit acts.
 
-Each map records your best remaining nest health separately for each difficulty. Existing scores count toward Normal. A perfect run keeps all 100 health.
+Press **V** to inspect your mutations or read about the spirits. Replaying a clearing with the same choices and defenses repeats the draws and visits. See [Garden modes](#garden-modes) for the effects.
+
+Use the numbered tabs to browse six maps at a time. Select any map, including a locked one, to preview its routes, boss and ability. Each clearing has 20 waves. Wave 20 features a different boss on each map. Each of the ten families appears once at level 1 on maps 1–10, level 2 on maps 11–20 and level 3 on maps 21–30.
+
+Pick an unlocked map and a difficulty, then choose **Start map**. Easy gives enemies 75% of their usual health, Normal keeps the original balance, Hard gives them 120% and Expert gives them 140%.
+
+Each mode starts at map 1. A win unlocks the next clearing on every difficulty within that mode. **Next map** keeps the mode and difficulty. After a loss or the final clearing, **Play again** restarts that map.
+
+Scores track your best remaining nest health for each mode, map and difficulty. A perfect run keeps all 100 health. Your previous campaign scores and unlocks carry over to Basic. If you finished the original six maps, you can start at Reed Steps.
 
 The bottom dock shows the wave, nest health, gold and speed. Click the speed to cycle through 1×, 2× and 4×. **Start wave** becomes **Pause** during combat and **Resume** when paused.
 
@@ -57,7 +67,7 @@ In **Advanced**, set starting gold, nest health, gold income, enemy composition 
 
 In Custom Game, each family starts at level 1, returns at level 2 and stays at level 3 from its third appearance onward. Each upgrade strengthens the boss's ability. Compared with level 1 on the same wave, level 2 has 15% more health and level 3 has 30% more. Press **W** to check the forecast or see [all 30 bosses and their abilities](assets/README.md#boss-upgrades).
 
-**Marathon** reaches level 2 on wave 110. To face all three levels, choose **200 waves** and **Every 5**. Level 2 begins on wave 55 and level 3 on wave 105. Campaign bosses always stay at level 1.
+**Marathon** reaches level 2 on wave 110. To face all three levels, choose **200 waves** and **Every 5**. Level 2 begins on wave 55 and level 3 on wave 105.
 
 All twelve tower forms are available by default. Keep at least one enabled. Tower selling can be disabled or refund 100% (default), 70%, 50% or 25% of the total spent, rounded down to whole gold. Undo still reverses the full planning action.
 
@@ -136,7 +146,7 @@ Press **W** to see each group's entrance, launch time, abilities and resistances
 | **Mirror fox** creates a decoy one step ahead at its first bend. It draws fire for up to two seconds and cannot damage the nest. | **Mist vixen** casts two decoys at each bend. |
 | **Quartz crab** has three crystals. Each absorbs 80% of one hit. | **Geode king** regrows all three crystals at every bend. |
 
-Summoned mites, hatchlings and decoys pay no gold. Each campaign map ends with one boss encounter. The Crown eater returns in Last Light with runners from another entrance.
+Summoned mites, hatchlings and decoys pay no gold. Moonchaser guards Last Light. Crown breaker and Kingsbane bring runners from another entrance.
 
 ## Choosing a defense
 
@@ -220,7 +230,8 @@ Run `bash test/linux.sh build/Thornkeep` from the repository root to test deskto
 Run `node --test` from the repository root with Node.js 22 for gameplay, interface, update and balance tests. The campaign tests include complete solutions.
 
 - [Enemies](src/enemies.js) defines the ten families, their abilities and the boss rotation.
-- [Campaign](src/campaign.js) defines the maps, wave schedules and tower stats.
+- [Clearings](src/clearings.js) lists the shared layouts, wave orders and boss families in save order. [Campaign](src/campaign.js) builds the maps and waves and defines tower stats.
+- [Campaign modes](src/campaign-modes.js) maps stable mode IDs to Garden rules and creates fresh settings for each run. Both clients share its selection and progress logic. Keep IDs stable across rule changes so scores and restarts stay with the right mode.
 - [Planning](src/planning.js) tracks blueprints and scores placement previews for both clients.
 - [Garden](src/garden.js) handles mutation offers, interactions and recaps. [Spirits](src/spirits.js) schedules visits. Both use the same [combat effects](src/effects.js) as plants.
 - [Custom Game](src/custom.js) defines the presets, random clearings and custom wave schedules.
