@@ -259,7 +259,7 @@ test('form previews change only the painted plant and keep ranks above the folia
   assert.deepEqual([...run.plants.keys()], [front, back]);
 });
 
-test('casting follows the flower while lightning jumps and piercing rays stay on target', () => {
+test('casting follows the flower while lightning jumps stay on target', () => {
   const lines = [];
   const brush = new Proxy(
     { line: (points) => lines.push(points) },
@@ -282,8 +282,9 @@ test('casting follows the flower while lightning jumps and piercing rays stay on
   assert.equal(ax, x);
   assert.ok(ay < y - 22);
   assert.deepEqual(cast('thunder', spot), [x, y]);
-  assert.deepEqual(cast('beam', { ...spot, type: 4, level: 2 }), [x, y]);
-  assert.deepEqual(cast('beam', spot), [x, y]);
+  const [mx, my] = cast('shot', { ...spot, type: 8, level: 2 });
+  assert.equal(mx, x);
+  assert.ok(my < y);
 });
 
 test('plant, resource and creature portraits have distinct slots on the shipped sheets', () => {

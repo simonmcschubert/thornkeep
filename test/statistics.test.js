@@ -87,20 +87,35 @@ test('Venom retains poison credit through ticks, another tower cashing it in and
   assert.deepEqual([b.record.damage, b.record.kills], [0, 0]);
 });
 
-test('slow time and accelerated cooldown go to the active support towers only', () => {
+test('pollen credits only extra health removed after resistance, without double counting or overkill', () => {
   const [g, left, frost, right] = battle(8, 6, 8);
   assert.ok(g.upgrade(right.id, 8));
+  const e = foe(g, 5, { 6: 0.5 });
+  g.fire(frost, 0);
+  assert.equal(frost.record.damage, 4);
+  assert.equal(frost.record.kills, 1);
+  assert.equal(left.record.damage, 0);
+  assert.equal(right.record.assisted, 1);
+  assert.equal(right.record.damage, 1);
+  const other = foe(g, 100);
+  g.fire(right, 0);
+  assert.equal(right.record.damage, 1 + right.damage);
+  g.directHit(frost, other, 100);
+  assert.equal(right.record.assisted, 1);
+  assert.equal(right.record.damage + frost.record.damage, 105);
+  g.statistics.finish(g);
+  const report = new Report(g);
+  assert.match(report.context(g.statistics.last[2]), /1 from pollen/);
+  assert.equal(g.statistics.totals.get(right.serial).assisted, 1);
+});
+
+test('slow time goes to the active Frost tower', () => {
+  const [g, frost] = battle(6);
   const e = foe(g, 500);
   g.fire(frost, 0);
   g.move(e, 0.5);
-  g.fire(frost, 0.5);
   assert.equal(frost.record.chill, 0.5);
-  assert.equal(left.record.boost, 0);
-  assert.equal(right.record.boost, right.haste * 0.5);
   assert.equal(frost.record.targets, 1);
-  frost.cd = 0;
-  g.fire(frost, 1);
-  assert.equal(right.record.boost, right.haste * 0.5);
 });
 
 test('reflections contribute to the mutation recap separately from the paid plant', () => {

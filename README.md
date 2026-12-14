@@ -84,7 +84,7 @@ Open **Custom Game → Garden**. Each preset supports **Mutations** or **Living 
 **Mutations** offers three cards before you build and again on waves 4 and 7. A five-wave game uses waves 1, 2 and 3. **Random** makes these opening picks for you. Every five waves after the third pick, keep all three or choose a new card and the one it replaces. The same seed and choices repeat the draw.
 
 - **The Moon Blinks** sends enemies back up to two tiles when the first enemy gets halfway to the base. **Briar Teeth** makes enemies bleed for four seconds after the first hit. They take damage for each tile they move, even in retreat.
-- **The Afterlife** sends a ghost back along the path every tenth kill. **The Other Side** copies each tower except Beam to the opposite side of the map at 35% power. Copies only appear when they act.
+- **The Afterlife** sends a ghost back along the path every tenth kill. **The Other Side** copies each tower to the opposite side of the map at 35% power. Copies only appear when they act.
 - With **Fairy Rings**, build towers on all four sides of an empty tile to remove nearby enemies’ resistances. **Scorched Earth** leaves burning trails at bends. **Thunderstorm** charges pairs of enemies.
 - **Last Wishes** makes every third enemy take 25% more damage for 12 seconds. If it dies during that time, its effects pass to the nearest enemy. **Blood Sacrifice** spreads the effects of every fifth enemy killed to all other enemies.
 
@@ -117,7 +117,7 @@ Press **B** to build as many planned Buds as you can afford, in drawing order. F
 
 Press **H** for the heatmap. Use **← →** to switch between level 1 tower types. Gold tiles are the best spots for the selected tower. Hover over a tile to preview how building there would change the path, including any planned towers. Dots mark relevant tiles along the path. Rings show an example Mortar blast, possible Thunder jumps or how far an enemy slowed by Frost could move. You can also see these estimates when choosing a tower type for a Bud.
 
-These are placement estimates. They use the fastest incoming enemy’s normal speed and the shape of the paths. Focus works best when it can keep attacking the same enemy. Frost scores higher when it slows enemies within range of Mortar. Neither tool spends gold on its own. Both pause the automatic countdown. **Esc** returns to building and **Space** starts the wave with the towers you’ve built.
+These are placement estimates. They use the fastest incoming enemy’s normal speed and the shape of the paths. Focus works best when it can keep attacking the same enemy. Frost scores higher when it slows enemies within range of Mortar. Bramble shows the number of thorn hits per path. Moonflower counts newly covered path tiles and towers that can hit enemies there. Neither tool spends gold on its own. Both pause the automatic countdown. **Esc** returns to building and **Space** starts the wave with the towers you’ve built.
 
 ## Compare towers
 
@@ -128,7 +128,7 @@ Press **T** or choose **Stats** during play or from Results. Combat pauses and t
 - **By type** shows totals and the lowest and highest individual results for the selected column. Sort by damage, kills or damage per gold. Expand a type and select a tower to inspect its damage history. Opening statistics with a tower pinned selects it if it fought in the last wave.
 - **On the map** colors towers by the selected metric on the last wave’s layout. Gold dots mark tiles enemies reached that wave. Select a tower to shade its range. **No enemies to attack** means the tower found no enemies in range that it could attack. A tower can still help by making the path to the base longer.
 
-Damage counts health removed after resistance, capped at remaining health. The finishing hit gets the kill. Frost also reports time enemies spent slowed. Beacon reports cooldown seconds saved. Garden effects and tower copies count separately.
+Damage counts health removed after resistance, capped at remaining health. The finishing hit gets the kill. Frost also reports time enemies spent slowed. Moonflower’s damage includes the extra health enemies lost to hits from other towers in its circle. The pollen figure shows that part of its total. The attacking tower keeps its own damage and the kill. Garden effects and tower copies count separately.
 
 Gold includes the Bud and all upgrades at the end of the wave. For **All waves**, damage per gold divides total damage by the sum of those costs across the waves each tower played. A tower keeps its history as a Bud when you choose a tower type. Sold towers remain in the totals. Building on the same tile starts a new history.
 
@@ -159,13 +159,13 @@ When you upgrade a Bud, you choose a tower type and gain its level 1 ability. At
 - **Focus** locks onto the enemy in range with the most health. Damage builds over three seconds to 5×, 6× or 7× the first hit. Cover a bend to hold the lock. Its range grows from 4.5 to 6.5 tiles.
 - **Mortar** marks the densest group and hits the marked spot 0.65 seconds later. The blast radius grows from 1.5 to 1.75 to 2 tiles.
 - **Frost** slows enemies within 1.5 tiles of impact for 2.5, 3 or 3.5 seconds, even after they leave its range. Ice around their feet shows the effect. Pair it with Mortar to keep runners inside the blast.
-- **Beam** aims at the enemy closest to the base and hits every enemy in a line to the edge of the map. Build it at the end of a straight path. Ability upgrades make the beam 25% and 50% wider than at level 1.
+- **Bramble** (Glasswater) hits every enemy once each time it enters any of the eight surrounding tiles, including diagonals. A straight path along one side gives three hits. Wrap it around a corner for five. Barbs adds 20%, 35% or 50% of base damage per repeat hit on the same enemy, up to four increases.
 - **Venom** targets enemies without poison first. Poison lasts 4, 5 or 6 seconds, even outside the tower’s range. Another hit deals the remaining damage immediately and renews the poison.
 - **Bloom** makes enemies killed in range explode. The blast radius grows from 1.45 to 1.65 to 1.85 tiles. Each explosion can trigger another beyond the tower’s range.
-- **Beacon** speeds up attacks from all eight surrounding tiles, including diagonals. Its bonus rises from 30% to 90% in steps of 15 percentage points. Gold vines show the connections. Only the strongest bonus applies.
+- **Moonflower** (Emberfen) attacks the enemy closest to the base. Enemies within 3.25 tiles take 20% more damage from allies firing from any distance. Poison, chill and timed Garden effects last 50% longer while enemies stay inside. Only the strongest pollen applies. Place the circle where several towers cover the same path.
 - **Reaper** (Emberfen) targets the enemy in range with the least health. At half health or less, enemies take 50%, 75% or 100% extra damage. Place it beside Bloom to start a chain.
 - **Thunder** (Hush Lake) strikes the enemy closest to the base, then jumps 2, 3 or 4 times to the nearest enemy it hasn't hit. Each jump can cross up to 2.5 tiles, even to another path or beyond the tower’s range.
-- **Flytrap** (Hush Lake) swallows a Cinder mite or Pale runner instantly. It ignores larger enemies. The green bar fills as it digests for 5, 4 or 3 seconds. A nearby Beacon speeds this up.
+- **Flytrap** (Hush Lake) swallows a Cinder mite or Pale runner instantly. It ignores larger enemies. The green bar fills as it digests for 5, 4 or 3 seconds.
 - **Hawkeye** (Last Light) hits the farthest enemy on the map. Each tile of straight-line distance adds 10%, 15% or 20% of its base damage. Try a corner far from the entrances.
 
 | Tower | Path A | Path B |
@@ -173,11 +173,11 @@ When you upgrade a Bud, you choose a tower type and gain its level 1 ability. At
 | Guard | Volley gives extra shots after kills | Heavy fires more slowly and hits harder, with no extra shots |
 | Focus | Surge reaches a higher peak | Memory holds charge for 1–3 seconds between locks |
 | Mortar | Crater widens the blast | Barrage fires smaller blasts that land after 0.35 seconds |
-| Beam | Prism widens the beam | Pierce gains damage through the first five enemies |
+| Bramble | Barbs increases damage on repeat hits | Snare slows by 20–40% for one second per hit |
 | Venom | With Spores, a dying enemy passes its poison to a nearby enemy | Toxin uses stronger poison on the enemy with the most health |
 | Frost | Winter slows enemies more and for longer | Mist slows enemies in a wider area |
 | Bloom | Meadow increases the blast radius | Briar deals more damage in a smaller blast |
-| Beacon | Chorus speeds up nearby towers | Solo doubles the bonus for the most expensive adjacent tower that attacks |
+| Moonflower | Radiance raises the damage bonus to 30–50% | Halo expands the circle and attack range to 3.75–4.75 tiles |
 | Reaper | Harvest hits harder at half health or less | Cull gives a smaller damage bonus starting at 70–90% health |
 | Thunder | Chain reaches more enemies | Bolt strikes harder and jumps once |
 | Flytrap | Hunger digests faster | Vines reaches farther |
@@ -212,8 +212,8 @@ While choosing a tower type, these keys take over from the board shortcuts. Pres
 
 | | | | |
 | --- | --- | --- | --- |
-| **1** Guard | **2** Focus | **3** Mortar | **4** Beam |
-| **Q** Venom | **W** Frost | **E** Bloom | **R** Beacon |
+| **1** Guard | **2** Focus | **3** Mortar | **4** Bramble |
+| **Q** Venom | **W** Frost | **E** Bloom | **R** Moonflower |
 | **A** Reaper | **S** Thunder | **D** Flytrap | **F** Hawkeye |
 
 ## Development

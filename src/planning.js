@@ -38,31 +38,13 @@ const Planner = ((data) => {
     return { length, longest, passes };
   }
 
-  // Count tiles along a single ray, including other lanes beyond the leader.
-  function lineUp(id, tiles, width) {
-    let best = [];
-    for (const to of tiles) {
-      const dx = x(to) - x(id),
-        dy = y(to) - y(id);
-      const delta = (Math.hypot(dx, dy) * width) / 2;
-      const hits = [];
-      for (const p of tiles) {
-        const a = x(p) - x(id),
-          b = y(p) - y(id);
-        if (a * dx + b * dy > 0 && Math.abs(dx * b - dy * a) <= delta) hits.push(p);
-      }
-      if (hits.length > best.length) best = hits;
-    }
-    return best;
-  }
-
   // Geometric estimates for the fastest incoming species, never a combat prediction.
   function estimate(g, id, t, paths, planned) {
     const type = t.type;
     const unit = g.wave.roster.reduce((a, b) => (a.speed >= b.speed ? a : b));
     const speed = unit.speed;
     const tiles = Array.from(new Set([].concat(...paths)));
-    const near = tiles.filter((p) => distance(p, id) <= t.range);
+    const near = tiles.filter((p) => (t.thorns ? surrounding[id].includes(p) : distance(p, id) <= t.range));
     const lanes = paths.map((p) => coverage(p, id, t.range));
     const length = lanes.reduce((sum, lane) => sum + lane.length, 0) / lanes.length;
     const time = length / speed;
@@ -91,11 +73,12 @@ const Planner = ((data) => {
           countLabel(round(drift), 'tile') + ' before impact · radius ' + t.blast + (slow ? ' · Frost nearby' : '');
         break;
       }
-      case 4:
-        marks = lineUp(id, tiles, t.beamWidth);
-        score = marks.length;
-        label = countLabel(score, 'path tile') + ' in the best line';
+      case 4: {
+        const hits = paths.map((path) => path.filter((p) => near.includes(p)).length);
+        score = hits.reduce((sum, n) => sum + n, 0) / paths.length;
+        label = 'Thorn hits per path · ' + hits.join(' / ');
         break;
+      }
       case 5:
         score += passes * t.duration;
         label = countLabel(round(t.duration * speed), 'tile') + ' while poisoned · ' + visits;
@@ -126,16 +109,21 @@ const Planner = ((data) => {
         break;
       }
       case 8: {
-        let count = 0;
-        score = 0;
-        for (const n of surrounding[id]) {
-          const ally = g.plants.get(n) || (planned.has(n) && { id: n });
-          if (!ally || ally.haste) continue;
-          const gain = Math.max(0, t.haste - g.beaconBonus(ally));
-          if (gain) count++;
-          score += gain;
+        const plants = Array.from(g.plants.values());
+        const allies = plants.filter((p) => p.id !== id && p.damage && !p.pollen);
+        const flowers = plants.filter((p) => p.pollen >= t.pollen);
+        for (const n of planned) if (n !== id) allies.push({ id: n, range: stats(0).range });
+        const fresh = near.filter((at) => !flowers.some((p) => distance(p.id, at) <= p.range));
+        let shared = 0;
+        for (const ally of allies) {
+          const overlap = fresh.filter((at) =>
+            ally.thorns ? surrounding[ally.id].includes(at) : distance(ally.id, at) <= ally.range
+          );
+          if (overlap.length) shared++;
+          score += (overlap.length / speed) * t.pollen;
         }
-        label = countLabel(count, 'tower') + ' boosted · +' + Math.round(100 * score) + '% total attack speed';
+        const attackers = shared === 1 ? '1 attacker covers' : shared + ' attackers cover';
+        label = countLabel(fresh.length, 'new pollen tile') + ' · ' + attackers + ' this stretch';
         break;
       }
       case 9:
@@ -162,7 +150,7 @@ const Planner = ((data) => {
         label = '+' + Math.round(score * t.perTile * 100) + '% average damage from distance';
         break;
     }
-    if (!near.length && type !== 8) label = 'No path in range';
+    if (!near.length) label = 'No path in range';
     return { score, label, point, marks, extra };
   }
 

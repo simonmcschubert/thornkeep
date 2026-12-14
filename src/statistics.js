@@ -1,8 +1,8 @@
 // A placement keeps its identity through upgrades and undo. Reusing its tile starts a new history.
 const Statistics = ((data) => {
   const { towers, x, y, branchInfo } = data;
-  const counters = ['damage', 'kills', 'targets', 'chill', 'boost', 'investment'];
-  const empty = () => ({ damage: 0, kills: 0, targets: 0, chill: 0, boost: 0, investment: 0 });
+  const counters = ['damage', 'kills', 'targets', 'chill', 'assisted', 'investment'];
+  const empty = () => ({ damage: 0, kills: 0, targets: 0, chill: 0, assisted: 0, investment: 0 });
   function add(total, row) {
     for (const key of counters) total[key] += row[key];
     total.value = total.damage / total.investment;
@@ -162,10 +162,10 @@ const Statistics = ((data) => {
       } else {
         if (this.retired(r)) parts.push('Sold after wave ' + r.last);
         if (this.all) parts.push(r.first === r.last ? '1 wave' : r.last - r.first + 1 + ' waves');
-        if (r.type !== 8 || r.targets) parts.push(r.targets ? r.targets + ' in range' : 'No enemies to attack');
+        parts.push(r.targets ? r.targets + ' in range' : 'No enemies to attack');
       }
       if (r.type === 6 || r.chill) parts.push(r.chill.toFixed(1) + 's slowed');
-      if (r.type === 8 || r.boost) parts.push(r.boost.toFixed(1) + 's cooldown saved');
+      if (r.type === 8 || r.assisted) parts.push(number(r.assisted) + ' from pollen');
       return parts.join(' · ');
     }
     description() {

@@ -175,7 +175,7 @@ test('the fifth death shares status time and the tenth returns a ghost that hits
   assert.equal(g.garden.ghosts[0].at < 3, true);
 });
 
-test('mirror every form across the board except Beam without another occupancy or full strength kill', () => {
+test('mirror every form across the board without another occupancy or full strength kill', () => {
   for (let type = 0; type <= 12; type++) {
     const g = battle('mirror');
     const id = cell(10, 4);
@@ -183,38 +183,34 @@ test('mirror every form across the board except Beam without another occupancy o
     if (type) assert.ok(g.upgrade(id, type));
     assert.equal(g.plants.size, 1);
     const t = g.garden.mirrors.get(cell(7, 6));
-    if (type === 4) {
-      assert.equal(t, undefined);
-      continue;
-    }
     assert.equal(t.type, type);
     const e = mob(g);
-    if (type === 8) assert.ok(g.haste({ id: cell(8, 6) }) > 0);
-    else {
-      g.fire(t, 0);
-      if (type === 3) g.blast(e, g.shells[0]);
-      assert.ok(e.life > 0 && e.life < e.hp, 'form ' + type);
-      assert.equal(g.garden.scores.mirror.count, 1);
-    }
+    if (type === 4) g.enterTile(e, cell(7, 5));
+    else g.fire(t, 0);
+    if (type === 3) g.blast(e, g.shells[0]);
+    assert.ok(e.life > 0 && e.life < e.hp, 'form ' + type);
+    assert.equal(g.garden.scores.mirror.count, 1);
   }
 });
 
-test('a reflected Solo Beacon boosts exactly one neighbor even when a plant shares its tile', () => {
+test('reflected pollen is weaker and extends timed Garden effects without stacking', () => {
   const g = battle('mirror');
-  const beacon = cell(10, 4), bud = cell(11, 4), opposite = cell(6, 6);
-  g.plant(beacon);
-  g.upgrade(beacon, 8);
-  g.upgrade(beacon, 8, 2);
-  g.plant(bud);
-  const bonus = g.plants.get(beacon).haste;
-  const reflected = g.garden.mirrors.get(opposite);
-  assert.equal(g.haste(reflected), bonus * 0.35);
-  g.plant(opposite);
-  g.upgrade(opposite, 1);
-  assert.equal(g.haste(g.plants.get(opposite)), bonus * 0.35);
-  assert.equal(g.haste(reflected), 0);
-  assert.equal(g.haste(g.plants.get(bud)), bonus);
-  assert.equal(g.haste(g.garden.mirrors.get(bud)), 0);
+  const id = cell(10, 4);
+  g.plant(id);
+  g.upgrade(id, 8);
+  const e = mob(g, 6, 6);
+  const real = g.plants.get(id);
+  g.strike(e, 10, 1);
+  assert.equal(e.life, 100 - 10 * (1 + real.pollen * 0.35));
+  assert.equal(real.record.damage, 0);
+  const fx = g.garden.fx;
+  fx.apply(e, 'marked', { duration: 2, bonus: 0.25 });
+  fx.tick(1 + real.linger * 0.35);
+  assert.equal(fx.get(e, 'marked').duration, 1);
+  e.x = 8;
+  assert.equal(g.flowerAt(e), real);
+  fx.tick(1.5);
+  assert.equal(fx.get(e, 'marked'), undefined);
 });
 
 function visit(kind) {

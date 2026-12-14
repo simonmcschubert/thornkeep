@@ -730,7 +730,7 @@ footer svg,
 }
 #inspector .strip {
   display: grid;
-  grid-template-columns: 3em 6em 3.8em 14.5em 11em 6.5em 6em 9.5em 4em;
+  grid-template-columns: 3em 7em 3.8em 14.5em 11em 6.5em 5em 9.5em 4em;
 }
 .pin {
   color: var(--muted);

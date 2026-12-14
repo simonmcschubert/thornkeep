@@ -54,7 +54,7 @@ const Garden = ((data, Effects, Spirits) => {
       'mirror',
       64,
       'The Other Side',
-      'Each tower except Beam gets a copy on the opposite side of the map with 35% of its power.',
+      'Each tower gets a copy on the opposite side of the map with 35% of its power.',
       'triggered',
       'No copy found a target',
     ],
@@ -92,6 +92,8 @@ const Garden = ((data, Effects, Spirits) => {
     ],
   ].map(([id, icon, title, info, unit, idle]) => ({ id, icon, title, info, unit, idle }));
 
+  const suppliesEffect = (id) => id === 4 || id === 5 || id === 6;
+
   function random(seed) {
     // Mix neighboring clearing seeds before the first small draw.
     seed = Math.imul(seed ^ (seed >>> 16), 0x7feb352d);
@@ -102,7 +104,7 @@ const Garden = ((data, Effects, Spirits) => {
     };
   }
   function record() {
-    return { count: 0, damage: 0, kills: 0, boost: 0, chill: 0, targets: 0, pulse: -Infinity };
+    return { count: 0, damage: 0, kills: 0, assisted: 0, chill: 0, targets: 0, pulse: -Infinity };
   }
   const live = (e) => !e.decoy && e.life > 0;
   const near = (a, b, radius) => Math.hypot(a.x - b.x, a.y - b.y) <= radius;
@@ -137,12 +139,14 @@ const Garden = ((data, Effects, Spirits) => {
     context(card) {
       const plants = [...this.run.plants.values()];
       if (card.id === 'mirror') {
-        const types = [...new Set(plants.filter((t) => t.type !== 4).map((t) => towers[t.type].name))];
+        const types = [...new Set(plants.map((t) => towers[t.type].name))];
         return types.length ? 'Copies ' + types.join(', ') : 'Copies don’t block enemy paths';
       }
       if (card.id === 'ring') return 'Any four towers work, including Buds';
       if (card.id === 'blood') {
-        const sources = this.run.forms.filter((id) => id === 5 || id === 6).map((id) => towers[id].name);
+        const sources = this.run.forms.filter(suppliesEffect).map((id) =>
+          id === 4 ? 'Bramble (Snare)' : towers[id].name
+        );
         return (
           'Passes effects from ' + [...sources, 'mutations', ...(this.spirits ? ['spirits'] : [])].join(', ')
         );
@@ -164,7 +168,7 @@ const Garden = ((data, Effects, Spirits) => {
           (c.id !== 'ring' || this.s.resistances === 'On') &&
           (c.id !== 'blood' ||
             this.picks.some((p) => ['ring', 'thorn', 'fire', 'wake', 'storm'].includes(p.id)) ||
-            this.run.forms.some((id) => id === 5 || id === 6))
+            this.run.forms.some(suppliesEffect))
       );
       // At least one choice needs neither a specific plant nor a particular layout.
       const ready = pool.filter((c) => !['blood', 'mirror', 'ring', 'fire'].includes(c.id));
@@ -231,7 +235,6 @@ const Garden = ((data, Effects, Spirits) => {
     reflect(t) {
       if (!this.scores.mirror) return;
       const id = cell(width - 1 - t.x, height - 1 - t.y);
-      if (t.type === 4) return this.mirrors.delete(id);
       const old = this.mirrors.get(id);
       const copy = Object.assign({}, t, {
         id,
@@ -244,7 +247,7 @@ const Garden = ((data, Effects, Spirits) => {
         lock: old?.lock,
         flash: -Infinity,
       });
-      for (const key of ['damage', 'burst', 'dot', 'slow', 'haste']) if (copy[key]) copy[key] *= 0.35;
+      for (const key of ['damage', 'burst', 'dot', 'slow', 'snare', 'pollen', 'linger']) if (copy[key]) copy[key] *= 0.35;
       this.mirrors.set(id, copy);
     }
     flash(t) {
