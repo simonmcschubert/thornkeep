@@ -217,7 +217,7 @@ public:
         QString program;
         for (auto file : {":/enemies.js", ":/clearings.js", ":/campaign.js", ":/effects.js", ":/spirits.js",
                           ":/garden.js", ":/campaign-modes.js", ":/planning.js", ":/statistics.js", ":/game.js",
-                          ":/custom.js", ":/controls.js", ":/forest.js", ":/desktop.js"})
+                          ":/custom.js", ":/controls.js", ":/apparitions.js", ":/forest.js", ":/desktop.js"})
             program += QString::fromUtf8(readFile(file)) + "\n";
         ui = checked(engine.evaluate(program, "Thornkeep"));
         // Match the keys before Shift turns them into layout-specific punctuation.

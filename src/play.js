@@ -35,6 +35,7 @@
   const sheets = {
     bosses: $('bosses'),
     spirits: $('spirits'),
+    apparitions: $('apparitions'),
     mutations: $('mutations'),
     court: $('court-art'),
     botany: $('botany'),

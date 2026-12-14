@@ -27,6 +27,7 @@
     <file alias="spirits.js">../src/spirits.js</file>
     <file alias="mutations.webp">../assets/mutations.webp</file>
     <file alias="spirits.webp">../assets/spirits.webp</file>
+    <file alias="apparitions.webp">../assets/apparitions.webp</file>
     <file alias="garden.js">../src/garden.js</file>
     <file alias="campaign-modes.js">../src/campaign-modes.js</file>
     <file alias="planning.js">../src/planning.js</file>
@@ -34,6 +35,7 @@
     <file alias="game.js">../src/game.js</file>
     <file alias="custom.js">../src/custom.js</file>
     <file alias="controls.js">../src/controls.js</file>
+    <file alias="apparitions.js">../src/apparitions.js</file>
     <file alias="forest.js">../src/forest.js</file>
     <file>desktop.js</file>
     <file>update.sh</file>

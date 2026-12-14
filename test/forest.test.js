@@ -5,7 +5,8 @@ const vm = require('node:vm');
 const Thornkeep = require('../src/game.js');
 
 const createForest = vm.runInNewContext(
-  fs.readFileSync(require.resolve('../src/forest.js'), 'utf8') + '\ncreateForest',
+  fs.readFileSync(require.resolve('../src/apparitions.js'), 'utf8') + '\n' +
+    fs.readFileSync(require.resolve('../src/forest.js'), 'utf8') + '\ncreateForest',
   { Thornkeep }
 );
 
@@ -122,6 +123,48 @@ test('a swarm costs one atlas draw per fly and a fixed amount of scenery', () =>
   assert.equal(draw().length, Thornkeep.enemy.swarmSize);
   assert.equal(stamps.length, scenery + Thornkeep.enemy.swarmSize);
   assert.ok(stamps.every(({ frame }) => frame >= 0 && frame <= 366));
+});
+
+test('each spirit moves, pauses and fades without extending the spell or carrying over to a restart', () => {
+  const layers = [], rings = [];
+  const brush = new Proxy({
+    apparition: (id, x, y, size, angle) => layers.push({ id, x, y, size, angle }),
+    ring: (x, y, rx, ry, color, weight, dashed) => rings.push({ x, y, rx, ry, dashed }),
+  }, { get: (obj, prop) => obj[prop] || (() => {}) });
+  const forest = createForest(brush, brush, brush);
+  const draw = (run, dt = 0) => {
+    layers.length = rings.length = 0;
+    forest.frame(run, run.elapsed, dt);
+    return layers.filter((layer) => layer.id < 12);
+  };
+  for (let kind = 0; kind < 4; kind++) {
+    const run = new Thornkeep.Run(0, undefined, Thornkeep.normal, 'living-map');
+    run.plant(Thornkeep.cell(7, 8));
+    run.start();
+    const visits = run.garden.spirits;
+    visits.kind = kind;
+    visits.at = 0;
+    while (!visits.visitor && run.active) run.tick();
+    const { x, y, radius } = visits.visitor;
+    const warning = draw(run);
+    assert.deepEqual(warning.map((layer) => layer.id).sort((a, b) => a - b), [kind, kind + 4, kind + 8]);
+    assert.deepEqual(rings[0], { x: 241 + x * 70, y: 185 + y * 57, rx: radius * 70, ry: radius * 57, dashed: true });
+    while (visits.visitor.warning) run.tick();
+    const active = draw(run);
+    assert.equal(rings[0].dashed, false);
+    assert.ok(active[0].size > warning[0].size);
+    run.pause();
+    assert.deepEqual(draw(run), active);
+    run.pause();
+    run.tick();
+    assert.notDeepEqual(draw(run).map((layer) => layer.angle), active.map((layer) => layer.angle));
+    while (visits.visitor && run.active) run.tick();
+    assert.equal(visits.visitor, null);
+    assert.equal(draw(run, 0.3).length, 3);
+    assert.equal(rings.length, 0);
+    const next = kind % 2 ? new Thornkeep.Run(0, undefined, Thornkeep.normal, 'living-map') : run;
+    assert.deepEqual(draw(next, next === run ? 0.5 : 0), []);
+  }
 });
 
 test('hover reuses identical paving but reroutes, entrance highlights and combat repaint it', () => {
