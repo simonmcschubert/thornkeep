@@ -914,7 +914,8 @@
           : 'Selling refunds ' + (run?.selling ?? 100) + '% of the tower and upgrade costs.') +
         '</p><p>Survive 20 waves in Campaign to unlock the next map. Custom games have separate rules.</p><hr>' +
         '<p>D Details · X Sell · V Garden · A Auto · T Statistics</p><p>Tab changes sections. Use the arrows and Enter to choose.</p>' +
-        '<p><kbd>Space</kbd> Start / pause &nbsp; <kbd>1</kbd> <kbd>2</kbd> <kbd>4</kbd> Speed &nbsp; <kbd>Z</kbd> Undo</p>' +
+        '<p><kbd>Shift+,</kbd> Slower &nbsp; <kbd>Shift+.</kbd> Faster &nbsp; <kbd>1</kbd> <kbd>2</kbd> <kbd>4</kbd> Set speed</p>' +
+        '<p><kbd>Space</kbd> Start / pause &nbsp; <kbd>Z</kbd> Undo</p>' +
         '<p><kbd>W</kbd> Waves &nbsp; <kbd>M</kbd> Sound &nbsp; <kbd>L</kbd> Landscape &nbsp; <kbd>F</kbd> Fullscreen &nbsp; <kbd>Esc</kbd> Close</p>'
     );
   $('forecast').onclick = () => {
@@ -1203,7 +1204,9 @@
   }
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
-    const key = e.key.toLowerCase();
+    let key = e.key.toLowerCase();
+    if (e.shiftKey && e.code === 'Period') key = 'faster';
+    if (e.shiftKey && e.code === 'Comma') key = 'slower';
     if (e.repeat && !key.startsWith('arrow')) {
       e.preventDefault();
       return;
@@ -1239,6 +1242,12 @@
         const next = items.indexOf(document.activeElement) + (key === 'arrowup' ? -1 : 1);
         items[(next + items.length) % items.length].focus();
       }
+      return;
+    }
+    const nextSpeed = speedForKey(speed, key);
+    if (nextSpeed) {
+      e.preventDefault();
+      setSpeed(nextSpeed);
     } else if (key === ' ') {
       e.preventDefault();
       advance();
@@ -1249,8 +1258,7 @@
         controls.back();
         inspect();
       }
-    } else if (['1', '2', '4'].includes(key)) setSpeed(Number(key));
-    else if (key === 'a') $('auto').click();
+    } else if (key === 'a') $('auto').click();
     else if (key === 'v' && run.garden) garden();
     else if (key === 'z') $('undo').click();
     else if (key === 'w') $('forecast').click();

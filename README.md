@@ -196,7 +196,9 @@ When you upgrade a Bud, you choose a tower type and gain its level 1 ability. At
 | R or U | Choose a tower type for a Bud or upgrade the pinned or hovered tower |
 | D, X | Toggle details or sell |
 | Space | Start, pause or resume. In Custom Game, start the previewed map. |
-| 1, 2, 4 | Change game speed |
+| `Shift+.` | Increase game speed up to 4× |
+| `Shift+,` | Decrease game speed down to 1× |
+| 1, 2, 4 | Set game speed directly to 1×, 2× or 4× |
 | A | Toggle automatic waves outside the pickers |
 | Z | Undo a planning change |
 | W | Inspect waves |
@@ -240,7 +242,7 @@ Run `node --test` from the repository root with Node.js 22 for gameplay, interfa
 - [Custom Game](src/custom.js) defines the presets, random maps and custom wave schedules.
 - [Simulation](src/game.js) steps at 30 ticks per game second. Reverse flood fill supplies routes for planning and combat. Building during a wave reroutes affected enemies from their current positions.
 - [Statistics](src/statistics.js) records each placement’s contribution and prepares the same comparisons for both clients.
-- [Controls](src/controls.js) handles tower selection and upgrade shortcuts in both clients.
+- [Controls](src/controls.js) handles tower selection and shortcuts for upgrades and game speed in both clients.
 - [Forest](src/forest.js) draws the map, grid and enemies. Both clients interpolate between simulation ticks and read pre-rendered poses from the same [animation sheet](assets/README.md). Linux decodes the three landscapes at startup, caches the board and reuses a copy at the display resolution when it stays unchanged. The browser refreshes foliage and lighting at 20 Hz on a separate canvas while combat follows the display.
 - [Linux](native/main.cpp) handles window events, storage, sound, installation and [updates](native/update.sh). The Qt scripting engine runs the [interface](native/desktop.js) and shared game logic. [QPainter](native/brush.h) renders the scene directly.
 - The previous browser client remains buildable from source with `node build.mjs` for existing players.

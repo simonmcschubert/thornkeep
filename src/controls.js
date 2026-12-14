@@ -1,3 +1,9 @@
+function speedForKey(speed, key) {
+  if (key === 'faster') return Math.min(4, speed * 2);
+  if (key === 'slower') return Math.max(1, speed / 2);
+  if (['1', '2', '4'].includes(key)) return Number(key);
+}
+
 // Both clients use the same targeting and purchase rules. Form ids start at one.
 class TowerControls {
   constructor(run, grow, sold, notify) {
