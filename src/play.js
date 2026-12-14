@@ -52,7 +52,7 @@
   const atMenu = () => !$('menu').hidden;
   let run,
     speed = 1,
-    selected = -1,
+    controls,
     hover = -1,
     hoverError,
     pointer,
@@ -114,20 +114,21 @@
   }
 
   function paint() {
-    if (run) Forest.paint(run, hover, selected);
+    if (run) Forest.paint(run, hover, controls.selected, controls.preview);
   }
   function wallet() {
     $('gold').textContent = run.gold;
     $('health').textContent = run.healthLabel;
     $('health').parentNode.classList.toggle('danger', run.hp <= run.maxHp * 0.35);
     for (const b of card.querySelectorAll('[data-buy]')) {
-      b.disabled = run.price(selected, Number(b.dataset.buy)) > run.gold;
+      b.disabled = run.price(controls.selected, Number(b.dataset.buy)) > run.gold;
     }
+    if (controls.view === 'choices') previewChoice();
     const sell = card.querySelector('[data-sell]');
     if (sell) sell.disabled = run.phase !== 'plan';
     const bonus = card.querySelector('[data-bonus]');
     if (bonus) {
-      const haste = run.haste(run.plants.get(selected));
+      const haste = run.haste(controls.tower);
       bonus.innerHTML = haste ? '<br>Attack speed +' + percent(haste) : '';
     }
   }
@@ -136,69 +137,86 @@
       paused = run.phase === 'pause';
     $('planning').hidden = !planning;
     $('paused').hidden = !paused;
+    $('hint').hidden = !!controls.tower || !(planning || run.active);
     $('wave').textContent = pad(run.waveIndex + 1);
     $('wave-total').textContent = ' / ' + run.map.waves.length;
     $('undo').hidden = !planning || !run.history.length;
     if (planning) {
       $('garden').hidden = !run.garden;
-      $('garden').textContent = run.garden?.choices.length ? 'Pick mutation' : 'Garden';
+      $('garden').textContent = (run.garden?.choices.length ? 'Pick mutation' : 'Garden') + '  V';
       $('incoming').innerHTML = stacks(run.wave);
-      $('hint').innerHTML = token(0) + 'Bud · ' + towers[0].cost + ' gold';
     }
-    $('auto').textContent = run.autoStart ? 'Auto on' : 'Auto off';
+    $('auto').textContent = (run.autoStart ? 'Auto on' : 'Auto off') + '  A';
     $('auto').setAttribute('aria-pressed', run.autoStart);
     $('start').innerHTML =
-      icon(run.phase === 'fight' ? 'stop' : 'go') + '<strong>' + run.waveAction + '</strong>';
+      icon(run.phase === 'fight' ? 'stop' : 'go') + '<strong>' + run.waveAction + '</strong><kbd>Space</kbd>';
     wallet();
   }
-  function choices(t) {
-    const graft = !!t.type;
-    const ids = graft ? run.garden.partners(t) : run.forms;
-    card.innerHTML =
-      '<div class="choices">' +
-      ids
-        .map((id) => {
-          const k = towers[id];
-          return `<button data-${graft ? 'graft' : 'buy'}="${id}">${token(k.sprite)}
-          <span>${k.name}${graft ? '<em>Free</em>' : coin(k.cost)}</span></button>`;
-        })
-        .join('') +
-      '<button data-back>Back</button></div><div class="preview"></div>';
+  function previewChoice() {
+    const id = controls.preview;
+    const graft = !!controls.tower.type;
     const preview = card.querySelector('.preview');
-    preview.textContent = graft ? 'Choose one free graft.' : 'Hover to see reach. Your choice is permanent.';
-    for (const b of card.querySelectorAll('[data-buy], [data-graft]')) {
-      const type = Number(b.dataset.buy || b.dataset.graft);
-      b.onpointerenter = b.onfocus = () => {
-        preview.textContent = graft
-          ? Garden.traits[type]
-          : towers[type].info + '   ' + describe(stats(type)).join(' · ');
-        if (!graft) Forest.paint(run, -1, selected, type);
-      };
+    for (const b of card.querySelectorAll('[data-form]'))
+      b.classList.toggle('previewed', Number(b.dataset.form) === id);
+    if (!id) {
+      preview.innerHTML =
+        '<strong>' +
+        (graft ? 'Choose one free graft' : 'Choose a permanent form') +
+        '</strong><br>Press a form key to preview. Repeat it or press Enter to confirm.';
+    } else {
+      const t = towers[id];
+      preview.innerHTML =
+        '<strong>' +
+        t.name +
+        ' · ' +
+        controls.previewHint +
+        '</strong><br>' +
+        (graft ? Garden.traits[id] : t.info + '<br>' + describe(stats(id)).join(' · '));
     }
   }
-  function inspect(id, picking = false) {
-    if (selected !== id) clearHover();
-    selected = id;
-    const t = run.plants.get(id);
+  function choices(t) {
+    const ids = controls.choices;
+    const grid = towers
+      .slice(1)
+      .map((k) => {
+        const key = '<kbd>' + TowerControls.keys[k.id - 1].toUpperCase() + '</kbd>';
+        if (!ids.includes(k.id)) return '<span class="unavailable">' + key + '</span>';
+        return `<button data-form="${k.id}" ${t.type ? '' : 'data-buy="' + k.id + '"'}>${key}${token(k.sprite)}
+        ${k.name}${t.type ? '<em>Free</em>' : coin(k.cost)}</button>`;
+      })
+      .join('');
+    card.innerHTML =
+      '<div class="picker"><div class="choices">' +
+      grid +
+      '</div><div class="preview" aria-live="polite"></div><button data-back>Back <kbd>Esc</kbd></button></div>';
+    for (const b of card.querySelectorAll('[data-form]'))
+      b.onpointerenter = b.onfocus = () => {
+        controls.previewChoice(+b.dataset.form);
+        previewChoice();
+        paint();
+      };
+  }
+  function inspect() {
+    tooltip('');
+    const t = controls.tower;
     card.hidden = !t;
-    card.classList.toggle('picking', picking);
+    card.classList.toggle('picking', controls.view === 'choices');
+    if (!t) card.innerHTML = '';
+    else if (controls.view === 'choices') {
+      if (!card.querySelector('.picker')) choices(t);
+    } else strip(t);
+    hud();
     paint();
-    if (!t) {
-      card.innerHTML = '';
-      return;
-    }
-    if (picking) {
-      choices(t);
-      wallet();
-      return;
-    }
+  }
+  function strip(t) {
+    const id = t.id;
     const kind = towers[t.type];
     const cost = run.price(id, t.type);
     const next = t.type && Number.isFinite(cost);
     const action = !t.type
-      ? '<button class="primary buy" data-choose>Choose form</button>'
+      ? '<button class="primary buy" data-key="r">Choose form <kbd>R</kbd></button>'
       : next
-        ? `<button class="primary buy" data-buy="${t.type}">Upgrade ${coin(cost)} <kbd>U</kbd></button>`
+        ? `<button class="primary buy" data-key="r" data-buy="${t.type}">Upgrade ${coin(cost)} <kbd>R</kbd></button>`
         : '';
     const partners = run.garden?.partners(t);
     const heading = t.type ? 'Level ' + (t.level + 1) + ' / 5' : 'Basic tower';
@@ -214,68 +232,56 @@
       <div class="strip">
         ${token(kind.sprite)}
         <strong><small>${heading}</small>${kind.name}</strong>
-        <button data-details aria-expanded="false">Details</button>
+        <span class="pin">${controls.locked ? 'Pinned' : 'E Pin'}</span>
         <span class="change">${change}</span>
-        ${partners?.length ? '<button data-choose>Graft</button>' : ''}
-        ${action}
+        ${action || '<span></span>'}
+        <button data-key="d" aria-expanded="${controls.view === 'details'}">Details <kbd>D</kbd></button>
+        ${partners?.length ? '<button data-key="g">Graft <kbd>G</kbd></button>' : '<span></span>'}
+        ${run.selling ? `<button class="sell" data-sell data-key="x">Sell +${coin(run.refund(id))} <kbd>X</kbd></button>` : '<span></span>'}
         <button class="close" aria-label="Close tower" title="Close tower (Esc or right-click)" data-close>Esc ${icon('close')}</button>
-        ${run.selling ? `<button class="sell" data-sell>Sell +${coin(run.refund(id))}</button>` : ''}
       </div>
-      <div class="info" hidden>
+      <div class="info" ${controls.view === 'details' ? '' : 'hidden'}>
         <div>${about}</div>
         <div><small>Current</small>${describe(t).join('<br>')}<span data-bonus></span></div>
         ${next ? `<div><small>${upgradeLabel(t)}</small>${describe(stats(t.type, t.level + 1)).join('<br>')}</div>` : ''}
       </div>`;
-    wallet();
   }
   function clearHover() {
     hover = -1;
-    pointer = null;
     tooltip('');
     ground.style.cursor = 'default';
   }
   function grow(id) {
     Forest.effect('grow', { x: x(id), y: y(id) });
     chime(440 + run.plants.get(id).level * 66);
-    hud();
   }
   card.onclick = (e) => {
     const button = e.target.closest('button');
     if (!button || button.disabled) return;
-    if (button.hasAttribute('data-close')) inspect(-1);
-    else if (button.hasAttribute('data-back')) inspect(selected);
-    else if (button.hasAttribute('data-choose')) inspect(selected, true);
-    else if (button.hasAttribute('data-details')) {
-      const info = card.querySelector('.info');
-      info.hidden = !info.hidden;
-      button.setAttribute('aria-expanded', String(!info.hidden));
-    } else if (button.hasAttribute('data-sell')) {
-      if (run.sell(selected)) {
-        chime(247);
-        inspect(-1);
-        hud();
-      }
-    } else if (button.dataset.graft && run.graft(selected, Number(button.dataset.graft))) {
-      grow(selected);
-      inspect(selected);
-    } else if (button.dataset.buy && run.upgrade(selected, Number(button.dataset.buy))) {
-      grow(selected);
-      inspect(selected);
-    }
+    if (button.hasAttribute('data-close')) controls.select(-1);
+    else if (button.hasAttribute('data-back')) controls.back();
+    else if (button.dataset.form) controls.buy(+button.dataset.form);
+    else controls.key(button.dataset.key, hover);
+    inspect();
   };
+  // A dialog can cover the board and close without another move over the canvas.
+  document.addEventListener('pointermove', (e) => (pointer = e));
+  document.addEventListener('pointerleave', () => (pointer = null));
   ground.onpointermove = (e) => {
-    pointer = e;
     const id = Forest.pick(e, run.map);
+    const previous = controls.selected;
+    controls.aim(id);
+    if (previous !== controls.selected) inspect();
     const t = run.plants.get(id),
       door = run.map.entrances.indexOf(id);
-    const placement = selected === -1 ? run.placement(id) : null;
+    const placement = !controls.tower ? run.placement(id) : null;
     let tip = '';
-    if (t && id !== selected) {
+    if (t && !controls.tower) {
       const cost = run.price(id, t.type);
       const action = !t.type
-        ? 'U · Choose form'
+        ? 'R · Choose form'
         : Number.isFinite(cost)
-          ? 'U · Upgrade for ' + cost + ' gold'
+          ? 'R · Upgrade for ' + cost + ' gold'
           : 'Fully grown';
       tip =
         towers[t.type].name +
@@ -330,29 +336,19 @@
   ground.onclick = (e) => {
     const id = Forest.pick(e, run.map);
     tooltip('');
-    if (run.plants.has(id)) {
-      inspect(selected === id ? -1 : id);
-      return;
-    }
-    if (selected !== -1) return inspect(-1);
-    const placement = run.placement(id);
-    if (!placement) return;
-    if (placement.error) return notify(placement.error);
-    if (!run.plant(id)) return;
-    clearHover();
+    controls.place(id, true);
     hover = id;
-    grow(id);
-    paint();
+    inspect();
   };
   ground.oncontextmenu = card.oncontextmenu = (e) => {
     e.preventDefault();
-    if (selected !== -1) inspect(-1);
+    controls.select(-1);
+    inspect();
   };
   $('undo').onclick = () => {
     if (run.undo()) {
-      clearHover();
-      inspect(-1);
-      hud();
+      controls.select(-1);
+      inspect();
       Forest.clear();
       chime(294);
     }
@@ -361,7 +357,10 @@
   function showMenu(visible) {
     if (run?.phase === 'fight') advance();
     clearHover();
-    if (selected !== -1) inspect(-1);
+    if (controls?.tower) {
+      controls.select(-1);
+      inspect();
+    }
     notify('');
     $('menu').hidden = !visible;
     $('return').hidden = $('again').hidden = !run;
@@ -375,12 +374,12 @@
     if (Updates.applyPending(id?.custom ? null : id, mode.name, id?.custom)) return;
     if (panel.open) panel.close();
     run = new Run(id, event, mode);
+    controls = new TowerControls(run, grow, () => chime(247), notify);
     showMenu(false);
     accumulator = 0;
     last = performance.now();
     Forest.clear();
-    inspect(-1);
-    hud();
+    inspect();
   }
   function garden() {
     const choices = run.garden.choices;
@@ -388,7 +387,7 @@
     modal(
       run.map.name,
       choices.length ? 'Choose a mutation' : 'Your garden',
-      (choices.length ? '<p>Pick one for the rest of this run.</p>' : '') +
+      (choices.length ? '<p>Press 1, 2 or 3 to pick one for the rest of this run.</p>' : '') +
         items
           .map((item, i) =>
             choices.length
@@ -415,7 +414,6 @@
       return;
     }
     if (run.start()) {
-      if (!run.plants.has(hover)) clearHover();
       notify('');
       chime(330, 0.55);
       chime(494, 0.7, 0.021);
@@ -479,6 +477,7 @@
       '</div>' +
       body;
     if (!panel.open) panel.showModal();
+    panel.querySelector('button:not(.close):enabled, summary')?.focus();
     panel.scrollTop = 0;
   }
   function custom(randomize = false) {
@@ -713,14 +712,15 @@
     modal(
       'Thornkeep',
       'Protect the eggs',
-      '<p><strong>Shape the trail.</strong> Enemies take the shortest gold route. Hover over an outlined square to see the route a new bud would create. Click to plant for 10 gold.</p>' +
-        '<p><strong>Grow your defenses.</strong> Hover a tower and press U to upgrade or choose a permanent form. Levels 3 and 5 strengthen its special skill. Towers can shoot across other towers. Right-click or press Esc to close tower details.</p>' +
+      '<p><strong>Shape the trail.</strong> Enemies take the shortest gold route. Hover over an outlined square to see the route a new bud would create. Press E to plant for 10 gold or pin a tower.</p>' +
+        '<p><strong>Grow your defenses.</strong> Press R or U to grow the pinned or hovered tower. Preview a form with 1234 / QWER / ASDF, then repeat the key or press Enter to confirm. Levels 3 and 5 strengthen its special skill. Towers can shoot across other towers. Right-click or press Esc to close tower details.</p>' +
         '<p><strong>Plant anytime.</strong> Build and upgrade during combat or pause. Enemies reroute immediately. Leave every enemy and entrance a path to the nest.</p>' +
         '<p><strong>Plan ahead.</strong> Auto starts the next wave after five seconds. Undo freely between waves. ' +
         (run?.selling === 0
           ? 'Tower selling is disabled.'
           : 'Selling between waves refunds ' + (run?.selling ?? 100) + '% of the tower and upgrade costs.') +
         '</p><p>Defeats pay immediately. Survivors hurt the nest and pay at wave end. Finish 20 waves in Campaign to unlock the next map. Custom games have separate rules. Losing all nest health ends the run.</p><hr>' +
+        '<p>D Details · G Graft · X Sell · V Garden · A Auto</p><p>Tab changes sections. Use the arrows and Enter to choose.</p>' +
         '<p><kbd>Space</kbd> Start / pause &nbsp; <kbd>1</kbd> <kbd>2</kbd> <kbd>4</kbd> Speed &nbsp; <kbd>Z</kbd> Undo</p>' +
         '<p><kbd>W</kbd> Waves &nbsp; <kbd>M</kbd> Sound &nbsp; <kbd>F</kbd> Fullscreen &nbsp; <kbd>Esc</kbd> Close</p>'
     );
@@ -788,6 +788,7 @@
         list
     );
     const current = panel.querySelector('.current');
+    current.querySelector('summary').focus();
     if (run.waveIndex > 1) panel.scrollTop = current.offsetTop - 45;
   };
   function results() {
@@ -827,7 +828,8 @@
     };
     $('back-home').onclick = () => {
       panel.close();
-      inspect(-1);
+      controls.select(-1);
+      inspect();
       run = null;
       showMenu(true);
     };
@@ -840,9 +842,59 @@
   panel.onclick = (e) => {
     if (e.target.closest('[data-dismiss]')) panel.close();
   };
+  function navigatePanel(e, key) {
+    if (['1', '2', '3'].includes(key)) panel.querySelectorAll('[data-pick]')[Number(key) - 1]?.click();
+    if (key === ' ' && panel.querySelector('.custom')) {
+      e.preventDefault();
+      $('begin').click();
+      return;
+    }
+    if (key !== 'tab' && !key.startsWith('arrow')) return;
+    const items = [...panel.querySelectorAll('button:enabled, select, summary')].filter(
+      (b) => b.getClientRects().length
+    );
+    const group = (b) =>
+      b.closest('.presets, .row, .maps, .modes, .actions, .channels, .tower-options, label') ||
+      (b.matches('summary, [data-pick]') ? panel : b);
+    const sections = [...new Set(items.map(group))];
+    const current = group(e.target);
+    if (key === 'tab') {
+      e.preventDefault();
+      const index = sections.indexOf(current) + (e.shiftKey ? -1 : 1);
+      const next = sections[(index + sections.length) % sections.length];
+      const buttons = items.filter((b) => group(b) === next);
+      (buttons.find((b) => b.getAttribute('aria-pressed') === 'true') || buttons[0]).focus();
+    } else if (!e.target.matches('select')) {
+      const buttons = items.filter((b) => group(b) === current);
+      if (buttons.length < 2) return;
+      e.preventDefault();
+      const delta = key === 'arrowup' || key === 'arrowleft' ? -1 : 1;
+      const row = buttons.filter((b) => b.offsetTop === e.target.offsetTop);
+      const stride = ['arrowup', 'arrowdown'].includes(key) && row.length < buttons.length ? row.length : 1;
+      buttons[(buttons.indexOf(e.target) + delta * stride + buttons.length) % buttons.length].focus();
+    }
+  }
   document.addEventListener('keydown', (e) => {
-    if (panel.open || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
     const key = e.key.toLowerCase();
+    if (e.repeat && !key.startsWith('arrow')) {
+      e.preventDefault();
+      return;
+    }
+    if (panel.open) return navigatePanel(e, key);
+    if (key === 'enter' && e.target.matches('[data-back]')) return;
+    if (
+      !atMenu() &&
+      hover < 0 &&
+      pointer &&
+      document.elementFromPoint(pointer.clientX, pointer.clientY) === ground
+    )
+      ground.onpointermove(pointer);
+    if (!atMenu() && controls.key(key, hover)) {
+      e.preventDefault();
+      inspect();
+      return;
+    }
     if (key === 'm') return toggleSound();
     if (key === 'f') return toggleFullscreen();
     if (key === '?') return $('guide').click();
@@ -857,15 +909,15 @@
       e.preventDefault();
       advance();
     } else if (key === 'escape') {
-      if (selected === -1) showMenu(true);
-      else inspect(-1);
+      if (!controls.tower) showMenu(true);
+      else {
+        controls.back();
+        inspect();
+      }
     } else if (['1', '2', '4'].includes(key)) setSpeed(Number(key));
-    else if (key === 'u') {
-      const t = run.plants.get(hover) || run.plants.get(selected);
-      if (!t) return;
-      if (t.type && run.upgrade(t.id, t.type)) grow(t.id);
-      inspect(t.id, !t.type);
-    } else if (key === 'z') $('undo').click();
+    else if (key === 'a') $('auto').click();
+    else if (key === 'v' && run.phase === 'plan' && run.garden) garden();
+    else if (key === 'z') $('undo').click();
     else if (key === 'w') $('forecast').click();
   });
   document.addEventListener('visibilitychange', () => {
@@ -874,10 +926,8 @@
   });
 
   function endWave() {
-    if (!run.plants.has(hover)) clearHover();
-    if (run.phase === 'plan') paint();
-    else inspect(-1);
-    hud();
+    if (run.phase !== 'plan') controls.select(-1);
+    inspect();
     if (run.phase === 'plan') {
       notify(
         'Wave ' + run.waveIndex + ' cleared' + (run.paidLater ? ' · ' + run.paidLater + ' delayed gold' : '')
@@ -919,7 +969,7 @@
       if (run.phase !== 'fight') endWave();
       else {
         if (gold !== run.gold || hp !== run.hp) wallet();
-        if (pointer && selected === -1 && run.placement(hover)?.error !== hoverError)
+        if (hover >= 0 && pointer && !controls.tower && run.placement(hover)?.error !== hoverError)
           ground.onpointermove(pointer);
       }
     } else if (!panel.open && !document.hidden && document.hasFocus() && run.countdown) {

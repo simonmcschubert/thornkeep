@@ -237,8 +237,7 @@ em {
   color: var(--muted);
 }
 header,
-footer,
-#paused {
+footer {
   position: absolute;
   display: flex;
   align-items: center;
@@ -252,25 +251,33 @@ footer,
   border-radius: 0.55em;
   box-shadow: 0 4px 14px #0006;
 }
-header,
-#paused {
+header {
   top: 1.4dvh;
   font-size: clamp(13px, 2.2dvh, 20px);
   padding: 0.25em 0.8em;
   color: var(--gold);
 }
-#paused {
-  padding: 0.55em 1.5em;
+.wave-tools {
+  flex: 1;
+  text-align: center;
+}
+#planning {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.45em;
+}
+#incoming {
+  margin-right: auto;
+  gap: 0.4em;
 }
 #incoming,
-#hint,
 .wallet,
 .wallet div,
 .actions {
   display: flex;
   align-items: center;
 }
-#incoming,
 .actions {
   gap: var(--gap);
 }
@@ -278,14 +285,8 @@ header,
   font-size: 1em;
   color: var(--text);
 }
-#incoming .token,
-#hint .token {
-  width: 2em;
-}
-#hint {
-  gap: 0.4em;
-  padding-left: 0.6em;
-  border-left: 1px solid var(--line);
+#incoming .token {
+  width: 1.8em;
 }
 #garden,
 #undo {
@@ -295,10 +296,11 @@ header,
 footer {
   bottom: 0.8dvh;
   justify-content: space-between;
-  width: min(51em, 100vw - 20px);
+  width: min(82em, 100vw - 20px);
   height: var(--bar);
   padding: 0.32em;
-  font-size: clamp(15px, min(1.6vw, 2.75dvh), 26px);
+  font-size: clamp(12px, min(1.22vw, 2.25dvh), 23px);
+  gap: 0.45em;
 }
 footer::before,
 footer::after {
@@ -335,7 +337,6 @@ footer svg,
 }
 #home svg,
 #speed,
-.chevron,
 .money,
 .price {
   color: var(--gold);
@@ -345,10 +346,6 @@ footer svg,
   padding-inline: 0.5em;
   border-left: 1px solid var(--line);
   border-radius: 0;
-}
-#forecast .chevron {
-  transform: rotate(180deg);
-  width: 0.7em;
 }
 .wave b {
   font-weight: 500;
@@ -373,7 +370,7 @@ footer svg,
   width: 4.1em;
 }
 #auto {
-  width: 5.7em;
+  width: 6.8em;
 }
 #auto[aria-pressed="true"] {
   background: #3b3625;
@@ -381,7 +378,7 @@ footer svg,
   color: var(--gold);
 }
 #start {
-  width: 8.2em;
+  width: 10.8em;
   min-height: 0;
 }
 #panel .close,
@@ -476,7 +473,7 @@ footer svg,
   top: 1dvh;
   width: calc(100% - 16px);
   display: grid;
-  justify-items: end;
+  justify-items: center;
   gap: 5px;
   pointer-events: none;
   font-size: clamp(12px, 1.16vw, 19px);
@@ -493,12 +490,14 @@ footer svg,
   pointer-events: auto;
   max-width: 100%;
 }
-main:has(#inspector:not([hidden])) :is(#planning, #paused) {
-  left: 8px;
-  font-size: clamp(11px, 1.12vw, 18px);
+#inspector .strip {
+  display: grid;
+  grid-template-columns: 3em 6em 3.8em 14.5em 11em 6.5em 6em 9.5em 4em;
 }
-main:has(#inspector:not([hidden])) #hint,
-main:has(#inspector.picking) :is(#planning, #paused),
+.pin {
+  color: var(--muted);
+  font-size: 0.88em;
+}
 main:has(#inspector .info:not([hidden]), #inspector.picking) #notice {
   display: none;
 }
@@ -513,7 +512,7 @@ main:has(#inspector .info:not([hidden]), #inspector.picking) #notice {
   width: 2.85em;
 }
 #inspector strong {
-  min-width: 6.3em;
+  min-width: 6em;
 }
 #inspector .change {
   min-width: 12em;
@@ -524,7 +523,7 @@ main:has(#inspector .info:not([hidden]), #inspector.picking) #notice {
   letter-spacing: 0.06em;
 }
 #inspector .buy {
-  width: 10em;
+  width: 11em;
 }
 #inspector .buy .price,
 #inspector kbd {
@@ -534,36 +533,61 @@ main:has(#inspector .info:not([hidden]), #inspector.picking) #notice {
 #inspector .close {
   width: 4em;
 }
-#inspector .sell {
-  width: 7em;
-}
-/* Keep Upgrade under the pointer when the wave starts or ends. */
-#inspector .strip:has(.sell:disabled) {
-  margin-right: 7.4em;
-}
 #inspector .sell:disabled {
-  display: none;
+  visibility: hidden;
 }
-#inspector .choices,
-#inspector .preview,
+#inspector .picker {
+  display: grid;
+  grid-template-columns: 4fr 3fr;
+  width: min(100%, 93em);
+  font-size: clamp(12px, min(1vw, 1.8dvh), 18px);
+  position: relative;
+}
+.choices {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.25em;
+}
+#inspector .choices button,
+.unavailable {
+  padding: 0.1em 0.4em;
+  min-height: 2.35em;
+  justify-content: start;
+}
+.unavailable {
+  display: flex;
+  align-items: center;
+  opacity: 0.22;
+}
+.choices :is(.price, em) {
+  margin-left: auto;
+}
+#inspector .choices .token {
+  width: 2em;
+}
+.choices button.previewed {
+  border-color: var(--gold);
+  background: #463b23;
+}
+#inspector .preview {
+  padding: 0.2em 0.8em;
+}
+.preview strong {
+  display: inline-block;
+  color: var(--gold);
+  margin: 0 7em 0.5em 0;
+}
+#inspector [data-back] {
+  position: absolute;
+  right: 0.4em;
+  top: 0.4em;
+  min-height: 2em;
+}
 #inspector .info {
-  justify-self: center;
+  width: min(100%, 83em);
   justify-content: center;
   flex-wrap: wrap;
   font-size: clamp(12px, 1vw, 16px);
-}
-#inspector .choices button {
-  text-align: left;
-  padding: 0.2em 0.4em;
-}
-#inspector .choices :is(.price, em) {
-  display: flex;
-}
-#inspector .choices .token {
-  width: 2.4em;
-}
-#inspector .preview,
-#inspector .info {
   padding: 0.4em 1em;
   gap: 1em;
   border-color: var(--line);
@@ -771,31 +795,57 @@ kbd {
   padding: 2px 5px;
   color: var(--text);
 }
-@media (max-width: 810px) {
-  header,
-  footer {
-    gap: 0.3em;
-    font-size: 14px;
-  }
-  footer button,
-  #forecast {
+footer kbd, #hint kbd, #inspector kbd {
+  font-size: 0.82em;
+  color: inherit;
+}
+@media (max-width: 1060px) {
+  footer button, #forecast {
     padding-inline: 0.3em;
     gap: 0.2em;
-  }
-  footer {
-    width: min(43em, 100vw - 20px);
   }
   .wallet {
     gap: 0.55em;
     padding-inline: 0.55em 0.25em;
   }
-  #home span,
-  #speed svg,
-  #forecast .chevron {
+  #home span, #speed svg, #start svg, #undo svg, #inspector .choices .token, .choices .price svg {
     display: none;
   }
   #speed {
     width: 2.6em;
+  }
+  #start {
+    width: 9em;
+  }
+}
+@media (max-width: 880px) {
+  #inspector .strip {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  #inspector .strip .token, .pin, footer kbd, #home svg {
+    display: none;
+  }
+  #home span {
+    display: inline;
+  }
+  #start {
+    width: 7em;
+  }
+}
+@media (max-width: 720px) {
+  #inspector .picker {
+    grid-template-columns: 1fr;
+    padding-top: 2.7em;
+  }
+  #inspector .preview {
+    text-align: center;
+  }
+  .preview strong {
+    position: absolute;
+    top: 0.7em;
+    left: 1em;
   }
 }
 @media (max-width: 620px) {
@@ -807,9 +857,12 @@ kbd {
   footer {
     display: grid;
     grid-template-columns: auto 1fr auto auto;
-    grid-template-rows: auto 2.5em;
+    grid-template-rows: auto auto 2.5em;
     height: auto;
     font-size: clamp(12px, 3.8vw, 15px);
+  }
+  .wave-tools {
+    grid-area: 2 / 1 / 3 / 5;
   }
   .wallet {
     grid-area: 1 / 1 / 2 / 4;
@@ -827,8 +880,7 @@ kbd {
   #start {
     width: 6.7em;
   }
-  #start svg,
-  #undo span {
+  #start svg {
     display: none;
   }
   #incoming,
@@ -856,22 +908,6 @@ kbd {
     width: min(100vw, calc((100dvh - 46px) * 1.7768));
   }
 }
-@media (max-width: 1040px) {
-  #inspector:not(.picking) {
-    top: calc(1dvh + 35px);
-    justify-items: center;
-  }
-  #inspector .strip:has(.sell:disabled) {
-    margin-right: 0;
-  }
-  #inspector .sell:disabled {
-    display: inline-flex;
-    visibility: hidden;
-  }
-  main:has(#inspector:not([hidden])) #notice {
-    top: calc(1.4dvh + 94px);
-  }
-}
 @media (max-width: 1040px) and (max-height: 500px) {
   #inspector .strip {
     padding-block: 0.1em;
@@ -892,9 +928,19 @@ kbd {
     flex-wrap: wrap;
     justify-content: center;
   }
-  #inspector .strip .token,
-  #inspector kbd {
-    display: none;
+  .choices {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  #inspector .choices button {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    text-align: left;
+    padding-inline: 0.2em;
+    font-size: 11px;
+  }
+  .choices :is(.price, em) {
+    grid-column: 2;
+    margin: 0;
   }
   #inspector .buy {
     width: auto;

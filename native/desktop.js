@@ -37,11 +37,9 @@
     elapsed = 0,
     time = 0,
     lastSound = 0;
-  let selected = -1,
-    inspectorView = '',
+  let controls,
     hover = -1,
     hoverError,
-    previewForm = 0,
     dirty = true,
     home = true,
     menuIndex = 0,
@@ -51,6 +49,7 @@
     difficulty = normal;
   let setup,
     setupTab = 0,
+    section = '',
     focus = -1;
   let mouseX = -1,
     mouseY = -1,
@@ -70,7 +69,7 @@
     return mouseX >= x && mouseY >= y && mouseX < x + w && mouseY < y + h;
   }
   function area(x, y, w, h, action, form = 0) {
-    targets.push({ x, y, w, h, action, form });
+    targets.push({ x, y, w, h, action, form, section });
     return inside(x, y, w, h);
   }
   function button(x, y, w, h, label, action, style = 'normal', size = 19) {
@@ -115,13 +114,7 @@
   }
   function clearHover() {
     hover = -1;
-    previewForm = 0;
     dirty = true;
-  }
-  function select(id) {
-    selected = id;
-    inspectorView = '';
-    clearHover();
   }
   function restart(source, mode) {
     return source?.custom
@@ -132,13 +125,14 @@
     if (!id?.custom && (!maps[id] || !unlocked(id))) id = 0;
     if (desktop.ready() && restart(id, mode)) return;
     run = new Run(id, event, mode);
+    controls = new TowerControls(run, grow, () => tone(247), notify);
     elapsed = 0;
     forest.clear();
     home = false;
     targets = [];
     panel = '';
     notice = '';
-    select(-1);
+    clearHover();
   }
   function fresh() {
     return !run || (run.phase === 'plan' && !run.waveIndex && !run.plants.size && !run.history.length);
@@ -153,11 +147,11 @@
     blur();
     targets = [];
     panel = name;
+    focus = -1;
     clearHover();
     if (name === 'custom') {
       setup = new Custom.Setup(run?.custom);
       setupTab = 0;
-      focus = -1;
     }
     if (name === 'forecast') forecast = run.waveIndex;
     if (name === 'maps') {
@@ -166,7 +160,7 @@
     }
   }
   function menu() {
-    select(-1);
+    controls.select(-1);
     show('');
     home = true;
     menuIndex = 0;
@@ -177,8 +171,10 @@
     else if (home && run) {
       home = false;
       targets = [];
-    } else if (!home && selected !== -1) select(-1);
-    else if (!home && openMenu) menu();
+    } else if (!home && controls.tower) {
+      controls.back();
+      dirty = true;
+    } else if (!home && openMenu) menu();
   }
   function requestMap(id, mode) {
     if (fresh() || run.phase === 'won' || run.phase === 'lost') load(id, mode);
@@ -197,7 +193,6 @@
     }
     elapsed = 0;
     dirty = true;
-    if (!run.plants.has(hover)) hover = -1;
     tone(330);
   }
   function changeWave() {
@@ -214,7 +209,7 @@
       if (run.garden?.choices.length) show('garden');
       else if (run.garden?.lastPick) notify('New mutation   ·   ' + run.garden.lastPick.title);
     } else {
-      select(-1);
+      controls.select(-1);
       if (run.phase === 'won') {
         if (!run.custom) {
           const best = Math.max(run.hp, score(run.mapId, run.difficulty));
@@ -235,20 +230,14 @@
     if (run.phase !== 'fight') changeWave();
   }
   function grow(id) {
-    if (inspectorView === 'choices') {
-      inspectorView = '';
-      previewForm = 0;
-    }
     forest.effect('grow', { x: x(id), y: y(id) });
     tone(440 + run.plants.get(id).level * 66);
     dirty = true;
   }
-  function buy(kind) {
-    if (run.upgrade(selected, kind)) grow(selected);
-  }
   function undo() {
     if (run.undo()) {
-      select(-1);
+      dirty = true;
+      controls.select(-1);
       forest.clear();
       tone(294);
     }
@@ -258,57 +247,76 @@
     desktop.store('sound', sound ? 'on' : 'off');
     tone(490);
   }
-  function key(k) {
-    if (k === 'escape') return back(true);
-    if (k === 'f') desktop.fullscreen();
-    if (k === 'm') mute();
+  function panelKey(k) {
+    const current = targets[focus];
     if (panel === 'garden' && ['1', '2', '3'].includes(k)) {
       const choice = run.garden.choices[Number(k) - 1];
       if (choice) pickMutation(choice);
       return;
     }
-    if (panel === 'custom') {
-      if (k === ' ' || k === 'enter') {
-        if (k === ' ' || focus < 0) requestMap(setup.build());
-        else targets[focus]?.action?.();
-      } else if (targets.length && ['up', 'down', 'left', 'right'].includes(k)) {
-        const delta = k === 'up' || k === 'left' ? -1 : 1;
-        if (focus < 0) focus = delta === 1 ? 0 : targets.length;
-        focus = (focus + delta + targets.length) % targets.length;
+    if (panel === 'custom' && k === ' ') return requestMap(setup.build());
+    if (k === 'tab' || k === 'backtab') {
+      const sections = [...new Set(targets.filter((a) => a.action).map((a) => a.section))];
+      const index = sections.indexOf(current?.section) + (k === 'tab' ? 1 : -1);
+      const next = sections[(index + sections.length) % sections.length];
+      focus = targets.findIndex((a) => a.action && a.section === next);
+      if (next === 'maps') focus += destination;
+      if (next === 'difficulty') focus += difficulties.indexOf(difficulty);
+      if (next === 'waves') focus += forecast % 20;
+      return;
+    }
+    if (k === 'enter') {
+      if (['maps', 'difficulty'].includes(current?.section)) requestMap(destination, difficulty);
+      else current?.action?.();
+      return;
+    }
+    if (!current || !['left', 'right', 'up', 'down'].includes(k)) return;
+    const delta = k === 'up' || k === 'left' ? -1 : 1;
+    const vertical = k === 'up' || k === 'down';
+    if (panel === 'maps' && ['maps', 'difficulty'].includes(current.section)) {
+      if (vertical) {
+        const next = destination + delta;
+        if (maps[next] && unlocked(next)) destination = next;
+        focus = targets.findIndex((a) => a.section === 'maps') + destination;
+      } else {
+        difficulty = difficulties[difficulties.indexOf(difficulty) + delta] || difficulty;
+        focus = targets.findIndex((a) => a.section === 'difficulty') + difficulties.indexOf(difficulty);
       }
+    } else if (current.section === 'waves') {
+      forecast = Math.max(0, Math.min(run.map.waves.length - 1, forecast + delta * (vertical ? 10 : 1)));
+      focus = targets.findIndex((a) => a.section === 'waves') + (forecast % 20);
+    } else {
+      const items = targets.filter((a) => a.action && a.section === current.section);
+      const stride = vertical ? items.filter((a) => a.y === current.y).length : 1;
+      const step = stride === items.length ? 1 : stride;
+      focus = targets.indexOf(items[(items.indexOf(current) + delta * step + items.length) % items.length]);
+    }
+  }
+  function key(k) {
+    if (k === 'escape') return back(true);
+    if (!home && !panel && hover < 0 && ['e', 'r', 'u', 'g', 'x', 'd'].includes(k))
+      pointer(mouseX, mouseY, false);
+    if (!home && !panel && controls.key(k, hover)) {
+      dirty = true;
       return;
     }
-    if (panel === 'forecast' && (k === 'left' || k === 'right'))
-      forecast = Math.max(0, Math.min(run.map.waves.length - 1, forecast + (k === 'left' ? -1 : 1)));
-    if (panel === 'maps') {
-      const next = destination + (k === 'down' ? 1 : k === 'up' ? -1 : 0);
-      if (maps[next] && unlocked(next)) destination = next;
-      const index = difficulties.indexOf(difficulty);
-      if (k === 'left' && index > 0) difficulty = difficulties[index - 1];
-      if (k === 'right' && index + 1 < difficulties.length) difficulty = difficulties[index + 1];
-      if (k === 'enter') requestMap(destination, difficulty);
-      return;
-    }
-    if (panel) return;
-    if (k === '?') show('help');
+    if (k === 'f') desktop.fullscreen();
+    if (k === 'm') mute();
+    if (panel) return panelKey(k);
+    if (k === '?') return show('help');
     if (home) {
       const items = menuItems();
-      if (k === 'down') menuIndex = (menuIndex + 1) % items.length;
-      if (k === 'up') menuIndex = (menuIndex + items.length - 1) % items.length;
+      if (k === 'down' || k === 'tab') menuIndex = (menuIndex + 1) % items.length;
+      if (k === 'up' || k === 'backtab') menuIndex = (menuIndex + items.length - 1) % items.length;
       if (k === 'enter') items[menuIndex][1]();
       return;
     }
     if (k === ' ') advance();
     if (['1', '2', '4'].includes(k)) speed = Number(k);
-    if (k === 'u') {
-      const t = run.plants.get(hover) || run.plants.get(selected);
-      if (!t) return;
-      select(t.id);
-      if (t.type) buy(t.type);
-      else inspectorView = 'choices';
-    }
     if (k === 'z') undo();
     if (k === 'w') show('forecast');
+    if (k === 'a') run.toggleAutoStart();
+    if (k === 'v' && run.phase === 'plan' && run.garden) show('garden');
   }
   function pointer(px, py, click) {
     mouseX = px;
@@ -318,34 +326,32 @@
       .reverse()
       .find((a) => inside(a.x, a.y, a.w, a.h));
     const at = hit || panel || home ? -1 : forest.pick(px, py - (height - 941) / 2, run.map);
-    const form = hit?.form || 0;
-    if (at !== hover || form !== previewForm) {
+    if (at !== hover) {
       hover = at;
-      previewForm = form;
+      controls?.aim(at);
       dirty = true;
     }
     if (hit) {
-      if (panel === 'custom') focus = -1;
+      if (hit.form && controls.view === 'choices' && controls.preview !== hit.form) {
+        controls.previewChoice(hit.form);
+        dirty = true;
+      }
+      if (panel && click && hit.action) focus = targets.indexOf(hit);
       if (home && !panel) menuIndex = targets.indexOf(hit);
-      if (click && hit.action) hit.action();
+      if (click && hit.action) {
+        hit.action();
+        dirty = true;
+      }
       return !!hit.action;
     }
     if (panel || home) return false;
-    const tower = run.plants.has(at);
-    const placement = selected === -1 ? run.placement(at) : null;
     if (click) {
-      if (tower) select(selected === at ? -1 : at);
-      else if (selected !== -1) select(-1);
-      else {
-        clearHover();
-        if (placement?.error) notify(placement.error);
-        else if (placement && run.plant(at)) {
-          hover = at;
-          grow(at);
-        }
-      }
+      const dismiss = controls.locked && controls.selected === at;
+      controls.place(at, true);
+      if (dismiss) clearHover();
+      dirty = true;
     }
-    return tower || !!placement;
+    return run.plants.has(at) || (!controls.tower && !!run.placement(at));
   }
   function diamond(cx, cy, rx, ry) {
     screen.line(
@@ -360,123 +366,80 @@
       2
     );
   }
-  function planningBar() {
-    const roster = run.wave.roster;
-    const canUndo = run.history.length > 0;
-    const hint = selected === -1 ? 248 : 0;
-    const width = roster.length * 82 + hint + 10 + (canUndo ? 130 : 0) + (run.garden ? 184 : 0);
-    const left = selected === -1 ? 836 - width / 2 : 12;
-    const split = left + roster.length * 82 + 10;
-    area(left, 14, width, 60, null);
-    box(left, 14, width, 60, '#0b211df5', '#90794d', 12);
-    roster.forEach((unit, i) => {
-      const cx = left + 36 + i * 82;
-      screen.sprite(unit.sprite, cx, 44, 49);
-      text(cx + 24, 44, unit.size, 21, cream, 'left', true);
-    });
-    if (hint) {
-      screen.rect(split, 27, 1, 34, edge);
-      screen.sprite(0, split + 36, 44, 50);
-      text(split + 64, 44, 'Bud · ' + towers[0].cost + ' gold', 21, gold, 'left', true);
-    }
-    if (canUndo) button(split + hint, 21, 120, 46, 'Undo  Z', undo, 'normal', 21);
-    if (run.garden)
-      button(
-        split + hint + (canUndo ? 130 : 0),
-        21,
-        174,
-        46,
-        run.garden.choices.length ? 'Pick mutation' : 'Garden',
-        () => show('garden'),
-        'active',
-        19
-      );
-  }
   function hud() {
     const planning = run.phase === 'plan',
       fighting = run.phase === 'fight';
-    if (inspectorView !== 'choices') {
-      if (planning) planningBar();
-      else if (run.phase === 'pause') {
-        const cx = selected === -1 ? 836 : 106;
-        box(cx - 84, 19, 168, 48, '#071712ed', '#90794d');
-        text(cx, 43, 'PAUSED', 21, gold, 'center', true);
+    if (!controls.tower && (planning || run.active) && !run.plants.has(hover)) {
+      box(454, 12, 764, 60, '#0b211df7', '#90794d');
+      screen.sprite(0, 490, 42, 52);
+      text(526, 42, 'Bud · ' + towers[0].cost + ' gold', 21, gold, 'left', true);
+      for (const [a, key, label] of [
+        [712, 'E', 'Plant / select'],
+        [910, 'R', 'Grow'],
+        [1071, '?', 'Help'],
+      ]) {
+        box(a, 25, 34, 34, moss, edge, 6);
+        text(a + 17, 42, key, 18, gold, 'center', true);
+        text(a + 45, 42, label, 19);
       }
     }
-
-    // Keep the dock below the southern burrows, with fixed targets as the wave changes.
+    // Reserve fixed slots below the southern burrows, even when actions are unavailable.
     const cy = height - 46;
-    area(218, cy - 38, 1236, 76, null);
-    box(218, cy - 38, 1236, 76, '#0b211df7', '#b69a62', 14);
-    for (const x of [218, 1454]) {
-      diamond(x, cy, 7, 7);
-      screen.oval(x, cy, 3, 3, gold);
-    }
-    for (const x of [385, 647]) screen.rect(x, cy - 19, 1.5, 38, edge);
-
-    const overMenu = area(230, cy - 28, 147, 56, menu);
-    if (overMenu) box(230, cy - 28, 147, 56, moss, gold);
-    for (const dy of [-8, 0, 8]) screen.rect(250, cy + dy - 1.5, 23, 3, gold);
-    text(286, cy, 'Menu', 25, overMenu ? gold : cream);
-
-    const overWave = area(393, cy - 28, 246, 56, () => show('forecast'));
-    if (overWave) box(393, cy - 28, 246, 56, moss, gold);
+    area(14, cy - 38, 1644, 76, null);
+    box(14, cy - 38, 1644, 76, '#0b211df7', '#b69a62', 14);
+    for (const x of [14, 1658]) diamond(x, cy, 7, 7);
+    button(28, cy - 27, 128, 54, 'Menu  Esc', menu, 'normal', 18);
+    const overWave = area(164, cy - 28, 444, 56, () => show('forecast'));
+    if (overWave) box(164, cy - 28, 444, 56, moss, gold);
     const wave = 'Wave ' + pad(run.waveIndex + 1) + ' / ' + run.map.waves.length;
-    text(
-      502,
-      cy,
-      wave,
-      run.map.waves.length >= 100 ? 24 : 28,
-      overWave ? gold : cream,
-      'center',
-      false,
-      210,
-      true
-    );
-    screen.line(
-      [
-        [607, cy + 3],
-        [614, cy - 4],
-        [621, cy + 3],
-      ],
-      gold,
-      2.5
-    );
+    text(180, cy, wave, 23, overWave ? gold : cream, 'left', false, 188, true);
+    text(381, cy, 'W', 17, gold, 'center', true);
+    if (planning) {
+      run.wave.roster.forEach((unit, i) => {
+        const cx = 412 + i * Math.min(64, Math.floor(207 / run.wave.roster.length));
+        screen.sprite(unit.sprite, cx, cy, 36);
+        text(cx + 15, cy, unit.size, 16, cream, 'left', true);
+      });
+      if (run.history.length) button(612, cy - 27, 110, 54, 'Undo  Z', undo);
+      if (run.garden)
+        button(
+          732,
+          cy - 27,
+          173,
+          54,
+          run.garden.choices.length ? 'Pick mutation  V' : 'Garden  V',
+          () => show('garden'),
+          'active',
+          17
+        );
+    } else if (run.phase === 'pause') text(505, cy, 'PAUSED', 20, gold, 'center', true);
+    else if (fighting) text(505, cy, 'In progress', 18, pale, 'center');
 
-    text(682, cy, '♥', 31, red, 'center');
+    screen.rect(917, cy - 19, 1.5, 38, edge);
+    text(949, cy, '♥', 29, red, 'center');
     const danger = run.hp <= run.maxHp * 0.35;
-    text(706, cy, run.healthLabel, run.custom ? 24 : 27, danger ? red : cream, 'left', true);
-    screen.ring(852, cy, 12, 12, gold, 2.5, false);
-    diamond(852, cy, 4, 6);
-    text(876, cy, run.gold, 26, gold, 'left', true);
+    text(970, cy, run.healthLabel, 23, danger ? red : cream, 'left', true);
+    screen.ring(1102, cy, 11, 11, gold, 2.5, false);
+    diamond(1102, cy, 4, 6);
+    text(1120, cy, run.gold, 21, gold, 'left', true);
 
-    const overSpeed = area(973, cy - 28, 103, 56, () => (speed = speed === 4 ? 1 : speed * 2));
-    box(973, cy - 28, 103, 56, overSpeed ? '#394335' : moss, overSpeed ? gold : edge, 9);
-    for (const x of [991, 1002])
-      screen.line(
-        [
-          [x, cy - 7],
-          [x + 7, cy],
-          [x, cy + 7],
-        ],
-        gold,
-        3
-      );
-    text(1040, cy, speed + '×', 25, gold, 'center', true);
-
+    const overSpeed = area(1196, cy - 28, 82, 56, () => (speed = speed === 4 ? 1 : speed * 2));
+    box(1196, cy - 28, 82, 56, overSpeed ? '#394335' : moss, overSpeed ? gold : edge, 9);
+    text(1237, cy - 9, speed + '×', 22, gold, 'center', true);
+    text(1237, cy + 14, '1  2  4', 15, pale, 'center');
     button(
-      1088,
+      1288,
       cy - 28,
       140,
       56,
-      run.autoStart ? 'Auto on' : 'Auto off',
+      (run.autoStart ? 'Auto on' : 'Auto off') + '  A',
       () => run.toggleAutoStart(),
       run.autoStart ? 'active' : 'normal',
-      23
+      18
     );
-    const overStart = area(1240, cy - 28, 204, 56, advance);
-    box(1240, cy - 28, 204, 56, overStart ? '#fff1c1' : gold, '#ffeec5', 9);
-    const mark = planning ? 1256 : fighting ? 1278 : 1268;
+    const overStart = area(1438, cy - 28, 206, 56, advance);
+    box(1438, cy - 28, 206, 56, overStart ? '#fff1c1' : gold, '#ffeec5', 9);
+    const mark = planning ? 1454 : fighting ? 1476 : 1466;
     if (fighting) {
       screen.rect(mark, cy - 9, 5, 18, dark);
       screen.rect(mark + 10, cy - 9, 5, 18, dark);
@@ -492,113 +455,92 @@
         3
       );
     }
-    text(1356, cy, run.waveAction, 24, dark, 'center', true);
+    text(1553, cy - 9, run.waveAction, 22, dark, 'center', true);
+    text(1553, cy + 14, 'Space', 15, dark, 'center');
   }
   function choices(t) {
     const graft = !!t.type;
-    const ids = graft ? run.garden.partners(t) : run.forms;
-    const stride = Math.min(224, Math.floor(1536 / ids.length));
-    const width = ids.length * stride + 116;
-    const left = 836 - width / 2;
-    area(left, 9, width, 70, null);
-    box(left, 9, width, 70, '#0b211df7', '#b69a62', 12);
-    ids.forEach((id, i) => {
-      const k = towers[id],
-        a = left + 8 + i * stride;
+    const ids = controls.choices;
+    const preview = controls.preview;
+    area(88, 8, 1496, 142, null);
+    box(88, 8, 1496, 142, '#0b211df7', '#b69a62', 12);
+    towers.slice(1).forEach((k) => {
+      const id = k.id;
+      const a = 98 + ((id - 1) % 4) * 214;
+      const b = 15 + Math.floor((id - 1) / 4) * 44;
+      if (!ids.includes(id)) {
+        box(a, b, 208, 40, '#0b1916', '#1d352f', 7);
+        text(a + 18, b + 20, TowerControls.keys[id - 1].toUpperCase(), 16, edge, 'center');
+        return;
+      }
       const enabled = graft || run.gold >= k.cost;
-      const choose = () => {
-        if (!graft) buy(id);
-        else if (run.graft(t.id, id)) grow(t.id);
-      };
-      const over = area(a, 16, stride - 6, 56, enabled ? choose : null, id);
-      box(a, 16, stride - 6, 56, over ? moss : '#10241f', over ? gold : edge, 8);
-      screen.sprite(k.sprite, a + 21, 44, 40);
-      text(a + 39, 33, k.name, 15, enabled ? cream : dim, 'left', true, stride - 48);
-      text(a + 39, 56, graft ? 'Free' : k.cost + ' g', 17, enabled ? gold : dim);
+      area(a, b, 208, 40, enabled ? () => controls.buy(id) : null, id);
+      box(a, b, 208, 40, id === preview ? '#423923' : '#10241f', id === preview ? gold : edge, 7);
+      text(a + 16, b + 20, TowerControls.keys[id - 1].toUpperCase(), 17, gold, 'center', true);
+      screen.sprite(k.sprite, a + 44, b + 20, 38);
+      text(a + 63, b + 20, k.name, 16, enabled ? cream : dim, 'left', true, 97);
+      text(a + 199, b + 20, graft ? 'Free' : k.cost + 'g', 15, enabled ? gold : dim, 'right');
     });
-    button(left + width - 104, 16, 96, 56, 'Back', () => select(t.id));
-    const preview = towers[previewForm];
-    if (graft) {
-      box(436, 87, 800, 62, '#07130ff5', edge);
-      caption(454, 105, 'Choose one free graft');
-      text(454, 131, previewForm ? Garden.traits[previewForm] : 'Hover to see the trait.', 19);
+    button(1464, 15, 110, 34, 'Back  Esc', () => controls.back(), 'normal', 16);
+    caption(
+      970,
+      32,
+      preview ? towers[preview].name : graft ? 'Choose one free graft' : 'Choose a permanent form'
+    );
+    if (preview) {
+      const info = graft ? Garden.traits[preview] : towers[preview].info;
+      wrap(970, 54, 590, info, 16, pale);
+      if (!graft) wrap(970, 98, 590, describe(stats(preview)).join('  ·  '), 16, cream);
+      text(1438, 32, controls.previewHint, 16, gold, 'right');
     } else {
-      box(36, 87, 1600, 62, '#07130ff5', edge);
-      text(
-        836,
-        105,
-        previewForm ? preview.info : 'Hover to see reach. Your choice is permanent.',
-        19,
-        pale,
-        'center'
-      );
-      text(836, 131, describe(stats(previewForm)).join('  ·  '), 19, gold, 'center');
+      text(970, 79, 'Press a form key to preview ' + (graft ? 'its trait.' : 'its reach.'), 20);
+      text(970, 116, 'Press the same key again or Enter to confirm.', 18, pale);
     }
   }
   function inspector(t) {
-    if (inspectorView === 'choices') return choices(t);
+    if (controls.view === 'choices') return choices(t);
     const kind = towers[t.type];
     const sell = run.phase === 'plan' && run.selling;
     const graft = run.garden?.partners(t).length;
     const cost = run.price(t.id, t.type);
     const next = t.type && isFinite(cost);
-    const details = inspectorView === 'details';
-
-    // Sell extends the strip on the right so Upgrade never moves between waves.
-    const width = sell ? 1056 : 910;
-    area(600, 9, width, 70, null);
-    box(600, 9, width, 70, '#0b211df7', '#b69a62', 12);
-    screen.sprite(kind.sprite, 636, 44, 62);
-    caption(673, 30, t.type ? 'Level ' + (t.level + 1) + ' / 5' : 'Basic tower');
-    title(673, 55, kind.name, 24);
-    button(
-      809,
-      18,
-      93,
-      52,
-      'Details',
-      () => {
-        inspectorView = details ? '' : 'details';
-      },
-      details ? 'active' : 'normal'
-    );
+    const details = controls.view === 'details';
+    box(211, 9, 1250, 70, '#0b211df7', '#b69a62', 12);
+    area(211, 9, 1250, 70, null);
+    screen.sprite(kind.sprite, 251, 44, 64);
+    caption(291, 30, t.type ? 'Level ' + (t.level + 1) + ' / 5' : 'Basic tower');
+    title(291, 55, kind.name, 24);
+    text(431, 44, controls.locked ? 'Pinned' : 'E  Pin', 17, pale, 'center');
+    screen.rect(479, 23, 1.5, 42, edge);
     if (next) {
-      caption(916, 30, graft && t.level === 3 ? 'Level 5 · Skill' : upgradeLabel(t));
-      text(916, 55, upgradeChange(t), graft ? 17 : 20, cream, 'left', true, graft ? 196 : 286);
-    } else if (!t.type) text(916, 44, 'Pick a permanent form', 20, gold);
-    else text(916, 44, 'Fully grown', 20, gold);
-    const pick = () => {
-      inspectorView = 'choices';
-    };
-    if (graft) button(1118, 18, 88, 52, 'Graft', pick, 'active');
-    if (!t.type) button(1216, 18, 198, 52, 'Choose form', pick, 'primary', 21);
-    else if (next)
+      caption(500, 30, upgradeLabel(t));
+      text(500, 55, upgradeChange(t), 19, cream, 'left', true, 263);
+    } else text(500, 44, t.type ? 'Fully grown' : 'Pick a permanent form', 20, gold);
+    if (!t.type || next)
       button(
-        1216,
+        774,
         18,
-        198,
+        207,
         52,
-        'Upgrade ' + cost + 'g (U)',
-        cost <= run.gold ? () => buy(t.type) : null,
+        t.type ? 'Upgrade ' + cost + 'g  R' : 'Choose form  R',
+        !t.type || cost <= run.gold ? () => controls.key('r') : null,
         'primary',
-        18
+        20
       );
-    button(1424, 18, 78, 52, 'Esc  ×', () => select(-1));
+    button(991, 18, 120, 52, 'Details  D', () => controls.key('d'), details ? 'active' : 'normal', 18);
+    if (graft) button(1121, 18, 105, 52, 'Graft  G', () => controls.key('g'), 'active', 18);
     if (sell)
       button(
-        1512,
+        1236,
         18,
-        136,
+        149,
         52,
-        'Sell +' + run.refund(t.id) + ' gold',
-        () => {
-          run.sell(t.id);
-          select(-1);
-          tone(247);
-        },
+        'Sell +' + run.refund(t.id) + ' gold  X',
+        () => controls.key('x'),
         'normal',
         15
       );
+    button(1395, 18, 56, 52, 'Esc', () => controls.select(-1), 'normal', 17);
     if (!details) return;
     box(16, 85, 1640, 68, '#07130ff5', edge);
     const bonus = run.haste(t);
@@ -702,6 +644,7 @@
   }
   function campaign(l, y) {
     text(l, y + 137, 'Survive 20 waves on any difficulty to unlock the next clearing.', 21, pale);
+    section = 'maps';
     maps.forEach((map, i) => {
       const b = y + 181 + 93 * i,
         allowed = unlocked(i),
@@ -733,6 +676,7 @@
     screen.outline(right, y + 181, 500, 260, edge, 1.5);
     caption(right, y + 487, 'Difficulty');
     text(right + 500, y + 487, difficulty.health + '% enemy health', 19, gold, 'right');
+    section = 'difficulty';
     difficulties.forEach((mode, i) =>
       button(
         right + 127 * i,
@@ -746,6 +690,7 @@
       )
     );
     text(right + 250, y + 622, maps[destination].name + '   ·   ' + difficulty.name, 22, cream, 'center');
+    section = 'start';
     button(right, y + 657, 500, 70, 'Start map', () => requestMap(destination, difficulty), 'primary', 25);
   }
   function custom(l, y, r) {
@@ -754,9 +699,9 @@
     const width = right - l - 42;
     const tab = (value) => {
       setupTab = value;
-      focus = -1;
     };
     button(r - 252, y + 28, 186, 48, 'Reset defaults', () => setup.preset());
+    section = 'presets';
     const names = Object.keys(Custom.presets);
     const stride = (r - l + 10) / names.length;
     names.forEach((name, i) =>
@@ -773,6 +718,7 @@
     );
     const garden = setupTab === 2,
       advanced = setupTab === 1;
+    section = 'tabs';
     const tabs = ['Basic', 'Advanced', 'Garden'];
     tabs.forEach((label, i) =>
       button(
@@ -788,6 +734,7 @@
     );
     if (garden) {
       const size = (width + 10) / 3;
+      section = 'modes';
       Garden.modes.forEach((name, i) =>
         button(
           l + (i % 3) * size,
@@ -803,6 +750,7 @@
     }
     const rows = garden ? Garden.options : advanced ? Custom.advanced : Custom.basic;
     rows.forEach(([key, name, values], row) => {
+      section = key;
       const top = garden ? y + 391 + row * 55 : y + 270 + row * (advanced ? 47 : 107);
       const left = l + (setupTab ? 232 : 0);
       const step = (l + width - left + 6) / values.length;
@@ -830,6 +778,7 @@
       text(l, y + 618, 'Available towers', 19, pale, 'left', true);
       text(l + width, y + 618, 'Keep at least one form', 18, pale, 'right');
       const step = (width + 8) / 4;
+      section = 'towers';
       towers.slice(1).forEach((tower, i) => {
         const a = l + (i % 4) * step,
           b = y + 643 + Math.floor(i / 4) * 58;
@@ -844,14 +793,13 @@
     text(r, y + 225, s.entrances + (s.entrances === 1 ? ' entrance' : ' entrances'), 19, pale, 'right');
     previewMap(screen, setup.preview, right, y + 254);
     screen.outline(right, y + 254, 500, 260, edge, 1.5);
+    section = 'start';
     button(right, y + 527, 500, 52, 'Randomize map', () => setup.reroll());
     const [rules, start] = setup.summary;
     text(right + 250, y + 627, rules.join('   ·   '), 22, cream, 'center', true);
     text(right + 250, y + 665, start.join('   ·   '), 20, pale, 'center');
     text(right + 250, y + 704, 'Garden   ·   ' + Garden.name(s), 18, gold, 'center', true);
     button(right, y + 738, 500, 71, 'Start game', () => requestMap(setup.build()), 'primary', 25);
-    const current = targets[focus];
-    if (current) screen.outline(current.x + 4, current.y + 4, current.w - 8, current.h - 8, cream, 2);
   }
   function pickMutation(card) {
     if (run.garden.choose(card.id)) {
@@ -898,7 +846,7 @@
       maps: 764,
       forecast: 720,
       settings: 544,
-      help: 612,
+      help: 704,
       confirm: 318,
       results: 388,
     }[panel];
@@ -937,7 +885,9 @@
         : run.map.name + '   ·   ' + run.difficulty.name
     );
     title(l, y + 82, heading, 41);
+    section = 'close';
     button(r - 48, y + 28, 48, 48, '×', back, 'normal', 27);
+    section = 'actions';
     if (panel === 'maps') campaign(l, y);
     else if (panel === 'custom') custom(l, y, r);
     else if (panel === 'garden') gardenPanel(l, y, r);
@@ -949,6 +899,7 @@
         text(r - 197, y + 74, first + 1 + '–' + Math.min(total, first + 20), 19, pale, 'center');
         button(r - 130, y + 50, 74, 48, 'Next', first + 20 < total ? () => (forecast = first + 20) : null);
       }
+      section = 'waves';
       for (let i = first; i < Math.min(total, first + 20); i++)
         button(
           l + (i % 10) * 113,
@@ -989,11 +940,15 @@
       const entries = [
         [
           'Shape the lane',
-          'Plant even during combat or pause. Enemies reroute immediately. Leave every enemy and entrance a path to the eggs.',
+          'Point and press E to plant for 10 gold or pin a tower. Plant during combat or pause. Leave a path to the eggs.',
         ],
         [
           'Grow your towers',
-          'Hover a tower and press U to upgrade or choose a form. Levels 3 and 5 boost its skill. Right-click or Esc closes the strip.',
+          'R or U upgrades the pinned tower, otherwise the one under the cursor. On a Bud, choose a permanent form instead.',
+        ],
+        [
+          'Choose a form',
+          'Use 1234 / QWER / ASDF to preview. Repeat the key or press Enter to confirm. Levels 3 and 5 boost the skill.',
         ],
         [
           'Protect the nest',
@@ -1014,12 +969,18 @@
       });
       text(
         l,
-        y + 546,
-        'Space   Start / pause       1, 2, 4   Speed       Z   Undo       W   Waves',
+        y + 640,
+        'Space   Start / pause     1, 2, 4   Speed     A   Auto     Z   Undo     W   Waves',
         18,
         cream
       );
-      text(l, y + 575, 'F   Fullscreen       M   Sound       Esc   Close       ?   Help', 18, cream);
+      text(
+        l,
+        y + 668,
+        'D   Details     G   Graft     X   Sell     V   Garden     F   Fullscreen     M   Sound',
+        18,
+        cream
+      );
     } else if (panel === 'settings') {
       text(l, y + 144, 'Game updates   ·   Linux   ·   ' + desktop.version(), 21, pale);
       const busy = desktop.updating(),
@@ -1050,6 +1011,7 @@
           : 'Build and install the latest code on main. This needs Git and the build tools listed in the README.'
       );
       wrap(l, y + 365, w - 72, desktop.status(), 19, gold);
+      section = 'preferences';
       button(l, y + 449, 190, 58, sound ? 'Sound on' : 'Sound off', mute);
       button(l + 204, y + 449, 190, 58, 'Fullscreen', () => desktop.fullscreen());
       button(
@@ -1114,6 +1076,23 @@
       });
       button(r - 216, y + 290, 216, 58, 'Quit game', () => desktop.quit());
     }
+    if (!targets[focus]?.action) {
+      focus = targets.findIndex((a) => a.section !== 'close' && a.action);
+      if (panel === 'maps') focus += destination;
+      if (panel === 'custom') focus = targets.findIndex((a) => a.section === 'presets');
+      if (panel === 'forecast') focus = targets.findIndex((a) => a.section === 'waves') + (forecast % 20);
+      if (focus < 0) focus = 0;
+    }
+    const current = targets[focus];
+    screen.outline(current.x + 4, current.y + 4, current.w - 8, current.h - 8, cream, 2);
+    text(
+      836,
+      y + h + 24,
+      'Tab   Sections       Arrows   Move       Enter   Confirm       Esc   Back',
+      17,
+      cream,
+      'center'
+    );
   }
   function tooltip() {
     let message = until > time ? notice : '';
@@ -1122,7 +1101,7 @@
       message =
         'Entrance ' + String.fromCharCode(65 + door) + '   ·   ' + (run.paths[door].length - 1) + ' steps';
     if (hover === run.map.gate) message = 'Nest   ·   ' + run.healthLabel + ' health';
-    if (selected === -1 && (run.phase === 'plan' || run.active) && run.previews.has(hover)) {
+    if (!controls.tower && (run.phase === 'plan' || run.active) && run.previews.has(hover)) {
       const paths = run.previews.get(hover);
       if (hoverError) message = hoverError;
       else if (paths !== run.paths)
@@ -1141,25 +1120,26 @@
           .join('     ');
     }
     const t = run.plants.get(hover);
-    if (t && t.id !== selected) {
+    if (t && !controls.tower) {
       const cost = run.price(t.id, t.type);
       const action = !t.type
-        ? 'U   Choose form'
+        ? 'R   Choose form'
         : isFinite(cost)
-          ? 'U   Upgrade ' + cost + ' gold'
+          ? 'R   Upgrade ' + cost + ' gold'
           : 'Fully grown';
       message =
         towers[t.type].name +
         (t.type ? '   ·   Level ' + (t.level + 1) : '') +
         '     ' +
         describe(t).join(' · ') +
-        '     ' +
+        '     E   Pin       ' +
         action;
     }
     if (message) {
       const w = Math.min(1300, message.length * 11 + 60);
-      box((1672 - w) / 2, 103, w, 44, '#07130ff5', edge);
-      text(836, 125, message, 18, cream, 'center', false, w - 24);
+      const cy = t && !controls.tower ? 42 : 125;
+      box((1672 - w) / 2, cy - 22, w, 44, '#07130ff5', edge);
+      text(836, cy, message, 18, cream, 'center', false, w - 24);
     }
   }
   function frame(dt, h, focused = true) {
@@ -1178,32 +1158,34 @@
     const motion = run.phase === 'pause' ? 0 : dt * (run.phase === 'fight' ? speed : 1);
     if (focused && !panel && run.advanceCountdown(dt)) advance();
     else simulate(motion);
-    const error = selected === -1 ? run.placement(hover)?.error : undefined;
+    const error = !controls.tower ? run.placement(hover)?.error : undefined;
     if (dirty || error !== hoverError) {
       hoverError = error;
-      forest.paint(run, hover, selected, previewForm);
+      forest.paint(run, hover, controls.selected, controls.preview);
       dirty = false;
     }
     screen.overlay(board);
     forest.frame(run, time, motion);
     screen.translate(0, -(height - 941) / 2);
     hud();
-    if (run.plants.has(selected)) inspector(run.plants.get(selected));
+    if (controls.tower) inspector(controls.tower);
     if (panel) modal();
-    else if (!inspectorView) tooltip();
+    else if (!controls.view) tooltip();
     return run.phase === 'fight';
   }
   function check() {
     const id = cell(10, 4);
     const [px, py] = forest.center(id);
-    pointer(px, py + (height - 941) / 2, true);
+    pointer(px, py + (height - 941) / 2, false);
+    key('e');
     if (!run.plants.has(id) || run.gold !== 40) throw Error('Planting failed');
-    select(id);
-    buy(1);
+    key('r');
+    key('1');
+    key('enter');
     advance();
   }
   function checkPause() {
-    if (run.phase !== 'pause' || !run.upgrade(selected, 1)) throw Error('Pause or upgrade failed');
+    if (run.phase !== 'pause' || !run.upgrade(controls.selected, 1)) throw Error('Pause or upgrade failed');
     advance();
     simulate(60);
     if (run.waveIndex !== 1 || run.hp !== 100 || run.gold !== 26) throw Error('Unexpected wave result');

@@ -9,6 +9,7 @@
     <file alias="garden.js">../src/garden.js</file>
     <file alias="game.js">../src/game.js</file>
     <file alias="custom.js">../src/custom.js</file>
+    <file alias="controls.js">../src/controls.js</file>
     <file alias="forest.js">../src/forest.js</file>
     <file>desktop.js</file>
     <file>update.sh</file>

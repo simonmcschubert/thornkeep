@@ -194,7 +194,7 @@ function createForest(tiles, ctx, pathInk) {
         tiles.text(labelX, labelY, String.fromCharCode(65 + i), 21, '#ffdc96', 'center', true);
       }
     });
-    const target = g.plants.get(hover) || g.plants.get(selected);
+    const target = g.plants.get(selected) || g.plants.get(hover);
     if (target && !preview) {
       if (!target.type && previewForm)
         range({ id: target.id, type: previewForm, range: stats(previewForm).range });

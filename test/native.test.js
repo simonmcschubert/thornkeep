@@ -42,6 +42,7 @@ function game(height = 1115, prefs = new Map()) {
     'src/garden.js',
     'src/game.js',
     'src/custom.js',
+    'src/controls.js',
     'src/forest.js',
     'native/desktop.js',
   ]
@@ -77,8 +78,9 @@ function game(height = 1115, prefs = new Map()) {
     app.pointer(x, y, false);
     paint();
   }
-  function tile(col, row) {
-    click(241 + 70 * col, 185 + 57 * row + (height - 941) / 2);
+  function tile(col, row, click = true) {
+    app.pointer(241 + 70 * col, 185 + 57 * row + (height - 941) / 2, click);
+    paint();
   }
   function key(value) {
     app.key(value);
@@ -108,7 +110,8 @@ test('the dock keeps wave controls in place and only offers Undo for planning ch
     label('1×');
     key('2');
     press('Start wave');
-    for (const name of ['Undo', 'Bud', 'Restart', 'Sound', 'Fullscreen', 'Settings', 'Help', '1×', '4×'])
+    assert.ok(label('Bud').y < 80);
+    for (const name of ['Undo', 'Restart', 'Sound', 'Fullscreen', 'Settings', '1×', '4×'])
       assert.equal(visible(name), false, name);
     for (const name of ['Menu', 'Wave 01 / 20', '100%', '40', '2×', 'Pause'])
       assert.ok(label(name).y > height - 90, name);
@@ -261,7 +264,7 @@ test('native controls keep placement aligned, pause on blur and upgrade during c
   }
 });
 
-test('the top strip upgrades the hovered tower first and never picks a form on U', () => {
+test('a pinned tower takes precedence over hover and U never picks a form', () => {
   for (const height of [941, 1115]) {
     const { app, tile, press, key, label, visible, paint } = game(height);
     press('Custom Game');
@@ -289,7 +292,7 @@ test('the top strip upgrades the hovered tower first and never picks a form on U
     key('u');
     label('LEVEL 2 / 5');
     label('120');
-    tile(8, 4);
+    tile(10, 4);
     label('LEVEL 1 / 5');
     key(' ');
     key('u');
@@ -719,7 +722,7 @@ test('Wild Garden offers level-three grafts, a required draft and an in-game lis
   label('CHOOSE ONE FREE GRAFT');
   label('Frost');
   label('Beacon');
-  assert.ok(label('Hawkeye').y < 80);
+  assert.ok(label('Hawkeye').y < 156);
   press('Hawkeye');
   press('Details');
   label('GRAFTED WITH HAWKEYE');
@@ -744,4 +747,145 @@ test('Wild Garden offers level-three grafts, a required draft and an in-game lis
   paint(5);
   label('Pause');
   label('GRAFTED WITH HAWKEYE');
+});
+
+test('keyboard and pointer movement alone can win a campaign map and continue to the next', () => {
+  const { tile, key, paint, label } = game(941);
+  key('enter');
+  key('tab');
+  key('left');
+  key('enter');
+  for (const [col, form, waves] of [
+    [10, '1', 6],
+    [12, '2', 5],
+    [14, '3', 4],
+    [16, '1', 5],
+  ]) {
+    tile(col, 4, false);
+    key('e');
+    key('r');
+    key(form);
+    key(form);
+    for (let i = 0; i < waves; i++) {
+      key('r');
+      key('u');
+      key(' ');
+      paint(60);
+    }
+    if (col !== 16) key('escape');
+  }
+  label('A perfect defense');
+  key('enter');
+  key('escape');
+  label('Glasswater   ·   Easy');
+});
+
+test('form keys preview without spending, ignore unavailable slots and override board shortcuts', () => {
+  const { tile, key, label, press, visible, rings, desktop } = game(941);
+  let fullscreen = 0;
+  desktop.fullscreen = () => fullscreen++;
+  press('Custom Game');
+  press('Maze Builder');
+  press('Advanced');
+  press('Guard');
+  press('Start game');
+  tile(8, 4, false);
+  key('e');
+  label('190');
+  const undo = label('Undo');
+  key('r');
+  for (const k of ['1', '1', 'enter', '2', '4', 'w', 'a', 'f']) key(k);
+  label('190');
+  label('1×');
+  label('Auto off');
+  assert.equal(fullscreen, 0);
+  assert.equal(visible('Wave forecast'), false);
+  assert.deepEqual(label('Undo'), undo);
+  assert.ok(undo.y > 850);
+  label('HAWKEYE');
+  key('w');
+  assert.deepEqual(rings, [[2.75 * 70, 2.75 * 57]]);
+  key('enter');
+  label('Frost');
+  label('170');
+  key('a');
+  label('Auto on');
+  key('4');
+  label('4×');
+  key('x');
+  label('200');
+  key('z');
+  label('170');
+});
+
+test('E pins and switches, Esc releases and the range follows the upgrade target', () => {
+  const { tile, key, press, label, rings } = game(941);
+  press('Custom Game');
+  press('Maze Builder');
+  press('Start game');
+  for (const [col, form] of [
+    [7, '1'],
+    [9, '2'],
+  ]) {
+    tile(col, 4, false);
+    key('e');
+    key('r');
+    key(form);
+    key('enter');
+  }
+  tile(7, 4, false);
+  key('e');
+  tile(9, 4, false);
+  assert.deepEqual(rings, [[2.7 * 70, 2.7 * 57]]);
+  key('r');
+  label('Guard');
+  label('LEVEL 2 / 5');
+  key('e');
+  label('Focus');
+  label('LEVEL 1 / 5');
+  tile(7, 4, false);
+  key('escape');
+  key('u');
+  label('Guard');
+  label('LEVEL 3 / 5');
+  tile(9, 4, false);
+  key('r');
+  label('Focus');
+  label('LEVEL 2 / 5');
+});
+
+test('Tab navigates setup sections and shortcuts reach grafts, the Garden and restart confirmation', () => {
+  const { key, tile, label, visible } = game();
+  const keys = (...list) => list.forEach(key);
+  keys('down', 'enter', 'right', 'enter', 'tab', 'left', 'enter', 'tab', 'left', 'enter', ' ');
+  label('Garden');
+  label('200');
+  tile(15, 2, false);
+  keys('e', 'r', '2', '2', 'r', 'r', 'g', 'f');
+  label('HAWKEYE');
+  keys('f', 'd');
+  label('GRAFTED WITH HAWKEYE');
+  keys('v');
+  label('Your garden');
+  keys('escape', 'escape', 'escape', 'down', 'enter');
+  label('Keep playing');
+  key('enter');
+  assert.equal(visible('Keep playing'), false);
+  label('110');
+  keys('escape', 'down', 'enter', 'right', 'enter');
+  label('200');
+});
+
+test('keyboard focus reaches settings and the losing screen without clicking', () => {
+  const { key, paint, label, app, updates } = game();
+  const keys = (...list) => list.forEach(key);
+  keys('down', 'down', 'enter', 'right', 'enter', 'tab', 'enter');
+  label('Sound off');
+  keys('backtab', 'right', 'enter', 'tab', 'left', 'enter');
+  assert.deepEqual(updates, ['experimental']);
+  keys('escape', 'up', 'enter', 'right', 'right', 'right', 'enter', ' ', ' ');
+  paint(60);
+  label('The nest has fallen');
+  keys('right', 'enter');
+  assert.ok(app.atMenu());
 });

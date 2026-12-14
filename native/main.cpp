@@ -211,7 +211,8 @@ public:
         global.setProperty("trail", engine.newQObject(&trail));
         global.setProperty("screen", engine.newQObject(&screen));
         QString program;
-        for (auto file : {":/campaign.js", ":/garden.js", ":/game.js", ":/custom.js", ":/forest.js", ":/desktop.js"})
+        for (auto file : {":/campaign.js", ":/garden.js", ":/game.js", ":/custom.js",
+                          ":/controls.js", ":/forest.js", ":/desktop.js"})
             program += QString::fromUtf8(readFile(file)) + "\n";
         ui = checked(engine.evaluate(program, "Thornkeep"));
         if (args.size() >= 3 && args[1] == "--map")
@@ -271,6 +272,16 @@ protected:
     }
     void leaveEvent(QEvent *) override { call("pointer", {-1, -1, false}); }
     bool event(QEvent *event) override {
+        // QWidget normally consumes Tab for widget focus before keyPressEvent.
+        if (event->type() == QEvent::KeyPress) {
+            auto *key = static_cast<QKeyEvent *>(event);
+            if (key->key() == Qt::Key_Tab || key->key() == Qt::Key_Backtab) {
+                call("key", {key->key() == Qt::Key_Backtab || key->modifiers().testFlag(Qt::ShiftModifier)
+                                 ? "backtab" : "tab"});
+                update();
+                return true;
+            }
+        }
         if (event->type() == QEvent::WindowDeactivate)
             call("blur");
         return QWidget::event(event);
