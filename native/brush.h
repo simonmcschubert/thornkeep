@@ -293,6 +293,18 @@ public:
         if (flip)
             p->restore();
     }
+    Q_INVOKABLE void apparition(int frame, double x, double y, double size, double angle, double projection,
+                                bool flip = false) {
+        static const QImage sheet = QImage(":/apparitions.webp").convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        const int unit = sheet.width() / 4;
+        p->save();
+        p->translate(x, y);
+        p->scale(flip ? -1 : 1, projection);
+        p->rotate(qRadiansToDegrees(angle));
+        p->drawImage(QRectF(-size / 2, -size / 2, size, size),
+                     sheet, QRect((frame % 4) * unit, (frame / 4) * unit, unit, unit));
+        p->restore();
+    }
     Q_INVOKABLE void sprite(int id, double x, double y, double size, bool flip = false) {
         // Keep sprite indices in sync with spriteFrame in src/canvas.js.
         if (id >= 16 && id < 36)

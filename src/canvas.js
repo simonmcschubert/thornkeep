@@ -164,6 +164,24 @@ function browserForest(grid, live, sheets, moth, air) {
         );
         if (flip) p.restore();
       },
+      apparition(frame, x, y, size, angle, projection, flip) {
+        const sheet = sheets.apparitions;
+        const unit = sheet.naturalWidth / 4;
+        if (!unit) return;
+        mark(x, y, size * 0.71, size * 0.71 * projection);
+        p.save();
+        p.translate(x, y);
+        p.scale(flip ? -1 : 1, projection);
+        p.rotate(angle);
+        p.drawImage(sheet, (frame % 4) * unit, Math.floor(frame / 4) * unit, unit, unit,
+          -size / 2, -size / 2, size, size);
+        p.restore();
+      },
+      trim(name, x, y, w, h) {
+        const image = document.getElementById(name + '-art');
+        mark(x + w / 2, y + h / 2, w / 2, h / 2);
+        if (image.naturalWidth) p.drawImage(image, x, y, w, h);
+      },
       sprite(id, x, y, size, flip) {
         mark(x, y, size / 2, size / 2);
         const { sheet, cols, rows, col, row } = spriteFrame(id);
@@ -179,12 +197,12 @@ function browserForest(grid, live, sheets, moth, air) {
         p.drawImage(atlas, dx * col, dy * row, dx, dy, x - size / 2, y - size / 2, size, size);
         if (flip) p.restore();
       },
-      text(x, y, label, size, color, align, bold) {
+      text(x, y, label, size, color, align, bold, width, serif) {
         mark(x, y, label.length * size, size);
         p.fillStyle = color;
         p.textAlign = align;
         p.textBaseline = 'middle';
-        p.font = (bold ? 'bold ' : '') + size + 'px sans-serif';
+        p.font = (bold ? 'bold ' : '') + size + (serif ? 'px serif' : 'px sans-serif');
         p.fillText(label, x, y);
       },
     };

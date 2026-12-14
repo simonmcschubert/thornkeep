@@ -402,13 +402,39 @@ Use case: background-extraction. Request: extract the SIX existing game sprites 
 
 </details>
 
-## Forest spirits (spirits.webp)
+## Forest spirits (spirits.webp and apparitions.webp)
 
-The built-in ImageGen tool generated the transparent sheet from this prompt. The [source](../tools/art/spirits-source.webp) is 640 × 640 pixels. The game uses 256 × 256 pixels.
+The built-in ImageGen tool painted the [four spirits](../tools/art/spirits-source.webp) and their [magic circles](../tools/art/wreaths-source.webp) on two 1254 × 1254 transparent sheets. The [campaign packer](../tools/campaign-art.cjs) makes the 256 × 256 sheet for the menus.
+
+Run `node tools/spirits.cjs` with `@napi-rs/canvas` installed to rebuild the 768 × 768 [animation sheet](apparitions.webp). Each column belongs to one spirit. The rows contain the body, two moving parts and the wreath. The [renderer](../src/apparitions.js) rotates each part around its painted joint and projects the wreath onto the ground. Keep the cut lines in the packer and the pivots in the renderer aligned if a painting changes.
+
+<details>
+<summary>Creature prompt</summary>
 
 ```text
-One square transparent sprite atlas for Thornkeep, an original moonlit woodland tower defense game. EXACTLY two equal rows of two equal columns, four isolated floating forest spirits on transparent alpha, centered precisely at (25%,25%), (75%,25%), (25%,75%), (75%,75%) of the whole square. Each fills 78 percent of its cell with generous completely clear gutter and outer margin, no overlap. Front facing magical little creatures, painterly storybook realism, exquisite hand painted highlights with a pale luminous rim and dark contrasting outlines for a deep forest background, very clear silhouettes readable at tiny size. Upper left Grave Robber, mysterious small floating raccoon in teal hood with a white leaf mask, two glowing eyes and a large square glass lantern of amber soul light. Upper right Dream Bat, lavender fluffy bat with starry purple wings folded like a cape, closed eyes and pale crescent marking on forehead. Lower left Hungry Mushroom, plump curious floating orange red toadstool spirit with bright ivory spots, open round hungry mouth on cream stem, tiny leaf arms. Lower right Moon Weaver, a small magical silvery pale blue spider with eight elegant curved legs holding a fine circular silver silk web and a silver moon marking. No bells anywhere. No bases, backgrounds, roots, ground, frames, shadows, text or UI.
+Create a single square 2 by 2 sprite atlas with fully transparent alpha background for Thornkeep, a lavishly painted moonlit high fantasy woodland strategy game. FOUR separate, completely different legendary animal spirits, one centered in EACH quadrant. Production game art, in the style of intricately hand-painted fantasy bestiary illustrations with dramatic luminous magical light coming from inside each creature. Strong silhouetted shapes, rich saturated jewel colors, bold sweeping curves, deep velvety shadows and brilliant razor-bright gilded edges that read even at thumbnail size. Dynamic expressive three-quarter views of whole bodies floating in air, powerful wild creatures with believable anatomy and gorgeous tactile texture. Each feels ancient, majestic and enigmatic. No flat icons, no cartoon mascots, no chibi, no stickers.
+TOP LEFT: GRAVE ROBBER. A spectral masked raccoon thief in a swirling dark emerald and peacock teal leaf cloak with windswept pointed ears, striking white-and-black bandit face with glowing turquoise eyes. His clawed paws clasp a single HUGE faceted fiery amber soul crystal, golden light streaming over his face from below, immense curving striped tail wreathes around him, cloak and tail end in curling turquoise foxfire.
+TOP RIGHT: DREAM BAT. A majestic airborne violet long-eared fruit bat with a plush snow-white mane and sweeping wide open upraised amethyst wings like a starry nebula, bright magenta-purple membranes veined in glowing gold, pointed ears, golden crescent moon on forehead, eyes serenely asleep, trailing plumage. Elegant curved silhouette with wing tips high.
+BOTTOM LEFT: HUNGRY MUSHROOM. A ferocious living giant fly agaric with a gorgeous asymmetrical, broad curled scarlet crimson cap studded with thick ivory scales, brilliant gold backlit glowing gills, a pitch-black cavernous hungry open mouth lined with sharp ivory thorn teeth, glaring golden eyes, twisting mossy root claws spread wide, bright acid lime bioluminescent tendrils.
+BOTTOM RIGHT: MOON WEAVER. A regal, luminous moon spider poised midair, pearlescent opal abdomen like a brilliant icy blue full moon, blue-black face with bright cyan eyes, eight exquisite long arched articulated legs of midnight blue chitin with silvery blades, gold filigree joints, fine white silk strands stretched between them like a lace crescent. Radiant silver and sapphire color scheme.
+Precise square layout: center the four full silhouettes at 25% 25%, 75% 25%, 25% 75%, 75% 75%. Each fills about 83% of its cell and is fully contained. Leave clear transparent padding on all four sides of every creature and a clear uninterrupted horizontal and vertical gap through the exact center of canvas. No other objects, ground, scenery, background glow, drop shadows, frames, labels, text, letters, grid, bells or watermarks.
 ```
+
+</details>
+
+<details>
+<summary>Magic circle prompt</summary>
+
+```text
+A square game VFX texture atlas with exactly FOUR SEPARATE circular elemental magic wreaths, one in each quadrant of a precise 2 by 2 grid. True transparent background and fully transparent holes in the middle. These are isolated additive-looking special effects, hand painted in a rich, high-end painterly fantasy game style, fine luminous specks, vivid saturated colours with thin near-white hot cores and a sweeping sense of motion. Directly facing the camera, all four perfectly round, same diameter, each with a large circular VOID of completely empty transparent space in the middle that occupies about 76% of its diameter. Art is confined to the outer edge only. Fine, elegant, airy, asymmetrical, implied circular motion, with gaps and irregularities, no solid outlines. Full separate circles with clear margins on all sides.
+TOP LEFT: Three beautiful streaming tendrils of turquoise and deep sea green spectral foxfire with thin curls of amber light twisting in the same direction around a circle, like a swift whirlpool.
+TOP RIGHT: A celestial wreath of luminous magenta and violet stardust sweeping around a thin arc of gold, three small four-pointed white stars and a delicate golden crescent moon in the rim, dreamy magical Milky Way.
+BOTTOM LEFT: Wreath made from a spiraling trail of bright golden orange and chartreuse bioluminescent fungal spores and curling translucent acid-green mist with a few bright ember flecks.
+BOTTOM RIGHT: A glistening icy cyan and silver circle of woven moonlit spider silk, scalloped luminous lace along the rim, bright cut diamond-like dew drops at the intersections. A completely empty center.
+Only effects, NO people, creatures, scenery, background, bases, symbols, runes, UI, text, watermarks, black borders or bells. Each wreath is centered precisely in its own quarter with 8% margin inside its cell. Leave completely empty transparent gutters.
+```
+
+</details>
 
 ## Mutation icons (mutations.webp)
 

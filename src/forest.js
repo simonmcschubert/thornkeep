@@ -796,7 +796,8 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
     frightened: '←', volatile: '!', charged: 67, soulbound: '∞', burning: 65,
     haunted: 68, cursed: 62, bleeding: 66, marked: '+',
   };
-  function gardenFrame(g, now) {
+  const apparition = createApparition(ctx, X, Y, center, { glint, firefly, spore, spark, mist });
+  function gardenFrame(g) {
     const garden = g.garden;
     for (const ring of garden.rings) {
       const u = X(ring.x), v = Y(ring.y);
@@ -823,20 +824,6 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
       ctx.sprite(ghost.sprite, X(ghost.x), Y(ghost.y) - 13, 51, true);
     }
     ctx.opacity(1);
-    const spirit = garden.spirits?.visitor;
-    if (!spirit) return;
-    const u = X(spirit.x), v = Y(spirit.y);
-    const color = spirit.warning ? '#ffda8b' : '#b5ffdf';
-    const side = v < 440 ? 1 : -1;
-    const offset = side * spirit.radius * 57;
-    ctx.oval(u, v, spirit.radius * 70, Math.abs(offset), color + '16');
-    ctx.ring(u, v, spirit.radius * 70, Math.abs(offset), color, 2.5, spirit.warning);
-    const size = spirit.sprite === 58 ? 64 + Math.min(garden.spirits.food, 3) * 12 : 84;
-    ctx.sprite(spirit.sprite, u, v + offset + Math.sin(now * 3) * 4, size);
-    const y = v + offset + side * 65;
-    ctx.rect(u - 99, y - 25, 198, 50, '#071913f0');
-    ctx.text(u, y - 10, spirit.title, 16, color, 'center', true);
-    ctx.text(u, y + 10, spirit.label, 16, '#fff3d4', 'center', true);
   }
   function frame(g, now, dt, fraction = 1) {
     ambience(now, g);
@@ -846,7 +833,8 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
       ctx.rect(a - 19, b + 23, 38, 6, '#07130d');
       ctx.rect(a - 18, b + 24, 36 * (1 - t.cd / t.digest), 4, colors[11]);
     }
-    if (g.garden) gardenFrame(g, now);
+    if (g.garden) gardenFrame(g);
+    apparition(g, dt, fraction);
     for (const s of g.shells) {
       if (s.mirror) continue;
       ctx.oval(X(s.x), Y(s.y), s.blast * 70, s.blast * 57, '#ff73301e');

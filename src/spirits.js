@@ -47,7 +47,7 @@ const Spirits = (({ width, height, countLabel }) => {
       const spot = spots[this.draw(spots.length)];
       const starts = run.elapsed + 1.5;
       this.visitor = Object.assign(
-        { x: spot.x, y: spot.y, radius, starts, ends: starts + 3, warning: true },
+        { x: spot.x, y: spot.y, radius, arrived: run.elapsed, starts, ends: starts + 3, warning: true },
         list[this.kind]
       );
       this.result = 'Wave ended before the visit';

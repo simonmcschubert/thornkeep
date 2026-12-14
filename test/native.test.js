@@ -53,6 +53,7 @@ function game(height = 1115, prefs = new Map()) {
     'src/game.js',
     'src/custom.js',
     'src/controls.js',
+    'src/apparitions.js',
     'src/forest.js',
     'native/desktop.js',
   ]
