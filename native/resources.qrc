@@ -9,6 +9,10 @@
     <file alias="boss-levels.webp">../assets/boss-levels.webp</file>
     <file alias="enemies.js">../src/enemies.js</file>
     <file alias="campaign.js">../src/campaign.js</file>
+    <file alias="effects.js">../src/effects.js</file>
+    <file alias="spirits.js">../src/spirits.js</file>
+    <file alias="mutations.webp">../assets/mutations.webp</file>
+    <file alias="spirits.webp">../assets/spirits.webp</file>
     <file alias="garden.js">../src/garden.js</file>
     <file alias="planning.js">../src/planning.js</file>
     <file alias="statistics.js">../src/statistics.js</file>

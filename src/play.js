@@ -31,7 +31,7 @@
   const panel = $('panel'),
     card = $('inspector'),
     ground = $('ground');
-  const sheets = { grove: $('grove'), towers: $('towers'), enemies: $('enemies'), bosses: $('bosses') };
+  const sheets = { grove: $('grove'), towers: $('towers'), enemies: $('enemies'), bosses: $('bosses'), spirits: $('spirits'), mutations: $('mutations') };
   const Forest = browserForest(ground, $('action'), sheets, $('nest'));
   const saveKey = (mode) => 'thornkeep.records.v1' + (mode === normal ? '' : '.' + mode.name);
   const scores = new Map();
@@ -131,7 +131,7 @@
     const bonus = card.querySelector('[data-bonus]');
     if (bonus) {
       const haste = run.haste(controls.tower);
-      bonus.innerHTML = haste ? '<br>Attack speed +' + percent(haste) : '';
+      bonus.innerHTML = haste ? '<br>Attack speed ' + (haste > 0 ? '+' : '') + percent(haste) : '';
     }
   }
   function hud() {
@@ -141,7 +141,12 @@
     $('paused').hidden = !paused;
     $('hint').hidden = !!controls.tower || !(planning || run.active);
     const p = run.planner;
-    $('build-hint').hidden = !!p.mode;
+    const recap = planning && !p.mode && run.garden?.recap.length;
+    $('recap').hidden = !recap;
+    $('recap').innerHTML = recap ? recapRows() : '';
+    $('pinned-recap').hidden = !(recap && controls.tower && !controls.view);
+    $('pinned-recap').innerHTML = $('recap').innerHTML;
+    $('build-hint').hidden = !!p.mode || !!recap;
     $('blueprint').hidden = $('heat').hidden = !planning;
     $('done').hidden = !p.mode;
     $('blueprint').setAttribute('aria-pressed', p.mode === 'draw');
@@ -160,11 +165,15 @@
     $('wave').textContent = pad(run.waveIndex + 1);
     $('wave-total').textContent = ' / ' + run.map.waves.length;
     $('undo').hidden = !planning || !run.history.length;
-    if (planning) {
-      $('garden').hidden = !run.garden;
-      $('garden').textContent = (run.garden?.choices.length ? 'Pick mutation' : 'Garden') + '  V';
-      $('incoming').innerHTML = stacks(run.wave);
+    const g = run.garden;
+    $('garden').hidden = !g;
+    if (g) {
+      $('garden').title = 'Garden · V · ' + g.picks.map((card) => card.title).join(', ');
+      $('garden').innerHTML = (g.choices.length ? 'Pick mutation' :
+        g.picks.map((card) => '<span title="' + card.title + '">' + token(card.icon) + '</span>').join('') || 'Garden') +
+        '<kbd>V</kbd>';
     }
+    if (planning) $('incoming').innerHTML = stacks(run.wave);
     $('auto').textContent = (run.autoStart ? 'Auto on' : 'Auto off') + '  A';
     $('auto').setAttribute('aria-pressed', run.autoStart);
     $('start').innerHTML =
@@ -207,14 +216,13 @@
   };
   function previewChoice() {
     const id = controls.preview;
-    const graft = !!controls.tower.type;
     const preview = card.querySelector('.preview');
     for (const b of card.querySelectorAll('[data-form]'))
       b.classList.toggle('previewed', Number(b.dataset.form) === id);
     if (!id) {
       preview.innerHTML =
         '<strong>' +
-        (graft ? 'Choose one free graft' : 'Choose a permanent form') +
+        'Choose a permanent form' +
         '</strong><br>Press a form key to preview. Repeat it or press Enter to confirm.';
     } else {
       const t = towers[id];
@@ -224,9 +232,7 @@
         ' · ' +
         controls.previewHint +
         '</strong><br>' +
-        (graft
-          ? Garden.traits[id]
-          : t.info +
+        (t.info +
             '<br>' +
             describe(stats(id)).join(' · ') +
             '<br>' +
@@ -240,8 +246,8 @@
       .map((k) => {
         const key = '<kbd>' + TowerControls.keys[k.id - 1].toUpperCase() + '</kbd>';
         if (!ids.includes(k.id)) return '<span class="unavailable">' + key + '</span>';
-        return `<button data-form="${k.id}" ${t.type ? '' : 'data-buy="' + k.id + '"'}>${key}${token(k.sprite)}
-        ${k.name}${t.type ? '<em>Free</em>' : coin(k.cost)}</button>`;
+        return `<button data-form="${k.id}" data-buy="${k.id}">${key}${token(k.sprite)}
+        ${k.name}${coin(k.cost)}</button>`;
       })
       .join('');
     card.innerHTML =
@@ -294,7 +300,6 @@
       : next
         ? `<button class="primary buy" data-key="r" data-buy="${t.type}">Upgrade ${coin(cost)} <kbd>R</kbd></button>`
         : '';
-    const partners = run.garden?.partners(t);
     const heading = t.type ? 'Level ' + (t.level + 1) + ' / 5' : 'Basic tower';
     const change = next
       ? `<small>${t.level ? upgradeLabel(t) : 'Level 2 · Choose path'}</small>${upgradeChange(t)}`
@@ -302,8 +307,7 @@
         ? 'Fully grown'
         : 'Pick a permanent form';
     const [branch, info] = branchInfo(t);
-    const about = `<small>${branch}${t.graft ? ' · Grafted with ' + towers[t.graft].name : ''}</small>${info}
-      ${t.graft ? Garden.traits[t.graft] : ''}`;
+    const about = `<small>${branch}</small>${info}`;
     card.innerHTML = `
       <div class="strip">
         ${token(kind.sprite)}
@@ -312,7 +316,7 @@
         <span class="change">${change}</span>
         ${action || '<span></span>'}
         <button data-key="d" aria-expanded="${controls.view === 'details'}">Details <kbd>D</kbd></button>
-        ${partners?.length ? '<button data-key="g">Graft <kbd>G</kbd></button>' : '<span></span>'}
+        <span></span>
         ${run.selling ? `<button class="sell" data-sell data-key="x">Sell +${coin(run.refund(id))} <kbd>X</kbd></button>` : '<span></span>'}
         <button class="close" aria-label="Close tower" title="Close tower (Esc or right-click)" data-close>Esc ${icon('close')}</button>
       </div>
@@ -484,30 +488,35 @@
     last = performance.now();
     Forest.clear();
     inspect();
+    if (run.garden?.choices.length) garden();
+  }
+  function recapRows() {
+    return run.garden.recap.map(({ title, info }) =>
+      `<span><strong>${title}</strong>${info}</span>`).join('');
   }
   function garden() {
-    const choices = run.garden.choices;
-    const items = choices.length ? choices : run.garden.notes;
-    modal(
-      run.map.name,
-      choices.length ? 'Choose a mutation' : 'Your garden',
-      (choices.length ? '<p>Press 1, 2 or 3 to pick one for the rest of this run.</p>' : '') +
-        items
-          .map((item, i) =>
-            choices.length
-              ? `<button class="mutation" data-pick="${item.id}">${token(item.form || [7, 5, 6][i])}<span><strong>${item.title}</strong><br>${item.info}</span></button>`
-              : `<p><strong>${item.title}</strong><br>${item.info}</p>`
-          )
-          .join('')
+    const g = run.garden;
+    const choosing = g.choices.length;
+    const items = choosing ? g.offers : g.notes;
+    modal(run.map.name, choosing ? g.heading : 'Your garden',
+      (choosing ? '<p>' + g.hint + '</p>' : '') +
+      items.map((item, i) => choosing
+        ? `<button class="mutation" data-pick="${item.id}">${token(item.icon)}
+            <span><strong>${i + 1} · ${item.title}</strong><br>${item.info}<small>${g.context(item)}</small></span></button>`
+        : `<p class="garden-note">${item.sprite ? token(item.sprite) : ''}
+            <span><strong>${item.title}</strong><br>${item.info}</span></p>`).join('') +
+      (g.swapping ? '<button data-pick="keep">Keep all three <kbd>K</kbd></button>' : '') +
+      (!run.active && g.recap.length ? '<div class="recap">' + recapRows() + '</div>' : '')
     );
     for (const b of panel.querySelectorAll('[data-pick]'))
       b.onclick = () => {
-        if (run.garden.choose(b.dataset.pick)) {
-          panel.close();
-          hud();
-          notify('New mutation · ' + run.garden.lastPick.title);
-          chime(659);
-        }
+        if (!g.choose(b.dataset.pick)) return;
+        if (g.pending) return garden();
+        panel.close();
+        hud();
+        paint();
+        if (g.lastPick) notify('New mutation · ' + g.lastPick.title);
+        chime(659);
       };
   }
   $('garden').onclick = garden;
@@ -649,6 +658,9 @@
           .filter(([key]) => s[key] !== 'Off')
           .map(([key]) => Garden.descriptions[key])
           .join('<br>') || 'Pick a garden mode or combine individual rules. Classic turns them all off.';
+      if (s.ecosystem === 'On')
+        $('garden-help').innerHTML += '<span class="visitors">' +
+          Garden.Spirits.list.map((v) => '<span>' + token(v.sprite) + v.title + '</span>').join('') + '</span>';
       for (const [key, , values] of options) $('custom-' + key).selectedIndex = values.indexOf(s[key]);
       for (const b of panel.querySelectorAll('[data-tower]')) {
         const on = s.towers.includes(+b.dataset.tower);
@@ -824,7 +836,7 @@
           ? 'Tower selling is disabled.'
           : 'Selling between waves refunds ' + (run?.selling ?? 100) + '% of the tower and upgrade costs.') +
         '</p><p>Defeats pay immediately. Survivors hurt the nest and pay at wave end. Finish 20 waves in Campaign to unlock the next map. Custom games have separate rules. Losing all nest health ends the run.</p><hr>' +
-        '<p>D Details · G Graft · X Sell · V Garden · A Auto · T Statistics</p><p>Tab changes sections. Use the arrows and Enter to choose.</p>' +
+        '<p>D Details · X Sell · V Garden · A Auto · T Statistics</p><p>Tab changes sections. Use the arrows and Enter to choose.</p>' +
         '<p><kbd>Space</kbd> Start / pause &nbsp; <kbd>1</kbd> <kbd>2</kbd> <kbd>4</kbd> Speed &nbsp; <kbd>Z</kbd> Undo</p>' +
         '<p><kbd>W</kbd> Waves &nbsp; <kbd>M</kbd> Sound &nbsp; <kbd>F</kbd> Fullscreen &nbsp; <kbd>Esc</kbd> Close</p>'
     );
@@ -1032,6 +1044,7 @@
     let details = '';
     if (run.custom) {
       wave += ' of ' + run.map.waves.length;
+      if (run.garden) details = '<div class="recap">' + recapRows() + '</div>';
     } else {
       const best = scores.get(run.difficulty)[run.mapId];
       const message = next
@@ -1078,6 +1091,7 @@
     if (e.target.closest('[data-dismiss]')) panel.close();
   };
   function navigatePanel(e, key) {
+    if (key === 'k') panel.querySelector('[data-pick="keep"]')?.click();
     if (['1', '2', '3'].includes(key)) panel.querySelectorAll('[data-pick]')[Number(key) - 1]?.click();
     if (key === ' ' && panel.querySelector('.custom')) {
       e.preventDefault();
@@ -1158,7 +1172,7 @@
       }
     } else if (['1', '2', '4'].includes(key)) setSpeed(Number(key));
     else if (key === 'a') $('auto').click();
-    else if (key === 'v' && run.phase === 'plan' && run.garden) garden();
+    else if (key === 'v' && run.garden) garden();
     else if (key === 'z') $('undo').click();
     else if (key === 'w') $('forecast').click();
   });
@@ -1218,6 +1232,11 @@
       const before = run.countdown;
       if (run.advanceCountdown(dt)) advance();
       else if (run.countdown !== before) $('start').querySelector('strong').textContent = run.waveAction;
+    }
+    if (run.active && run.garden) {
+      const icons = $('garden').querySelectorAll('span');
+      run.garden.picks.forEach((card, i) => icons[i]?.classList.toggle('lit',
+        run.elapsed - run.garden.scores[card.id].pulse < 0.6));
     }
     Forest.frame(run, now / 1000, animationTime);
   }

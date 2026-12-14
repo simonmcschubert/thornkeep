@@ -23,7 +23,7 @@ class TowerControls {
     return this.run.plants.get(this.selected);
   }
   get choices() {
-    return this.tower.type ? this.run.garden.partners(this.tower) : this.run.forms;
+    return this.run.forms;
   }
   get previewHint() {
     const cost = Thornkeep.towers[this.preview].cost;
@@ -54,12 +54,11 @@ class TowerControls {
   buy(id, branch) {
     const t = this.tower;
     if (!t) return;
-    const graft = t.type && this.view === 'choices';
-    if (!graft && t.type && !t.level && !branch) {
+    if (t.type && !t.level && !branch) {
       if (this.run.price(t.id, id) <= this.run.gold) this.view = 'branch';
       return;
     }
-    if (graft ? this.run.graft(t.id, id) : this.run.upgrade(t.id, id, branch)) {
+    if (this.run.upgrade(t.id, id, branch)) {
       if (this.picking) this.back();
       this.grow(t.id);
     }
@@ -108,9 +107,6 @@ class TowerControls {
       if (!this.tower) this.select(t.id, false);
       if (t.type) this.buy(t.type);
       else this.view = 'choices';
-    } else if (key === 'g' && this.run.garden?.partners(t).length) {
-      this.select(t.id, this.locked);
-      this.view = 'choices';
     } else if (key === 'd') {
       const details = this.view === 'details';
       this.select(t.id, this.locked);

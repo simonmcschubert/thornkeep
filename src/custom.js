@@ -186,7 +186,7 @@ const Custom = ((game) => {
     mode(name) {
       for (const [key, label] of Garden.rules) {
         const on = name === label || name === 'Wild Garden';
-        this.settings[key] = on ? (key === 'mutations' ? 'Every 3' : 'On') : 'Off';
+        this.settings[key] = on ? 'On' : 'Off';
       }
     }
     set(key, value) {
@@ -224,7 +224,10 @@ const Custom = ((game) => {
 
   // Accept only known choices when resuming a new run across an update.
   function restore(s) {
-    if (s) s = Object.assign({}, Garden.defaults, s);
+    if (s) {
+      s = Object.assign({}, Garden.defaults, s);
+      if (['Every 2', 'Every 3', 'Every 5'].includes(s.mutations)) s.mutations = 'On';
+    }
     if (
       !Number.isSafeInteger(s?.seed) ||
       s.seed < 0 ||

@@ -16,8 +16,6 @@ const Statistics = ((data) => {
     }
     track(t) {
       t.record = empty();
-      if (t.extra) t.extra.record = t.record;
-      if (t.aura) t.aura.record = t.record;
     }
     start(plants) {
       this.visited = new Set();
@@ -30,8 +28,8 @@ const Statistics = ((data) => {
       this.reached = this.visited;
       this.last = [];
       for (const t of run.plants.values()) {
-        const { serial, id, type, level, branch, graft, spent, range, record } = t;
-        const info = { serial, id, type, level, branch, graft, spent, range };
+        const { serial, id, type, level, branch, spent, range, record } = t;
+        const info = { serial, id, type, level, branch, spent, range };
         record.investment = spent;
         record.value = record.damage / spent;
         let total = this.totals.get(serial);
@@ -175,7 +173,6 @@ const Statistics = ((data) => {
       return (
         this.heading(r) +
         (r.branch ? ' · ' + branchInfo(r)[0] : '') +
-        (r.graft ? ' + ' + towers[r.graft].name : '') +
         ' · ' +
         r.spent +
         ' gold'

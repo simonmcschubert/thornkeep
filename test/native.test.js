@@ -40,6 +40,8 @@ function game(height = 1115, prefs = new Map()) {
   const code = [
     'src/enemies.js',
     'src/campaign.js',
+    'src/effects.js',
+    'src/spirits.js',
     'src/garden.js',
     'src/planning.js',
     'src/statistics.js',
@@ -718,16 +720,20 @@ test('a custom run survives a declined replacement and carries its settings acro
   next.label('+7 gold');
 });
 
-test('Wild Garden offers level-three grafts, a required draft and an in-game list of rules', () => {
-  const { press, key, label, tile, paint } = game(941);
+test('Wild Garden starts with cards, preserves planning controls and reports the last wave', () => {
+  const { press, key, label, tile, paint, visible } = game(941);
   press('Custom Game');
   press('Garden');
   press('Wild Garden');
-  press('Every 2');
+  label('Dream Bat');
   press('Maze Builder');
   press('Start game');
-  label('Garden');
-  label('Bud · 10 gold');
+  label('Choose a mutation');
+  key('escape');
+  key(' ');
+  label('Choose a mutation');
+  key('3');
+  tile(2, 6);
   tile(15, 2);
   tile(15, 2);
   press('Choose form');
@@ -735,35 +741,36 @@ test('Wild Garden offers level-three grafts, a required draft and an in-game lis
   press('Upgrade');
   press('Surge');
   press('Upgrade');
-  press('Graft');
-  label('CHOOSE ONE FREE GRAFT');
-  label('Frost');
-  label('Beacon');
-  assert.ok(label('Hawkeye').y < 156);
-  press('Hawkeye');
-  press('Details');
-  label('GRAFTED WITH HAWKEYE');
   press('Auto off');
   key(' ');
+  paint(2.5);
+  label('Hungry Mushroom');
+  key('v');
+  label('Your garden');
+  label('Briar Teeth');
+  label('Grave Robber');
+  key('escape');
+  label('Resume');
+  key(' ');
+  paint(60);
+  label('Wave 02');
+  label('Briar Teeth');
+  label('Start in 5s');
+  key('v');
+  label('Your garden');
+  key('escape');
+  paint(5);
+  label('Pause');
+  paint(60);
+  paint(5);
   paint(60);
   label('Choose a mutation');
   key('escape');
   paint(10);
-  label('Pick mutation');
-  label('GRAFTED WITH HAWKEYE');
+  assert.equal(visible('Start in'), false);
   key(' ');
-  label('Choose a mutation');
   key('1');
-  label('Wave 02');
   label('Start in 5s');
-  label('GRAFTED WITH HAWKEYE');
-  press('Garden');
-  label('Your garden');
-  label('Nectar speeds nearby attacks');
-  key('escape');
-  paint(5);
-  label('Pause');
-  label('GRAFTED WITH HAWKEYE');
 });
 
 test('keyboard and pointer movement alone can win a campaign map and continue to the next', () => {
@@ -875,17 +882,16 @@ test('E pins and switches, Esc releases and the range follows the upgrade target
   label('LEVEL 2 / 5');
 });
 
-test('Tab navigates setup sections and shortcuts reach grafts, the Garden and restart confirmation', () => {
+test('Tab navigates setup sections and shortcuts reach mutations, the Garden and restart confirmation', () => {
   const { key, tile, label, visible } = game();
   const keys = (...list) => list.forEach(key);
   keys('down', 'enter', 'right', 'enter', 'tab', 'left', 'enter', 'tab', 'left', 'enter', ' ');
-  label('Garden');
+  label('Choose a mutation');
+  key('1');
   label('200');
   tile(15, 2, false);
-  keys('e', 'r', '2', '2', 'r', 'a', 'r', 'g', 'f');
-  label('HAWKEYE');
-  keys('f', 'd');
-  label('GRAFTED WITH HAWKEYE');
+  keys('e', 'r', '2', '2', 'r', 'a', 'r', 'd');
+  label('SURGE');
   keys('v');
   label('Your garden');
   keys('escape', 'escape', 'escape', 'down', 'enter');

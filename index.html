@@ -10,6 +10,8 @@
     <script defer src="src/updates.js"></script>
     <script defer src="src/enemies.js"></script>
     <script defer src="src/campaign.js"></script>
+    <script defer src="src/effects.js"></script>
+    <script defer src="src/spirits.js"></script>
     <script defer src="src/garden.js"></script>
     <script defer src="src/planning.js"></script>
     <script defer src="src/statistics.js"></script>
@@ -56,6 +58,8 @@
     </svg>
     <img id="grove" src="assets/grove.webp" hidden alt="" />
     <img id="enemies" src="assets/enemies.webp" hidden alt="" />
+    <img id="mutations" src="assets/mutations.webp" hidden alt="" />
+    <img id="spirits" src="assets/spirits.webp" hidden alt="" />
     <img id="bosses" src="assets/boss-levels.webp" hidden alt="" />
     <img id="towers" src="assets/towers.webp" hidden alt="" />
     <img id="nest" src="assets/nest.webp" hidden alt="" />
@@ -83,6 +87,7 @@
         <button id="guide">Help</button>
       </nav>
       <header id="hint" hidden>
+        <span id="recap" class="recap" hidden></span>
         <span id="build-hint">
           <strong>Bud · 10 gold</strong>
           <kbd>E</kbd> Plant / select <kbd>R</kbd> Grow <kbd>?</kbd> Help
@@ -98,6 +103,7 @@
         <span id="heat-key" hidden>Low <i></i> High</span>
         <button id="done" hidden>Done</button>
       </header>
+      <div id="pinned-recap" class="recap" hidden></div>
       <div id="notice" role="status" hidden></div>
       <div id="tooltip" hidden></div>
       <section id="inspector" hidden aria-label="Tower details"></section>
@@ -115,10 +121,10 @@
             <button id="undo" title="Undo (Z)" hidden>
               <svg><use href="#undo-icon" /></svg><span>Undo Z</span>
             </button>
-            <button id="garden" hidden>Garden V</button>
           </div>
           <small id="paused" hidden>Paused</small>
         </div>
+        <button id="garden" hidden>Garden V</button>
         <button id="statistics" title="Tower statistics (T)">Stats <kbd>T</kbd></button>
         <div class="wallet">
           <div class="nest" title="Nest health">

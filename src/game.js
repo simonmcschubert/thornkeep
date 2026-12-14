@@ -1,5 +1,5 @@
 // A run owns all mutable rules. Rendering observes it and consumes optional effects.
-const Thornkeep = ((data, Garden, Planning, Reports) => {
+const Thornkeep = ((data, Garden, Planning, Reports, Effects) => {
   const { enemy, towers, upgradeCosts, stats, neighbors, surrounding, x, y, width, height, edgeTile } = data;
   const step = 1 / 30;
   const planningSeconds = 5;
@@ -163,6 +163,7 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
     refreshPaths() {
       this.paths = routes(this.map, this.plants);
       this.planner.reset();
+      this.garden?.layout();
       const traversed = new Set([].concat(...this.paths));
       this.previews = new Map();
       this.blocked = new Map();
@@ -237,7 +238,10 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
           charge: 0,
         })
       );
-      if (this.active) this.statistics.track(this.plants.get(id));
+      if (this.active) {
+        this.statistics.track(this.plants.get(id));
+        this.garden?.reflect(this.plants.get(id));
+      }
     }
     price(id, kind) {
       const t = this.plants.get(id);
@@ -259,30 +263,9 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
       const next = stats(kind, t.level, t.branch);
       if (t.digest) t.cd *= next.digest / t.digest;
       Object.assign(t, next);
-      if (t.graft) this.applyGraft(t);
+      if (this.active) this.garden?.reflect(t);
       this.planner.heat = null;
       return true;
-    }
-    graft(id, trait) {
-      const t = this.plants.get(id);
-      if (!t || !(this.phase === 'plan' || this.active) || !this.garden?.partners(t).includes(trait))
-        return false;
-      this.remember();
-      t.graft = trait;
-      this.applyGraft(t);
-      return true;
-    }
-    applyGraft(t) {
-      const level = t.level - 2;
-      if ([2, 3, 4, 10, 11].includes(t.graft)) {
-        // A grafted second attack has its own cooldown and lock.
-        t.extra = Object.assign(
-          { id: t.id, x: t.x, y: t.y, type: t.graft, pollen: t.graft, cd: 0, charge: 0 },
-          t.extra,
-          stats(t.graft, level),
-          { level, record: t.record }
-        );
-      } else if (t.graft === 7) t.aura = Object.assign({ type: 7, record: t.record }, stats(7, level));
     }
     refund(id) {
       return Math.floor((this.plants.get(id).spent * this.selling) / 100);
@@ -298,7 +281,6 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
     start() {
       if (this.phase !== 'plan' || this.garden?.choices.length) return false;
       this.planner.open('');
-      this.garden?.resetWave();
       this.waited = 0;
       this.history.length = 0;
       this.elapsed = 0;
@@ -306,13 +288,12 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
       this.spawned = 0;
       this.statistics.start(this.plants);
       for (const t of this.plants.values()) {
-        for (const attack of t.extra ? [t, t.extra] : [t]) {
-          attack.lock = null;
-          attack.charge = 0;
-          attack.rememberFor = 0;
-          attack.cd = 0;
-        }
+        t.lock = null;
+        t.charge = 0;
+        t.rememberFor = 0;
+        t.cd = 0;
       }
+      this.garden?.resetWave();
       this.phase = 'fight';
       return true;
     }
@@ -333,13 +314,12 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
         poisonTime: 0,
         slow: 0,
         slowTime: 0,
-        hit: 0,
       });
       this.enemies.push(e);
       if (!parent) this.garden?.spawn(e);
       return e;
     }
-    // Children inherit the live route but never a bounty, carrier or spawn slot.
+    // Children inherit the live route but never a bounty or spawn slot.
     summon(parent, key, speed, decoyAt, index) {
       const kind = data.species[key];
       // Only the boss receives the bonus for a return visit.
@@ -369,39 +349,36 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
     }
     soloTarget(source) {
       let best;
-      for (const id of surrounding[source.id]) {
-        const t = this.plants.get(id);
-        if (t && !t.haste && (!best || t.spent > best.spent)) best = t;
-      }
-      return best?.id;
-    }
-    beaconBonus(t, dt = null, extra = 0) {
-      let best = 0;
-      let owner;
-      for (const id of surrounding[t.id]) {
-        const source = this.plants.get(id);
-        if (source?.solo && this.soloTarget(source) !== t.id) continue;
-        const bonus = source?.haste || (source?.graft === 8 ? 0.3 : 0);
-        if (bonus > best) {
-          best = bonus;
-          owner = source;
+      // A paid plant and a reflection can share a tile. Solo boosts just one of them.
+      for (const field of source.mirror ? [this.plants, this.garden.mirrors] : [this.plants]) {
+        for (const id of surrounding[source.id]) {
+          const t = field.get(id);
+          if (t && !t.haste && (!best || t.spent > best.spent)) best = t;
         }
       }
-      if (dt !== null && this.garden && this.active)
-        for (const p of this.garden.sprouts)
-          if (p.haste > best && surrounding[t.id].includes(p.id)) {
-            best = p.haste;
-            owner = p;
-          }
-      // Only count accelerated cooldown, never idle time or the unused part of a tick.
-      if (dt && owner?.record && t.cd > 0)
-        owner.record.boost += best * Math.min(dt, t.cd / (1 + best + extra));
       return best;
+    }
+    beaconBonus(t, dt = null) {
+      let owner;
+      const mirrors = this.active && this.garden?.mirrors;
+      for (const field of mirrors?.size ? [this.plants, mirrors] : [this.plants]) {
+        for (const id of surrounding[t.id]) {
+          const p = field.get(id);
+          if (p?.haste > (owner?.haste || 0) && (!p.solo || this.soloTarget(p) === t)) owner = p;
+        }
+      }
+      // Only count accelerated cooldown, never idle time or the unused part of a tick.
+      if (dt && owner?.record && t.cd > 0) {
+        if (owner.mirror) this.garden.flash(owner);
+        owner.record.boost += owner.haste * Math.min(dt, t.cd / (1 + owner.haste));
+      }
+      return owner?.haste || 0;
     }
     haste(t, dt = 0) {
       if (t.haste) return 0;
-      const extra = this.garden ? this.garden.haste(t) : 0;
-      return this.beaconBonus(t, dt, extra) + extra;
+      const factor = this.active && this.garden?.spirits?.slows(t) ? 0.6 : 1;
+      const bonus = this.beaconBonus(t, dt * factor);
+      return factor === 1 ? bonus : (1 + bonus) * factor - 1;
     }
     strike(e, amount, type, record, bloom = null, poison = null) {
       if (e.life <= 0) return;
@@ -410,7 +387,8 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
         e.life -= amount;
         return;
       }
-      let multiplier = 1 - (e.resist[type] || 0);
+      const fx = this.garden?.fx;
+      let multiplier = fx ? fx.multiplier(e, type) : 1 - (e.resist[type] || 0);
       if (type !== 11) multiplier *= 1 - enemy.shield(this, e);
       if (e.plates && amount > 0) {
         e.plates--;
@@ -431,17 +409,19 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
         record.damage += removed;
         if (e.life <= 0) record.kills++;
       }
-      e.hit = 0.11;
-      if (e.life > 0) {
-        if (e.life < before) enemy.damaged(this, e);
+      const killed = e.life <= 0;
+      if (fx) {
+        if (!killed && e.life < before) this.garden.hit(e);
+        fx.damaged(e, before - Math.max(0, e.life));
+      }
+      if (!killed) {
+        if (e.life > 0 && e.life < before) enemy.damaged(this, e);
         return;
       }
       if (e.spread && e.poisonTime > 0) {
         const other = this.enemies.find((u) => u.life > 0 && u.poisonTime <= 0 && distance(e, u) <= e.spread);
         if (other) {
-          other.venom = e.venom;
-          other.poisonRecord = e.poisonRecord;
-          other.poisonTime = e.poisonTime;
+          Effects.poison(other, e.venom, e.poisonTime, e.poisonRecord);
           this.emit('venom', other);
         }
       }
@@ -450,37 +430,29 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
       this.emit('kill', e, null, e.bounty);
       this.garden?.death(e);
       // A chain carries its original Bloom unless a stronger one covers the kill.
-      for (const t of this.plants.values()) {
-        const aura = t.aura || t;
-        if (aura.burst && (!bloom || aura.burst > bloom.burst) && distance(t, e) <= aura.range) bloom = aura;
-      }
+      for (const t of this.plants.values())
+        if (t.burst && (!bloom || t.burst > bloom.burst) && distance(t, e) <= t.range) bloom = t;
       if (this.garden)
-        for (const p of this.garden.sprouts) {
-          if (p.burst && (!bloom || p.burst > bloom.burst) && distance(p, e) <= p.range) bloom = p;
-        }
+        for (const t of this.garden.mirrors.values())
+          if (t.burst && (!bloom || t.burst > bloom.burst) && distance(t, e) <= t.range) bloom = t;
       if (bloom) this.blast(e, bloom);
     }
     blast(point, attack) {
       const { type, blast, damage, burst } = attack;
-      this.emit(burst ? 'bloom' : attack.slow ? 'frost' : 'blast', point, null, blast);
+      if (attack.mirror && burst) this.garden.flash(attack);
+      if (!attack.mirror) this.emit(burst ? 'bloom' : attack.slow ? 'frost' : 'blast', point, null, blast);
       for (const e of this.enemies) {
-        if (e.life <= 0 || e === attack.host || distance(e, point) > blast) continue;
-        if (attack.graft || attack.pollen) this.garden.hit(attack, e);
+        if (e.life <= 0 || distance(e, point) > blast) continue;
         if (attack.slow) {
-          const slow = attack.slow * (1 - (e.resist[type] || 0));
-          if (slow > 0 && slow >= e.slow) {
-            e.slow = slow;
-            e.slowTime = attack.duration;
-            e.slowRecord = attack.record;
-          }
+          const slow = attack.slow * (this.garden?.fx.get(e, 'cursed') ? 1 : 1 - (e.resist[type] || 0));
+          if (slow > 0 && slow >= e.slow) Effects.chill(e, slow, attack.duration, attack.record);
         }
         this.strike(e, burst || damage, type, attack.record, burst ? attack : null);
       }
     }
-    beam(t, target, enemies, reflected = false) {
+    beam(t, target, enemies) {
       const len = distance(t, target);
       if (!len) return;
-      let mirror = null;
       const dx = (target.x - t.x) / len,
         dy = (target.y - t.y) / len;
       let reach = Math.min(edgeDistance(t.x, dx, width), edgeDistance(t.y, dy, height));
@@ -493,38 +465,23 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
         if (along >= 0 && Math.abs(dx * v - dy * u) <= t.beamWidth / 2) {
           // A unit can still be on the short trail beyond the grid.
           reach = Math.max(reach, along);
-          if (!reflected && this.garden?.levels.crystal && e.slowTime > 0 && !mirror) mirror = e;
-          if (t.graft || t.pollen) this.garden.hit(t, e);
           this.strike(e, t.damage * (1 + (t.pierce || 0) * Math.min(5, pierced++)), 4, t.record);
         }
       }
       this.emit('beam', t, { x: t.x + dx * reach, y: t.y + dy * reach }, t.beamWidth);
-      if (mirror) {
-        const others = enemies.filter((e) => e.life > 0 && distance(mirror, e) > 0);
-        if (others.length)
-          this.beam(
-            { x: mirror.x, y: mirror.y, damage: t.damage, beamWidth: t.beamWidth, record: t.record },
-            others.reduce(leader),
-            others,
-            true
-          );
-      }
     }
     directHit(t, target, damage = t.damage, poison) {
-      if (t.graft || t.pollen) this.garden.hit(t, target);
-      if (t.graft === 9 && target.life <= target.hp / 2) damage *= 1.5;
-      if (t.graft === 12) damage *= 1 + distance(t, target) * 0.1;
       this.strike(target, damage, t.type, t.record, null, poison);
     }
     shot(t, target, damage) {
-      this.emit('shot', t, target, t.type);
+      if (!t.mirror) this.emit('shot', t, target, t.type);
       this.directHit(t, target, damage);
     }
     thunder(t, target) {
       const hit = new Set();
       let from = t;
       while (target) {
-        this.emit('thunder', from, target);
+        if (!t.mirror) this.emit('thunder', from, target);
         this.directHit(t, target);
         hit.add(target);
         if (hit.size > t.jumps) break;
@@ -533,7 +490,7 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
         target = null;
         let nearest = t.jumpRange;
         for (const e of this.enemies) {
-          if (e.life <= 0 || e === t.host || hit.has(e)) continue;
+          if (e.life <= 0 || hit.has(e)) continue;
           const d = distance(from, e);
           if (d <= nearest) {
             target = e;
@@ -559,7 +516,7 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
       for (const e of this.enemies) {
         // Most pairs are far apart. Check the box before measuring the exact range.
         if (Math.abs(t.x - e.x) > t.range || Math.abs(t.y - e.y) > t.range) continue;
-        if (e.life <= 0 || e === t.host || (t.digest && e.key !== 'a' && e.key !== 'r')) continue;
+        if (e.life <= 0 || (t.digest && e.key !== 'a' && e.key !== 'r')) continue;
         if (distance(t, e) > t.range) continue;
         if (t.record) {
           if (!e.seen) e.seen = new Set();
@@ -576,10 +533,10 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
         return;
       }
       t.cd += t.digest || 1 / t.rate;
-      const before = t.graft === 1 ? this.garden.kills : 0;
+      if (t.mirror) this.garden.flash(t);
       if (t.type === 2) {
         if (!t.lock) t.lock = near.reduce((a, b) => (a.life >= b.life ? a : b));
-        this.emit('focus', t, t.lock, t.charge);
+        if (!t.mirror) this.emit('focus', t, t.lock, t.charge);
         this.directHit(t, t.lock, t.damage * (1 + (t.max - 1) * t.charge));
       } else if (t.type === 3) {
         const target = groupTarget(t, near, this.enemies);
@@ -588,34 +545,34 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
           x: target.x,
           y: target.y,
           type: t.type,
-          host: t.host,
+          mirror: t.mirror,
           record: t.record,
-          graft: t.graft,
-          pollen: t.pollen,
           damage: t.damage,
           blast: t.blast,
           delay: t.delay,
         };
         this.shells.push(shell);
-        this.emit('shell', t, shell, t.delay);
+        if (!t.mirror) this.emit('shell', t, shell, t.delay);
       } else if (t.type === 4) {
         this.beam(t, near.reduce(leader), near);
       } else if (t.type === 5) {
         const target = t.concentrate
           ? near.reduce((a, b) => (a.life >= b.life ? a : b))
           : near.reduce((a, b) => (a.poisonTime <= b.poisonTime ? a : b));
+        if (t.mirror) {
+          this.garden.fx.apply(target, 'poisoned', { damage: t.dot, duration: t.duration, record: t.record });
+          this.directHit(t, target);
+          return;
+        }
         const remaining = target.venom * target.poisonTime;
         const poison = remaining ? { amount: remaining, record: target.poisonRecord } : null;
         if (remaining > 0) this.emit('venom', target);
-        target.poisonTime = t.duration;
-        target.spread = t.spread;
-        target.venom = t.dot;
-        target.poisonRecord = t.record;
+        Effects.poison(target, t.dot, t.duration, t.record, t.spread);
         this.emit('shot', t, target, t.type);
         this.directHit(t, target, t.damage + remaining, poison);
       } else if (t.type === 6) {
         const target = groupTarget(t, near, this.enemies);
-        this.emit('shot', t, target, t.type);
+        if (!t.mirror) this.emit('shot', t, target, t.type);
         this.blast(target, t);
       } else if (t.type === 9) {
         const target = near.reduce((a, b) => (a.life === b.life ? leader(a, b) : a.life < b.life ? a : b));
@@ -628,9 +585,8 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
         this.thunder(t, near.reduce(leader));
       } else if (t.type === 11) {
         const target = near.reduce(leader);
-        this.emit('bite', t, target);
-        if (t.graft || t.pollen) this.garden.hit(t, target);
-        this.strike(target, target.life, t.type, t.record);
+        if (!t.mirror) this.emit('bite', t, target);
+        this.strike(target, t.mirror ? target.hp * 0.35 : target.life, t.type, t.record);
       } else if (t.type === 12) {
         const target = near.reduce((a, b) => (distance(t, a) >= distance(t, b) ? a : b));
         this.shot(t, target, t.damage * (1 + distance(t, target) * t.perTile));
@@ -644,20 +600,10 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
           this.shot(t, target);
         }
       }
-      if (t.graft === 1 && this.garden.kills > before) {
-        const next = near.filter((e) => e.life > 0);
-        if (next.length)
-          this.shot(
-            { x: t.x, y: t.y, type: 1, record: t.record },
-            next.reduce(leader),
-            stats(1, t.level - 2).damage
-          );
-      }
     }
     move(e, dt) {
       if (e.life <= 0) return;
       e.age += dt;
-      e.hit = Math.max(0, e.hit - dt);
       if (e.poisonTime > 0) {
         this.strike(e, e.venom * Math.min(dt, e.poisonTime), 5, e.poisonRecord);
         e.poisonTime = Math.max(0, e.poisonTime - dt);
@@ -671,7 +617,8 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
       }
       const pace = enemy.pace(this, e, dt);
       if (slowed && pace && e.slowRecord) e.slowRecord.chill += slowed;
-      const advance = pace * e.speed * (dt - slowed * e.slow);
+      const stepLength = pace * e.speed * (dt - slowed * e.slow);
+      const advance = this.garden ? this.garden.fx.travel(e, stepLength) : stepLength;
       e.walked += advance;
       e.traveled += advance;
       this.statistics.visited.add(e.path[Math.min(Math.round(e.walked), e.path.length - 1)]);
@@ -679,6 +626,12 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
       if (e.slowTime <= 0) e.slow = 0;
       e.left = e.path.length - 1 - e.walked;
       if (e.left <= 0) {
+        if (this.garden) {
+          e.walked = e.path.length - 1;
+          Object.assign(e, position(this.map.gate));
+          this.garden.fx.moved(e, advance + e.left);
+          if (e.life <= 0) return;
+        }
         if (e.key === 'W') this.silk.clear();
         this.hp = Math.max(0, this.hp - e.harm);
         this.paidLater += e.bounty;
@@ -692,14 +645,15 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
         p = e.walked - i;
       e.x = x(a) + (x(b) - x(a)) * p;
       e.y = y(a) + (y(b) - y(a)) * p;
-      if (i !== previous) {
+      this.garden?.moved(e, advance);
+      if (e.life <= 0) return;
+      if (i > previous) {
         const bend = a - e.path[i - 1] !== b - a;
         if (bend) this.garden?.turn(e, a);
-        if (e.life <= 0) return;
         enemy.arrive(this, e, i, bend);
       }
       if (e.key === 'F' && !e.hatched && e.traveled >= e.left) enemy.hatch(this, e);
-      if (x(a) !== x(b)) e.facing = Math.sign(x(b) - x(a));
+      if (x(a) !== x(b)) e.facing = Math.sign(x(b) - x(a)) * (advance < 0 ? -1 : 1);
     }
     tick() {
       if (this.phase !== 'fight') return;
@@ -713,6 +667,7 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
       for (let i = 0; i < moving; i++) this.move(this.enemies[i], step);
       if (!this.hp) {
         this.phase = 'lost';
+        this.garden?.finish();
         this.statistics.finish(this);
         return;
       }
@@ -721,15 +676,14 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
         if (s.delay <= 0) this.blast(s, s);
       }
       this.shells = this.shells.filter((s) => s.delay > 0);
-      for (const t of this.plants.values()) {
-        this.fire(t, step);
-        if (t.extra) this.fire(t.extra, step);
-      }
-      if (this.garden) for (const t of this.garden.sprouts) this.fire(t, step);
+      this.garden?.tick(step);
+      for (const t of this.plants.values()) this.fire(t, step);
+      if (this.garden) for (const t of this.garden.mirrors.values()) this.fire(t, step);
       this.enemies = this.enemies.filter((e) => e.life > 0);
       if (this.spawned === queue.length && !this.enemies.some((e) => !e.decoy)) {
         this.enemies.length = 0;
         this.silk.clear();
+        this.garden?.finish();
         this.statistics.finish(this);
         this.gold += this.paidLater;
         this.shells.length = 0;
@@ -747,6 +701,7 @@ const Thornkeep = ((data, Garden, Planning, Reports) => {
   typeof module !== 'undefined' ? require('./campaign.js') : Campaign,
   typeof module !== 'undefined' ? require('./garden.js') : Garden,
   typeof module !== 'undefined' ? require('./planning.js') : Planner,
-  typeof module !== 'undefined' ? require('./statistics.js') : Statistics
+  typeof module !== 'undefined' ? require('./statistics.js') : Statistics,
+  typeof module !== 'undefined' ? require('./effects.js') : Effects
 );
 if (typeof module !== 'undefined') module.exports = Thornkeep;

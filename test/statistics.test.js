@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { Run, cell } = require('../src/game.js');
+const { Run, cell, Garden } = require('../src/game.js');
 
 function finish(g) {
   while (g.phase === 'fight') g.tick();
@@ -103,22 +103,26 @@ test('slow time and accelerated cooldown go to the active support towers only', 
   assert.equal(right.record.boost, right.haste * 0.5);
 });
 
-test('a mid-wave graft shares the host record and free Garden damage stays separate', () => {
+test('reflections contribute to the mutation recap separately from the paid plant', () => {
   const setup = new Setup();
   setup.set('seed', 0);
   setup.preset('Maze Builder');
-  setup.mode('Crossbreeding');
+  setup.mode('Mutations');
   const g = new Run(setup.build());
+  g.garden.choices = Garden.cards;
+  g.garden.choose('mirror');
   const id = cell(10, 4);
   g.start();
   assert.ok(g.plant(id));
-  for (let i = 0; i < 3; i++) assert.ok(g.upgrade(id, 1));
-  assert.ok(g.graft(id, 4));
+  assert.ok(g.upgrade(id, 1));
   const guard = g.plants.get(id);
-  foe(g, 10);
-  g.fire(guard.extra, 0);
-  g.strike(foe(g, 50), 50, 0);
-  assert.deepEqual([guard.record.damage, guard.record.kills], [10, 1]);
+  const target = foe(g, 50);
+  g.fire(g.garden.mirrors.get(cell(7, 6)), 0);
+  assert.equal(guard.record.damage, 0);
+  assert.ok(g.garden.scores.mirror.damage > 0);
+  g.fire(guard, 0);
+  assert.equal(guard.record.damage, guard.damage);
+  assert.ok(target.life < 50 - guard.damage);
 });
 
 test('expand, sort, compare and locate individual placements across a sale and rebuild', () => {
