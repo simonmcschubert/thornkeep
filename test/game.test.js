@@ -257,13 +257,13 @@ test('specializations improve their skills at levels 3 and 5', () => {
   assert.deepEqual(values(1, 'followUps'), [1, 1, 2, 2, 3]);
   assert.deepEqual(values(2, 'max'), [5, 5, 6, 6, 7]);
   assert.deepEqual(values(3, 'blast'), [1.5, 1.5, 1.75, 1.75, 2]);
-  assert.deepEqual(values(4, 'beamWidth'), [0.84, 0.84, 1.05, 1.05, 1.26]);
+  assert.deepEqual(values(4, 'barbs'), [0, 0.2, 0.35, 0.35, 0.5]);
   assert.deepEqual(values(5, 'duration'), [4, 4, 5, 5, 6]);
   assert.deepEqual(values(6, 'duration'), [2.5, 2.5, 3, 3, 3.5]);
   assert.deepEqual(values(7, 'blast'), [1.45, 1.45, 1.65, 1.65, 1.85]);
   assert.deepEqual(
-    values(8, 'haste').map((n) => Math.round(n * 100)),
-    [30, 45, 60, 75, 90]
+    values(8, 'pollen').map((n) => Math.round(n * 100)),
+    [20, 30, 40, 40, 50]
   );
   assert.deepEqual(values(9, 'finisher'), [0.5, 0.5, 0.75, 0.75, 1]);
   assert.deepEqual(values(10, 'jumps'), [2, 2, 3, 3, 4]);
@@ -340,16 +340,16 @@ test('Hawkeye picks the farthest living enemy and scales damage by straight-line
   assert.equal(near.life, 100 - t.damage * 1.5);
 });
 
-test('Flytrap keeps digestion progress through skill upgrades and benefits from Beacon', () => {
+test('Flytrap keeps digestion progress through skill upgrades near Moonflower', () => {
   const g = sandbox([[3, 4, 11, 1], [2, 4, 8]]);
   const t = g.plants.get(cell(3, 4));
   target(g, 4, 4).key = 'a';
   g.fire(t, 0);
   g.fire(t, 1);
-  assert.equal(t.cd, 5 - 1.3);
+  assert.equal(t.cd, 5 - 1);
   g.pause();
   assert.ok(g.upgrade(t.id, 11));
-  assert.equal(t.cd, (5 - 1.3) * (4 / 5));
+  assert.equal(t.cd, (5 - 1) * (4 / 5));
 });
 
 test('Guard follows a killing shot with exactly one more shot at the new leader', () => {
@@ -379,22 +379,35 @@ test('upgraded Guard chains only consecutive kills, up to its follow-up limit', 
   assert.equal(last.life, 1);
 });
 
-test('Beam widens in combat at levels 3 and 5', () => {
-  const g = sandbox([[3, 4, 4, 1]]);
-  const beam = g.plants.get(cell(3, 4));
-  target(g, 16, 4, 1000);
-  const inner = target(g, 10, 4.5, 1000);
-  const outer = target(g, 10, 4.6, 1000);
-  g.fire(beam, 0);
-  assert.equal(inner.life, 1000);
-  g.upgrade(beam.id, 4);
-  g.fire(beam, 2);
-  assert.equal(inner.life, 1000 - beam.damage);
-  assert.equal(outer.life, 1000);
-  g.upgrade(beam.id, 4);
-  g.upgrade(beam.id, 4);
-  g.fire(beam, 2);
-  assert.equal(outer.life, 1000 - beam.damage);
+test('Bramble strikes once per tile around all eight sides, never while resting or outside', () => {
+  const g = sandbox([[3, 4, 4]]);
+  const [t] = g.plants.values();
+  const e = target(g, 1, 3, 1000);
+  e.speed = 1;
+  e.path = [
+    [1, 3], [2, 3], [3, 3], [4, 3], [4, 4], [4, 5], [3, 5], [2, 5], [2, 4], [1, 4], [0, 4],
+  ].map(([x, y]) => cell(x, y));
+  for (let i = 1; i <= 9; i++) {
+    g.move(e, 0.6);
+    assert.equal(e.life, 1000 - Math.min(8, i) * t.damage);
+    g.fire(t, 2);
+    g.move(e, 0.4);
+    assert.equal(e.life, 1000 - Math.min(8, i) * t.damage);
+  }
+  assert.equal(t.record.targets, 1);
+  assert.equal(t.record.damage, 8 * t.damage);
+});
+
+test('Barbs counts repeats separately for each enemy and Bramble, capped at four', () => {
+  const g = sandbox([[3, 4, 4, 1], [3, 6, 4, 1]]);
+  const [a, b] = g.plants.values();
+  const foe = target(g, 3, 5, 2000);
+  foe.resist[4] = 0.3;
+  for (let n = 0; n < 6; n++) g.enterTile(foe, cell(3, 3));
+  g.enterTile(target(g, 3, 5), cell(3, 5));
+  assert.equal(b.record.damage, b.damage);
+  const hits = 6 + a.barbs * (1 + 2 + 3 + 4 + 4);
+  assert.ok(Math.abs(a.record.damage - (hits * 0.7 + 1) * a.damage) < 1e-8);
 });
 
 test('Frost splashes a group and the slow travels with enemies until it wears off', () => {
@@ -428,34 +441,61 @@ test('Frost splashes a group and the slow travels with enemies until it wears of
   assert.equal(edge.slowTime, 0);
 });
 
-test('Beacon speeds up exactly the eight surrounding towers', () => {
-  const placements = [
-    [3, 4, 8],
-    [1, 4, 1],
-  ];
-  for (let x = 2; x <= 4; x++)
-    for (let y = 3; y <= 5; y++) if (x !== 3 || y !== 4) placements.push([x, y, 1]);
-  const g = sandbox(placements);
-  const [beacon, outside, ...inside] = g.plants.values();
-  for (const t of inside) {
-    t.cd = 1;
-    g.fire(t, 0.5);
-    assert.equal(t.cd, 1 - 0.5 * (1 + beacon.haste));
-  }
-  assert.equal(g.haste(outside), 0);
-  assert.ok(g.upgrade(beacon.id, 8));
-  for (const t of inside) assert.equal(g.haste(t), stats(8, 1).haste);
+test('Moonflower attacks and boosts allies against foes anywhere in its circle, without stacking', () => {
+  const g = sandbox([[3, 4, 8], [4, 4, 8, 2], [8, 4, 2]]);
+  const [weak, strong, focus] = g.plants.values();
+  const inside = target(g, 6, 4, 500);
+  const outside = target(g, 7, 6, 500);
+  g.fire(weak, 0);
+  assert.equal(inside.life, 500 - weak.damage);
+  g.directHit(focus, inside, 100);
+  assert.equal(inside.life, 500 - weak.damage - 140);
+  assert.equal(weak.record.assisted, 0);
+  assert.equal(strong.record.assisted, 40);
+  g.directHit(focus, outside, 100);
+  assert.equal(outside.life, 400);
 });
 
-test('Frost and Beacon take the strongest effect without stacking', () => {
-  const g = sandbox([
-    [3, 4, 1],
-    [2, 4, 8],
-    [4, 3, 8, 2],
-    [3, 5, 6],
-    [4, 5, 6, 2],
-  ]);
-  assert.equal(g.haste(g.plants.get(cell(3, 4))), stats(8, 2).haste);
+test('pollen extends poison and chill only while in range and preserves their real-time strength', () => {
+  const g = sandbox([[3, 4, 8]]);
+  const e = target(g, 3, 6);
+  Object.assign(e, { speed: 1, venom: 10, poisonTime: 2, slowTime: 2, slow: 0.5 });
+  g.move(e, 1.5);
+  assert.equal(e.poisonTime, 1);
+  assert.equal(e.slowTime, 1);
+  assert.equal(e.life, 82);
+  assert.equal(e.walked, 0.75);
+  assert.equal(g.flowerAt(e), undefined);
+  g.move(e, 1.5);
+  assert.equal(e.poisonTime, 0);
+  assert.equal(e.slowTime, 0);
+  assert.equal(e.life, 72);
+  assert.equal(e.walked, 1.75);
+});
+
+test('a level 1 Moonflower can save a leak over an equal-cost Focus on a shared lane', () => {
+  function defend(form) {
+    const g = new Run(3, undefined, difficulties.find((d) => d.name === 'Expert'));
+    g.waveIndex = 15;
+    for (const wave of g.map.waves.slice(0, g.waveIndex)) g.gold += wave.budget;
+    for (const [col, type, level] of [[6, 2, 4], [5, 3, 4], [3, 6, 3], [4, form, 1]]) {
+      const id = cell(col, 4);
+      assert.ok(g.plant(id));
+      for (let i = 0; i < level; i++) assert.ok(g.upgrade(id, type));
+    }
+    assert.ok(g.start());
+    finish(g);
+    return g;
+  }
+  const support = defend(8);
+  const attack = defend(2);
+  assert.equal(support.gold, attack.gold);
+  assert.equal(support.hp, 100);
+  assert.ok(attack.hp < support.hp);
+});
+
+test('Frost takes the strongest slow without stacking', () => {
+  const g = sandbox([[3, 5, 6], [4, 5, 6, 2]]);
   const e = target(g, 3, 6);
   e.resist = { 6: 0.4 };
   const weak = g.plants.get(cell(3, 5)),
@@ -519,37 +559,6 @@ test('Focus reaches across bends, ramps on a lock and starts over on a new targe
   assert.equal(c.life, 500 - focus.damage);
   assert.equal(b.life, 100);
   assert.equal(stats(2, 4).range, 6.5);
-});
-
-test('Beam targets across the map and pierces before and beyond the leader up to the edge', () => {
-  const g = sandbox([[3, 4, 4]]);
-  const beam = g.plants.get(cell(3, 4));
-  const middle = target(g, 9, 4),
-    leader = target(g, 15, 4),
-    last = target(g, 17, 4),
-    behind = target(g, 2, 4),
-    aside = target(g, 8, 4.5);
-  leader.left = 1;
-  let end;
-  g.emit = (kind, origin, point) => {
-    if (kind === 'beam') end = point;
-  };
-  g.fire(beam, 0);
-  assert.deepEqual(end, { x: 17.5, y: 4 });
-  for (const e of [middle, leader, last]) assert.equal(e.life, 100 - beam.damage);
-  for (const e of [behind, aside]) assert.equal(e.life, 100);
-  const outside = target(g, 18.5, 4);
-  g.fire(beam, 2);
-  assert.deepEqual(end, { x: 18.5, y: 4 });
-  assert.equal(outside.life, 100 - beam.damage);
-  leader.x = 3;
-  leader.y = 10;
-  g.fire(beam, 2);
-  assert.deepEqual(end, { x: 3, y: 10.5 });
-  leader.x = 1;
-  leader.y = 2;
-  g.fire(beam, 2);
-  assert.ok(Math.abs(end.x + 0.5) < 1e-9 && Math.abs(end.y - 0.5) < 1e-9);
 });
 
 test('Mortar marks a group and only hits enemies still in the blast when it lands', () => {
@@ -619,12 +628,12 @@ const solutions = [
     [10, 5],
   ],
   [
-    // Aim back along the straight lane through the middle.
-    [8, 3, 4],
-    [7, 3, 4],
-    [6, 3, 4],
+    // Wrap the first bend around Bramble, then hold the long stretch with Focus.
+    [15, 2, 4],
+    [8, 3, 2],
     [6, 4, 2],
     [9, 2, 2],
+    [5, 7, 2],
   ],
   [
     [14, 3],
@@ -636,7 +645,7 @@ const solutions = [
   [
     [6, 4],
     [5, 4, 2],
-    [4, 4, 2],
+    [4, 4, 8],
     [3, 4, 2],
     [2, 4],
   ],
@@ -717,7 +726,7 @@ for (const { id, name } of require('../src/campaign-modes.js').modes)
         clearMap(m, plan, difficulty, id);
       });
 
-test('Split Root also supports a Frost and Mortar defense without Beam or Focus', () => {
+test('Split Root also supports a Frost and Mortar defense without Bramble or Focus', () => {
   const plan = [
     [14, 3, 1],
     [15, 3, 3],

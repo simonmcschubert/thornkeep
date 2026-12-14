@@ -31,7 +31,7 @@ const Spirits = (({ width, height, countLabel }) => {
       this.record = { damage: 0, kills: 0, chill: 0 };
     }
     arrive(run) {
-      const plants = [...run.plants.values()].filter((t) => !t.haste);
+      const plants = [...run.plants.values()].filter((t) => this.kind !== 1 || !t.thorns);
       if (!plants.length) return;
       // Long-range plants can fight on the entrance trail. Keep the circle on the board.
       const spots = [];
@@ -89,7 +89,7 @@ const Spirits = (({ width, height, countLabel }) => {
           this.result = this.stolen.size + ' returned · 1 can explode';
         }
       } else if (this.kind === 1) {
-        for (const t of run.plants.values()) if (!t.haste && this.inside(t)) this.affected.add(t.id);
+        for (const t of run.plants.values()) if (!t.thorns && this.inside(t)) this.affected.add(t.id);
         this.result = countLabel(this.affected.size, 'tower') + ' slowed';
         if (done) {
           const count = nearby.filter((e) => fx.apply(e, 'frightened')).length;

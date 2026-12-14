@@ -173,9 +173,10 @@ const Effects = (() => {
         if (fire.duration <= 0) this.trails.delete(key);
       }
       for (const [e, effects] of this.active) {
+        const elapsed = dt / (1 + (this.run.flowerAt?.(e)?.linger || 0));
         for (const [id, effect] of effects) {
           if (id === 'frightened') continue;
-          effect.duration -= dt;
+          effect.duration -= elapsed;
           if (effect.duration <= 0) effects.delete(id);
         }
         if (!effects.size || e.life <= 0) this.active.delete(e);

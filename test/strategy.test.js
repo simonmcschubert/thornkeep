@@ -137,17 +137,36 @@ test('every path is permanent, costs the same, and applies its own stats through
   }
 });
 
-test('Solo selects one adjacent attacker and updates on upgrades and sales', () => {
-  const [g, beacon] = grown(8);
-  const a = cell(2, 4),
-    b = cell(4, 4);
-  g.plant(a);
-  g.plant(b);
-  g.upgrade(b, 1);
-  assert.equal(g.haste(g.plants.get(b)), beacon.haste);
-  assert.equal(g.haste(g.plants.get(a)), 0);
-  g.sell(b);
-  assert.equal(g.haste(g.plants.get(a)), beacon.haste);
+test('Halo extends the attack and pollen circle on live upgrades', () => {
+  const [g, t] = grown(8);
+  g.start();
+  const foe = enemy(g, 'a', 7);
+  assert.equal(g.flowerAt(foe), undefined);
+  g.fire(t, step);
+  assert.equal(foe.life, 1000);
+  assert.ok(g.upgrade(t.id, 8));
+  assert.equal(g.flowerAt(foe), t);
+  g.fire(t, step);
+  assert.equal(foe.life, 1000 - t.damage);
+  assert.equal(t.pollen, stats(8).pollen);
+});
+
+test('support estimates use shared lanes even for distant allies and exclude existing pollen', () => {
+  const g = new Run(5);
+  g.gold = 300;
+  const id = cell(3, 4), other = cell(7, 5);
+  g.plant(other);
+  g.upgrade(other, 2);
+  const paths = [[cell(4, 4), cell(5, 4), cell(6, 4), cell(7, 4)]];
+  g.paths = paths;
+  const preview = (type) => g.planner.preview(id, { type, ...stats(type) });
+  assert.match(preview(8).label, /3 new pollen tiles · 1 attacker covers/);
+  assert.deepEqual(preview(4).marks, [cell(4, 4)]);
+  const flower = cell(4, 5);
+  g.plant(flower);
+  g.upgrade(flower, 8);
+  g.paths = paths;
+  assert.match(preview(8).label, /0 new pollen tiles/);
 });
 
 function enemy(g, key, col = 4) {
@@ -172,13 +191,21 @@ test('Memory carries a charge between enemies but drops it after the grace perio
   assert.equal(t.charge, 0);
 });
 
-test('Pierce increases damage in distance order, Barrage lands early and Spores passes poison once', () => {
-  const [g, beam] = grown(4);
+test('Snare chills without displacing stronger Frost', () => {
+  const [g, t] = grown(4);
   g.start();
-  const far = enemy(g, 'a', 6),
-    near = enemy(g, 'a');
-  g.fire(beam, step);
-  assert.ok(far.life < near.life);
+  const e = enemy(g, 'a');
+  g.enterTile(e, cell(4, 4));
+  assert.equal(e.slow, t.snare);
+  assert.equal(e.slowTime, 1);
+  e.slow = 0.5;
+  e.slowTime = 2;
+  g.enterTile(e, cell(4, 5));
+  assert.equal(e.slow, 0.5);
+  assert.equal(e.slowTime, 2);
+});
+
+test('Barrage lands early and Spores passes poison once', () => {
   const [h, mortar] = grown(3);
   h.start();
   enemy(h, 'a');

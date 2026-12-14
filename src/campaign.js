@@ -23,7 +23,7 @@ const Campaign = ((enemy, clearings) => {
     if (x(i) === -1 || x(i) === width) return [i - 1, i + 1];
     return [i + 1, i - stride, i - 1, i + stride];
   });
-  // Beacons reach diagonally. Enemy routes still use only the four edges.
+  // Bramble reaches diagonally. Enemy routes still use only the four edges.
   const surrounding = neighbors.map((_, i) =>
     field.filter((n) => Math.max(Math.abs(x(i) - x(n)), Math.abs(y(i) - y(n))) === 1)
   );
@@ -43,9 +43,9 @@ const Campaign = ((enemy, clearings) => {
       'Aims at the largest group of enemies. The blast hits that spot 0.65 seconds later.',
     ],
     [
-      'Beam',
+      'Bramble',
       25,
-      'Aims at the enemy closest to the base and hits every enemy in a line to the edge of the map.',
+      'Hits each enemy entering any of the 8 surrounding tiles. Bend the path around Bramble for more hits.',
     ],
     [
       'Venom',
@@ -63,9 +63,9 @@ const Campaign = ((enemy, clearings) => {
       'Enemies killed in range explode. Each explosion can trigger another, even outside the tower’s range.',
     ],
     [
-      'Beacon',
+      'Moonflower',
       30,
-      'Speeds up towers on all 8 surrounding tiles. Only the strongest bonus applies. Beacon doesn’t attack.',
+      'Shoots the enemy closest to the base. Inside the circle, enemies take more damage and effects last longer.',
     ],
     [
       'Reaper',
@@ -106,8 +106,8 @@ const Campaign = ((enemy, clearings) => {
       ['Barrage', 'Fire more often. Smaller blasts land sooner and deal less damage.'],
     ],
     [
-      ['Prism', 'Widen the beam to hit more enemies.'],
-      ['Pierce', 'Narrow the beam. Each enemy it hits increases damage to the next.'],
+      ['Barbs', 'Each repeat hit on the same enemy adds damage, up to 4 times.'],
+      ['Snare', 'Each thorn also slows its victim for one second.'],
     ],
     [
       ['Spores', 'When a poisoned enemy dies, spread its poison to a nearby enemy.'],
@@ -122,8 +122,8 @@ const Campaign = ((enemy, clearings) => {
       ['Briar', 'Deal more damage in a smaller explosion.'],
     ],
     [
-      ['Chorus', 'Speed up all adjacent towers that attack.'],
-      ['Solo', 'Only the costliest adjacent attacking tower gets a double bonus.'],
+      ['Radiance', 'Increase the damage allies deal inside the circle.'],
+      ['Halo', 'Spread pollen and shoot over a wider area.'],
     ],
     [
       ['Harvest', 'Deal more damage to enemies at half health or less.'],
@@ -170,8 +170,8 @@ const Campaign = ((enemy, clearings) => {
         s.delay = 0.35;
         break;
       case 4:
-        s.beamWidth = 0.72;
-        s.pierce = 0.12 + 0.06 * skill;
+        s.barbs = 0;
+        s.snare = (20 + 10 * skill) / 100;
         break;
       case 5:
         s.concentrate = true;
@@ -188,8 +188,8 @@ const Campaign = ((enemy, clearings) => {
         s.burst = Math.round(s.burst * (1.4 + 0.3 * skill));
         break;
       case 8:
-        s.solo = true;
-        s.haste *= 2;
+        s.pollen = 0.2;
+        s.range = 3.75 + 0.5 * skill;
         break;
       case 9:
         s.threshold = 0.7 + 0.1 * skill;
@@ -230,7 +230,7 @@ const Campaign = ((enemy, clearings) => {
       case 3:
         return { range: 3.55, damage: hit(62), rate: 0.55, blast: 1.5 + 0.25 * skill, delay: 0.65 };
       case 4:
-        return { range: Infinity, damage: hit(14), rate: 0.65, beamWidth: 0.84 * (1 + 0.25 * skill) };
+        return { range: Math.SQRT2, damage: hit(19), thorns: true, barbs: level ? (20 + 15 * skill) / 100 : 0 };
       case 5:
         return { range: 2.55, damage: hit(6), rate: 1.35, dot: hit(9), duration: 4 + skill };
       case 6:
@@ -245,7 +245,7 @@ const Campaign = ((enemy, clearings) => {
       case 7:
         return { range: 2.65, damage: hit(10), rate: 1, burst: hit(31), blast: 1.45 + 0.2 * skill };
       case 8:
-        return { range: 1, haste: 0.3 + 0.15 * level };
+        return { range: 3.25, damage: hit(16), rate: 1.1, pollen: level ? 0.3 + 0.1 * skill : 0.2, linger: 0.5 };
       case 9:
         return { range: 3, damage: hit(24), rate: 1.25, finisher: 0.5 + 0.25 * skill };
       case 10:
@@ -263,12 +263,12 @@ const Campaign = ((enemy, clearings) => {
   function describe(t) {
     const percent = (n) => Math.round(n * 100) + '%';
     const number = (n) => Number(n.toFixed(2));
-    if (t.haste)
-      return [
-        '+' +
-          percent(t.haste) +
-          (t.solo ? ' attack speed for one tower' : ' attack speed on all 8 surrounding tiles'),
-      ];
+    if (t.thorns) {
+      const hit = t.damage + ' damage per step · 8 adjacent tiles';
+      if (t.snare) return [hit, percent(t.snare) + ' slower for 1s'];
+      if (t.barbs) return [hit, '+' + percent(t.barbs) + ' per repeat hit · up to 4'];
+      return [hit];
+    }
     if (t.digest)
       return ['Instant kill · range ' + number(t.range), 'Digests for ' + t.digest + ' seconds'];
     const attack = [
@@ -280,8 +280,11 @@ const Campaign = ((enemy, clearings) => {
     if (t.followUps) return [attack, 'Up to ' + countLabel(t.followUps, 'extra shot')];
     if (t.memory) return [attack, t.max + '× max damage · keeps charge for ' + t.memory + 's'];
     if (t.max) return [attack, t.max + '× at full charge · ' + t.damage * t.max + ' damage'];
-    if (t.pierce) return [attack, '+' + percent(t.pierce) + ' per enemy pierced, up to 5'];
-    if (t.beamWidth) return [attack, 'Beam width · ' + number(t.beamWidth) + ' tiles'];
+    if (t.pollen)
+      return [
+        t.damage + ' damage · ' + number(t.rate) + '/s · ' + number(t.range) + ' tiles',
+        '+' + percent(t.pollen) + ' ally damage · +' + percent(t.linger) + ' duration',
+      ];
     if (t.dot)
       return [
         attack,
@@ -311,10 +314,12 @@ const Campaign = ((enemy, clearings) => {
     const change = (key, unit, format = (n) => +n.toFixed(2)) =>
       format(t[key]) + ' → ' + format(next[key]) + ' ' + unit;
     const pct = (n) => Math.round(n * 100) + '%';
-    if (t.haste) return change('haste', 'attack speed', pct);
+    if (t.barbs !== next.barbs) return change('barbs', 'repeat bonus', pct);
+    if (t.snare !== next.snare) return change('snare', 'slow', pct);
+    if (t.pollen !== next.pollen) return change('pollen', 'ally damage', pct);
+    if (t.pollen && t.range !== next.range) return change('range', 'radius');
     if (t.memory !== next.memory) return change('memory', 's of charge');
     if (t.threshold !== next.threshold) return change('threshold', 'threshold', pct);
-    if (t.pierce !== next.pierce) return change('pierce', 'piercing', pct);
     if (t.slow && t.slow !== next.slow) return change('slow', 'slow', pct);
     if (t.branch === 2 && (t.type === 3 || t.type === 12) && t.rate !== next.rate)
       return change('rate', 'shots/s');
@@ -324,7 +329,6 @@ const Campaign = ((enemy, clearings) => {
     if (t.followUps !== next.followUps) return change('followUps', 'extra shots');
     if (t.max !== next.max) return change('max', '× charge');
     if (t.blast !== next.blast) return change('blast', 'radius');
-    if (t.beamWidth !== next.beamWidth) return change('beamWidth', 'width');
     if (t.duration !== next.duration) return change('duration', 's of poison');
     if (t.finisher !== next.finisher) return change('finisher', 'bonus', pct);
     if (t.jumps !== next.jumps) return change('jumps', 'jumps');

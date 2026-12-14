@@ -13,11 +13,11 @@ const inks = [
   '#ffcd46',
   '#ff880a',
   '#ff410b',
-  '#126bff',
+  '#ee153a',
   '#b3ff03',
   '#6eeaff',
   '#ff3886',
-  '#ffcc3e',
+  '#919cff',
   '#ba31ff',
   '#04eaff',
   '#8ffc2e',
@@ -89,12 +89,21 @@ function flare(id) {
   if (id === 5 || id === 11) {
     fade(0, 0, 13, 14, [0, '#ebff6b'], [0.55, c], [0.8, '#558911'], [0.94, '#e1ff66'], [1, c + '00']);
     star(-5, -6, 9, c);
+  } else if (id === 4) {
+    for (let i = -1; i <= 1; i++) {
+      p.save();
+      p.translate(i * 12, 18);
+      p.rotate(i * 0.5);
+      shape('M-7 0 Q1 -15 -3 -48 Q9 -28 6 -1Z', '#a81b38', '#590f28', 2);
+      shape('M-4 -9 Q1 -24 -3 -48 Q6 -32 3 -16Z', '#fff1c6');
+      p.restore();
+    }
   } else if (id === 9) {
     shape('M-19 19 Q17 1 -10 -27 C19 -24 30 16 -19 19', '#d178ff', '#ffdbff', 2.4);
     shape('M-19 19 Q23 -3 -10 -27 Q8 2 -19 19', '#fff3ff');
   } else {
     p.save();
-    p.rotate(id === 1 ? 0.37 : id === 4 ? 0 : -0.16);
+    p.rotate(id === 1 ? 0.37 : -0.16);
     for (let i = 0; i < 4; i++) {
       p.rotate(PI / 2);
       const n = id === 8 || id === 6 || id === 10 ? 38 : 28;
@@ -132,10 +141,9 @@ const highlights = [
     [21, -16, 7],
   ],
   [
-    [0, 2, 20],
-    [0, -33, 8],
-    [25, 9, 7],
-    [-24, 9, 6],
+    [-10, -9, 14],
+    [17, -25, 10],
+    [18, 8, 8],
   ],
   [
     [4, -11, 15],
@@ -154,7 +162,7 @@ const highlights = [
     [24, 12, 6],
   ],
   [
-    [5, -12, 20],
+    [0, -10, 14],
     [-24, -15, 6],
   ],
   [
@@ -249,11 +257,16 @@ function burst(id, c) {
 }
 
 async function bake() {
-  const [flowers, trees, tokens] = await Promise.all(
-    ['moonblooms.webp', 'wildwood.webp', 'tokens.png'].map((f) => loadImage('tools/art/' + f))
+  const [flowers, trees, tokens, pair] = await Promise.all(
+    ['moonblooms.webp', 'wildwood.webp', 'tokens.png', 'bramble-moonflower.webp'].map((f) => loadImage('tools/art/' + f))
   );
   for (let i = 0; i < 13; i++) {
     cell(plants, i, () => {
+      if (i === 4 || i === 8) {
+        p.drawImage(pair, i === 4 ? 0 : 512, 0, 512, 512, -47, -46, 94, 92);
+        light(i);
+        return;
+      }
       const first = i < 8,
         j = first ? i : i - 8;
       const w = first ? 443.5 : 512;

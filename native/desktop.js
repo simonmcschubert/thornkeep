@@ -434,7 +434,7 @@
     } else {
       button(495, 19, 65, 50, '←', () => p.cycle(-1));
       screen.sprite(towers[p.type].sprite, 603, 44, 56);
-      text(642, 44, towers[p.type].name, 23, cream, 'left', true);
+      text(635, 44, towers[p.type].name, 21, cream, 'left', true);
       button(787, 19, 65, 50, '→', () => p.cycle(1));
       text(887, 32, 'Low', 17, pale);
       ['#446778', '#48cdb6', '#86e6a3', '#ffdb69'].forEach((color, i) =>
@@ -577,24 +577,25 @@
   function choices(t) {
     const ids = controls.choices;
     const preview = controls.preview;
-    area(88, 8, 1496, 142, null);
-    box(88, 8, 1496, 142, '#081d24fc', '#d2ae6c', 6);
+    area(66, 8, 1518, 142, null);
+    box(66, 8, 1518, 142, '#081d24fc', '#d2ae6c', 6);
     towers.slice(1).forEach((k) => {
       const id = k.id;
-      const a = 98 + ((id - 1) % 4) * 214;
+      const a = 76 + ((id - 1) % 4) * 214;
+      const w = id % 4 === 0 ? 230 : 208;
       const b = 15 + Math.floor((id - 1) / 4) * 44;
       if (!ids.includes(id)) {
-        box(a, b, 208, 40, '#0b1916', '#1d352f', 7);
+        box(a, b, w, 40, '#0b1916', '#1d352f', 7);
         text(a + 18, b + 20, TowerControls.keys[id - 1].toUpperCase(), 16, edge, 'center');
         return;
       }
       const enabled = run.gold >= k.cost;
-      area(a, b, 208, 40, enabled ? () => controls.buy(id) : null, id);
-      screen.control(a, b, 208, 40, id === preview ? 'active' : 'normal');
+      area(a, b, w, 40, enabled ? () => controls.buy(id) : null, id);
+      screen.control(a, b, w, 40, id === preview ? 'active' : 'normal');
       text(a + 16, b + 20, TowerControls.keys[id - 1].toUpperCase(), 17, gold, 'center', true);
       screen.sprite(k.sprite, a + 44, b + 20, 38);
-      text(a + 61, b + 20, k.name, 15, enabled ? cream : dim, 'left', true, 83);
-      text(a + 199, b + 20, k.cost + ' gold', 14, enabled ? gold : dim, 'right');
+      text(a + 61, b + 20, k.name, 15, enabled ? cream : dim, 'left', true, w - 125);
+      text(a + w - 9, b + 20, k.cost + ' gold', 14, enabled ? gold : dim, 'right');
     });
     button(1464, 15, 110, 34, 'Back  Esc', () => controls.back(), 'normal', 16);
     caption(
@@ -644,7 +645,7 @@
     screen.sprite(kind.sprite, 251, 44, 64);
     caption(291, 30, t.type ? 'Level ' + (t.level + 1) + ' / 5' : 'Basic tower');
     title(291, 55, kind.name, 24);
-    text(431, 44, controls.locked ? 'Pinned' : 'E  Pin', 17, pale, 'center');
+    text(465, 30, controls.locked ? 'Pinned' : 'E  Pin', 15, pale, 'right');
     screen.rect(479, 23, 1.5, 42, edge);
     if (next) {
       caption(500, 30, !t.level ? 'Level 2 · Choose path' : upgradeLabel(t));

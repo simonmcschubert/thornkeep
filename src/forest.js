@@ -59,17 +59,16 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
   const X = (c) => 241 + c * 70,
     Y = (r) => 185 + r * 57;
   const center = (id) => [X(x(id)), Y(y(id))];
-  const baseBeamWidth = stats(4).beamWidth;
   const colors = [
     '#ffe2ac',
     '#fff4c9',
     '#ffb04a',
     '#ff875b',
-    '#72baff',
+    '#ff627a',
     '#cafe57',
     '#96eaff',
     '#fc88cd',
-    '#ffdd8a',
+    '#c8caff',
     '#d791ff',
     '#54dfff',
     '#b6f558',
@@ -106,8 +105,8 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
     orbit = 126,
     roots = 127;
   // Offsets from the center of each painted blossom.
-  const heartX = [0, 0, 0, 0, 0, 0.035, 0, 0.02, 0.055, -0.13, 0, 0.094, 0.015];
-  const heartY = [-0.2, -0.22, -0.17, -0.105, -0.24, -0.105, -0.1, -0.18, -0.125, -0.16, -0.24, -0.2, -0.115];
+  const heartX = [0, 0, 0, 0, 0, 0.035, 0, 0.02, 0, -0.13, 0, 0.094, 0.015];
+  const heartY = [-0.2, -0.22, -0.17, -0.105, -0.08, -0.105, -0.1, -0.18, -0.105, -0.16, -0.24, -0.2, -0.115];
   const plantSize = (t) => (t.type ? 78 + t.level : 62);
   const plantOffset = (size) => 22 - size * 0.44;
   const blossoms = [];
@@ -145,8 +144,8 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
     if (t.range === Infinity) {
       tiles.rect(X(-0.5), Y(-0.5), width * 70, height * 57, colors[t.type] + '18');
       tiles.outline(X(-0.5), Y(-0.5), width * 70, height * 57, colors[t.type] + 'cf', 2);
-    } else if (t.type === 8) {
-      for (const id of surrounding[t.id]) edge(tiles, id, colors[8]);
+    } else if (t.type === 4) {
+      for (const id of surrounding[t.id]) edge(tiles, id, colors[4]);
     } else {
       tiles.oval(a, b, t.range * 70, t.range * 57, colors[t.type] + '14');
       tiles.ring(a, b, t.range * 70, t.range * 57, colors[t.type] + 'cf', 2, true);
@@ -241,12 +240,8 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
     tiles.sprite(Thornkeep.towers[t.type].sprite, a, b + plantOffset(size), size);
     blossoms.push({ type: t.type, u, v });
   }
-  function hedge(t, other, g) {
-    const boosted =
-      !!t.haste !== !!other.haste &&
-      (!t.solo || g.soloTarget(t) === other) &&
-      (!other.solo || g.soloTarget(other) === t);
-    if (!boosted && t.x !== other.x && t.y !== other.y) return;
+  function hedge(t, other) {
+    if (t.x !== other.x && t.y !== other.y) return;
     const [a, b] = center(t.id),
       [u, v] = center(other.id);
     const cx = (a + u) / 2,
@@ -254,25 +249,13 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
     tiles.save();
     tiles.translate(cx, cy);
     tiles.rotate(Math.atan2(v - b, u - a));
-    tiles.sprite(briar, 0, 0, boosted ? 77 : 61, t.id % 2 === 0);
-    if (boosted)
-      tiles.line(
-        [
-          [-33, 1],
-          [0, 4],
-          [33, 1],
-        ],
-        colors[8],
-        2,
-        true
-      );
+    tiles.sprite(briar, 0, 0, 61, t.id % 2 === 0);
     tiles.restore();
-    if (boosted) tiles.sprite(spark + 8, cx, cy + 4, 33);
   }
   function opportunity(id, t, info) {
     range({ id, type: t.type, range: t.range });
     for (const p of info.marks) {
-      if (p !== edgeTile(p) || t.type === 8) continue;
+      if (p !== edgeTile(p)) continue;
       const [a, b] = center(p);
       tiles.oval(a, b, 7, 6, colors[t.type]);
     }
@@ -453,7 +436,7 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
       } else range(target);
     }
     for (const t of g.plants.values()) {
-      for (const n of surrounding[t.id]) if (n > t.id && g.plants.has(n)) hedge(t, g.plants.get(n), g);
+      for (const n of surrounding[t.id]) if (n > t.id && g.plants.has(n)) hedge(t, g.plants.get(n));
     }
     // Planting order is a game rule. Sort only the painted copy, then put
     // upgrade jewels above any leaves spilling over from the next row.
@@ -506,7 +489,7 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
   function effect(kind, origin, end, value) {
     if (kind === 'kill') return;
     // Keep distinct attacks readable during a chain of overlapping deaths.
-    if (kind === 'blast' || kind === 'bloom' || kind === 'frost' || kind === 'venom') {
+    if (kind === 'blast' || kind === 'bloom' || kind === 'frost' || kind === 'venom' || kind === 'thorns') {
       const area = effects.find((f) => f.kind === kind && f.age < 0.16 &&
         Math.hypot(f.a - X(origin.x), f.b - Y(origin.y)) < (value || 1) * 55);
       if (area) {
@@ -520,7 +503,7 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
       thunder: 0.24,
       bite: 0.34,
       focus: 0.29,
-      beam: 0.26,
+      thorns: 0.32,
       shell: value,
       blast: 0.35,
       venom: 0.3,
@@ -529,11 +512,8 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
       leak: 0.8,
       grow: 0.4,
     };
-    // Impacts, reflected beams and later jumps in a lightning chain have
-    // no plant at their origin. Leave those at the actual point of impact.
-    // The beam leaves the luminous base of the crystal along its exact
-    // hit line, even at grazing angles and after a reflection.
-    const source = end && origin.type !== undefined && kind !== 'beam' ? heart(origin) : null;
+    // Impacts and later jumps in a lightning chain have no plant at their origin.
+    const source = end && origin.type !== undefined ? heart(origin) : null;
     effects.push({
       kind,
       a: source ? source[0] : X(origin.x),
@@ -598,16 +578,16 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
           2
         );
       ctx.sprite(spark + (shell ? 3 : value), dx, dy, shell ? 66 : value === 9 ? 46 : 36);
-    } else if (kind === 'beam' || kind === 'focus') {
-      const color = f.lock ? '#ffb631' : '#69bfff';
-      const power = f.lock ? value : 1 - p;
-      const scale = f.lock ? 1 : value / baseBeamWidth;
-      const pts = [[a, b], f.lock ? [X(f.lock.x), Y(f.lock.y)] : [u, v]];
-      ctx.line(pts, color + '39', (7 + 12 * power) * scale);
-      ctx.line(pts, color, (2.2 + 3.8 * power) * scale);
-      ctx.line(pts, '#fffee0', (1 + 1.5 * power) * scale);
-      ctx.sprite(spark + (f.lock ? 2 : 4), a, b, 49 + 32 * power);
-      if (f.lock) ctx.sprite(spark + 2, ...pts[1], 30 + 26 * power);
+    } else if (kind === 'thorns') {
+      const rise = Math.sin(Math.PI * Math.sqrt(p));
+      ctx.sprite(spark + 4, a, b + 8 - rise * 12, 72 * rise);
+    } else if (kind === 'focus') {
+      const pts = [[a, b], [X(f.lock.x), Y(f.lock.y)]];
+      ctx.line(pts, '#ffb63139', 7 + 12 * value);
+      ctx.line(pts, '#ffb631', 2.2 + 3.8 * value);
+      ctx.line(pts, '#fffee0', 1 + 1.5 * value);
+      ctx.sprite(spark + 2, a, b, 49 + 32 * value);
+      ctx.sprite(spark + 2, ...pts[1], 30 + 26 * value);
     } else if (kind === 'leak') {
       ctx.glow(a, b, 215, '#ff382094');
       ctx.text(a - 38, b + 37 - 32 * p, '−' + value, 30, '#fff5d5', 'left', true);
@@ -935,6 +915,7 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
         ctx.ring(u, v, 70 * radius, 57 * radius, '#adffb595', 2, true);
       }
       if (Thornkeep.enemy.shield(g, e)) ctx.stamp(shield, u, v, 67, 55, false);
+      if (!e.decoy && g.flowerAt(e)) ctx.sprite(orbit, u, v + 6, s * 1.05);
       if (e.riding) ctx.ring(u, v + 6, 22, 14, '#dda1ff', 2, true);
       if (e.decoy) ctx.opacity(0.44);
       if (e.slow || e.poisonTime) ctx.stamp(e.slow ? chill : poison, u, v, s * 1.2, s * 1.2, false);
@@ -1076,7 +1057,7 @@ function performanceMap(p, map, report, left, top, target, landscape = defaultLa
     for (const id of Thornkeep.field) {
       const [u, v] = point(id);
       const covered =
-        selected.type === 8
+        selected.type === 4
           ? surrounding[selected.id].includes(id)
           : Math.hypot(x(id) - x(selected.id), y(id) - y(selected.id)) <= selected.range;
       if (covered) p.rect(u - 18, v - 17, 36, 34, '#87e7d52b');
