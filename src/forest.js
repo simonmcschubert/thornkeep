@@ -1106,7 +1106,7 @@ function previewMap(p, map, left = 0, top = 0, landscape = defaultLandscape) {
 
 // Finished-wave layout. Planning edits and live enemies never leak into this view.
 function performanceMap(p, map, report, left, top, target, landscape = defaultLandscape) {
-  const { x, y, surrounding, towers } = Thornkeep;
+  const { x, y, towers } = Thornkeep;
   const point = (id) => [left + 102 + x(id) * 38, top + 58 + y(id) * 36];
   p.vista(landscape.id, left, top, 850, 476);
   p.rect(left, top, 850, 476, '#04171dcc');
@@ -1122,11 +1122,7 @@ function performanceMap(p, map, report, left, top, target, landscape = defaultLa
     // Mark covered tiles so edges and whole-map ranges stay inside the panel.
     for (const id of Thornkeep.field) {
       const [u, v] = point(id);
-      const covered =
-        selected.type === 4
-          ? surrounding[selected.id].includes(id)
-          : Math.hypot(x(id) - x(selected.id), y(id) - y(selected.id)) <= selected.range;
-      if (covered) p.rect(u - 18, v - 17, 36, 34, '#87e7d52b');
+      if (Statistics.covers(selected, id)) p.rect(u - 18, v - 17, 36, 34, '#87e7d52b');
     }
   }
   for (const row of report.places) {
@@ -1136,7 +1132,13 @@ function performanceMap(p, map, report, left, top, target, landscape = defaultLa
     p.rect(a - 18, b - 16, 36, 32, color + (ratio ? '99' : '48'));
     p.sprite(towers[row.type].sprite, a, b - 2, 32);
     if (ratio) p.rect(a - 17, b + 12, Math.max(2, 34 * ratio), 4, color);
-    const over = target(a, b, row);
-    if (over || selected === row) p.outline(a - 19, b - 17, 38, 34, '#fff3cb', 3);
+    if (target?.(a, b, row)) p.outline(a - 19, b - 17, 38, 34, '#fff3cb', 3);
+  }
+  // Draw the marker last so adjacent towers never hide it on the small map.
+  if (selected) {
+    const [a, b] = point(selected.id);
+    p.outline(a - 19, b - 18, 38, 36, '#061310', 9);
+    p.outline(a - 19, b - 18, 38, 36, '#fff3cb', 5);
+    p.line([[a - 9, b - 37], [a, b - 28], [a + 9, b - 37]], '#fff3cb', 6);
   }
 }

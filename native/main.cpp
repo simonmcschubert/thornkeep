@@ -16,6 +16,7 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTimer>
+#include <QWheelEvent>
 #include <QWidget>
 #include <cmath>
 
@@ -317,6 +318,14 @@ protected:
         const int interval = fighting ? 16 : isActiveWindow() ? 33 : 125;
         if (timer.interval() != interval)
             timer.setInterval(interval);
+    }
+    void wheelEvent(QWheelEvent *e) override {
+        const double rows = e->pixelDelta().y() ? e->pixelDelta().y() / (60. * transform.m22())
+                                                 : e->angleDelta().y() / 120.;
+        if (call("scroll", {-rows}).toBool()) {
+            e->accept();
+            update();
+        } else e->ignore();
     }
     void mouseMoveEvent(QMouseEvent *e) override { pointer(e, false); }
     void mousePressEvent(QMouseEvent *e) override {

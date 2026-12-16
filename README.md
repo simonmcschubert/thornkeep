@@ -133,8 +133,12 @@ Press **T** or choose **Stats** during play or from Results. Combat pauses and t
 
 **Last wave** shows the last wave that ended, including a loss. **All waves** combines the run through that wave. A fight in progress and later planning changes leave both reports unchanged.
 
-- **By type** shows totals and the lowest and highest individual results for the selected column. Sort by damage, kills or damage per gold. Expand a type and select a tower to inspect its damage history. Opening statistics with a tower pinned selects it if it fought in the last wave.
-- **On the map** colors towers by the selected metric on the last wave’s layout. Gold dots mark tiles enemies reached that wave. Select a tower to shade its range. **No enemies to attack** means the tower found no enemies in range that it could attack. A tower can still help by making the path to the base longer.
+**By tower** starts with the most damage. Scroll the list or use the arrow keys to compare individual towers. Select a column to sort by damage, kills or damage per gold. Buds share one expandable row at the bottom.
+
+- Select **Most damage** or **Best damage / gold** to find that tower. These comparisons exclude Buds. If any towers had no targets, select the warning to inspect each one in turn. Otherwise the report highlights the most kills.
+- The dot in each row shows the tower’s position. Select a row to see the exact spot, range, damage history and placement tips. Gold dots on the map show where enemies reached last wave. A tower can still help by making the path longer.
+- During play, **Pin on board** returns to the same tower for upgrades. It only appears if that placement still exists and the planning tools are closed.
+- **By type** shows totals and the spread of individual results. Expand a type to see its towers. **On the map** colors the last wave’s layout by the selected column. Select a tower there and choose **Back to list** to find its row.
 
 Damage counts health removed after resistance, capped at remaining health. The finishing hit gets the kill. Frost also reports time enemies spent slowed. Moonflower’s damage includes the extra health enemies lost to hits from other towers in its circle. The pollen figure shows that part of its total. The attacking tower keeps its own damage and the kill. Garden effects and tower copies count separately.
 

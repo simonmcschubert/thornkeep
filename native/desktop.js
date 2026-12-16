@@ -58,6 +58,8 @@
     setupTab = 0,
     section = '',
     focus = -1;
+  const visibleRows = 8;
+  let scrollRow = 0, scrollBar, dragOffset;
   let mouseX = -1,
     mouseY = -1,
     height = 941,
@@ -160,9 +162,12 @@
   function show(name) {
     blur();
     if (name === 'results') run.resultsShown = true;
+    scrollBar = dragOffset = null;
     if (name === 'statistics') {
       previousPanel = panel;
-      report = new Statistics.Report(run, controls.tower?.serial);
+      report = new Statistics.Report(run, controls.locked ? controls.tower?.serial : undefined);
+      scrollRow = 0;
+      revealRow(report.selected);
     }
     targets = [];
     panel = name;
@@ -296,7 +301,13 @@
     if (!current || !['left', 'right', 'up', 'down'].includes(k)) return;
     const delta = k === 'up' || k === 'left' ? -1 : 1;
     const vertical = k === 'up' || k === 'down';
-    if (panel === 'maps' && ['maps', 'difficulty'].includes(current.section)) {
+    if (panel === 'statistics' && !report.map && current.section === 'towers') {
+      const first = targets.findIndex((a) => a.section === 'towers');
+      const index = Math.round(scrollRow) + focus - first;
+      const next = Math.max(0, Math.min(report.rows.length - 1, index + delta));
+      revealRow(report.rows[next]);
+      focus = first + next - Math.round(scrollRow);
+    } else if (panel === 'maps' && ['maps', 'difficulty'].includes(current.section)) {
       if (vertical) {
         selection.move(delta);
         focus = targets.findIndex((a) => a.section === 'maps') + selection.mapId - selection.page.start;
@@ -349,6 +360,16 @@
   function pointer(px, py, click, held = false) {
     mouseX = px;
     mouseY = py;
+    if (click || !held) dragOffset = null;
+    if (scrollBar && (dragOffset !== null || inside(scrollBar.x - 6, scrollBar.top, 24, scrollBar.height))) {
+      const { top, height, thumb, offset } = scrollBar;
+      if (click) dragOffset = py >= offset && py < offset + thumb ? py - offset : thumb / 2;
+      if (dragOffset !== null) {
+        const fraction = (py - top - dragOffset) / (height - thumb);
+        scroll(fraction * (report.rows.length - visibleRows) - scrollRow);
+      }
+      return true;
+    }
     const hit = targets
       .slice()
       .reverse()
@@ -931,11 +952,24 @@
     }
     if (!run.active) gardenRecap(l, y + (g.choices.length ? 542 : 148 + 98 * Math.ceil(g.notes.length / 2)), r - l);
   }
+  function scroll(delta) {
+    if (panel !== 'statistics' || report.map || report.rows.length <= visibleRows) return false;
+    scrollRow = Math.max(0, Math.min(report.rows.length - visibleRows, scrollRow + delta));
+    return true;
+  }
+  function revealRow(row) {
+    const index = report.rows.indexOf(row);
+    if (index < 0) return;
+    scrollRow = Math.max(index - visibleRows + 1, Math.min(index, Math.round(scrollRow)));
+  }
   function statisticsPanel(l, y, r) {
-    const { metrics, labels, number, format } = Statistics;
-    const s = report,
-      t = s.selected;
-    const go = (all, map) => () => s.switchTo(all, map);
+    const { metrics, labels, number, format, position } = Statistics;
+    const s = report, t = s.selected;
+    const go = (all, map, grouped) => () => {
+      s.switchTo(all, map, grouped);
+      scrollRow = 0;
+      revealRow(s.selected);
+    };
     const style = (active) => (active ? 'active' : 'normal');
     if (!s.book.wave) {
       title(l, y + 219, 'Waiting for the first wave');
@@ -943,154 +977,165 @@
       button(l, y + 342, 210, 54, 'Back to game', back);
       return;
     }
-    button(l + 362, y + 45, 136, 52, 'By type', go(s.all, false), style(!s.map));
-    button(l + 506, y + 45, 166, 52, 'On the map', go(s.all, true), style(s.map));
+    button(l + 354, y + 45, 136, 52, 'By tower', go(s.all, false, false), style(!s.map && !s.grouped));
+    button(l + 498, y + 45, 126, 52, 'By type', go(s.all, false, true), style(!s.map && s.grouped));
+    button(l + 632, y + 45, 158, 52, 'On the map', go(s.all, true), style(s.map));
     section = 'period';
     button(r - 493, y + 45, 237, 52, s.period, go(false, s.map), style(!s.all));
     button(r - 248, y + 45, 171, 52, 'All waves · ' + s.book.wave, go(true, s.map), style(s.all));
+
+    scrollBar = null;
+    const header = y + (s.map ? 132 : 200);
+    if (!s.map) {
+      section = 'highlights';
+      s.highlights.forEach(({ label, value, row, idle }, i) => {
+        const a = l + i * 285, b = y + 119;
+        const over = area(a, b, 275, 68, () => {
+          s.choose(row);
+          revealRow(row);
+        });
+        box(a, b, 275, 68, over ? '#324638' : '#132c27', over ? gold : edge, 9);
+        screen.sprite(towers[row.type].sprite, a + 29, b + 34, 47);
+        text(a + 56, b + 14, label, 15, idle ? red : pale, 'left', false, 214);
+        text(a + 56, b + 35, (idle ? 'Check ' : '') + towers[row.type].name, 18, cream, 'left', true, idle ? 175 : 120);
+        text(a + 56, b + 55, s.highlightLocation(row), 15, pale);
+        text(a + 261, b + 38, value, 18, idle ? red : gold, 'right', true, idle ? 28 : 91);
+      });
+      if (!s.highlights.length)
+        text(l, y + 153, s.rows.length ? 'Select a row to compare individual placements.' : 'No towers in this period.', 20, pale);
+    }
     section = 'metrics';
-    const cols = [459, 589, 754];
-    if (s.map) caption(l, y + 156, 'Wave ' + s.book.wave + ' layout   ·   Color by');
+    const cols = [505, 617, 750];
+    if (s.map) caption(l, header + 22, 'Wave ' + s.book.wave + ' layout   ·   Color by');
     else {
-      caption(l + 12, y + 156, 'Tower');
-      text(l + 335, y + 156, 'Gold', 18, pale, 'center');
+      caption(l + 12, header + 22, s.grouped ? 'Tower type' : 'Tower');
+      text(l + 400, header + 22, 'Gold', 18, pale, 'center');
     }
     metrics.forEach((key, i) => {
       const current = s.metric === key;
       const arrow = !s.map && current ? (s.desc ? ' ↓' : ' ↑') : '';
-      const width = [142, 102, 194][i];
-      button(
-        l + cols[i] - width / 2,
-        y + 134,
-        width,
-        44,
-        labels[i] + arrow,
-        () => s.order(key),
-        style(current),
-        18
-      );
+      const width = [120, 87, 164][i];
+      button(l + cols[i] - width / 2, header, width, 44, labels[i] + arrow, () => {
+        s.order(key);
+        scrollRow = 0;
+      }, style(current), 17);
     });
     section = 'towers';
-    const top = y + 194;
+    const top = header + 52;
     if (s.map) {
-      performanceMap(
-        screen,
-        run.map,
-        s,
-        l,
-        top,
-        (a, b, row) => area(a - 19, b - 18, 38, 36, () => s.choose(row)),
-        forest.landscape
-      );
+      performanceMap(screen, run.map, s, l, top,
+        (a, b, row) => area(a - 19, b - 18, 38, 36, () => s.choose(row)), forest.landscape);
       ['Zero', 'Low', 'Mid', 'High'].forEach((label, i) => {
-        screen.rect(l + 93 * i, y + 700, 14, 14, ['#546975', '#48cdb6', '#92edaa', '#ffdb69'][i]);
-        text(l + 93 * i + 21, y + 707, label, 17, pale);
+        screen.rect(l + 93 * i, y + 699, 14, 14, ['#546975', '#48cdb6', '#92edaa', '#ffdb69'][i]);
+        text(l + 93 * i + 21, y + 706, label, 17, pale);
       });
-      text(l + 850, y + 707, 'Gold dots · reached     Shading · range', 18, gold, 'right');
+      text(l + 850, y + 706, 'Gold dots · reached     Shading · range', 18, gold, 'right');
     } else {
-      s.visible.forEach((row, i) => {
-        const b = top + i * 68;
+      const limit = Math.max(0, s.rows.length - visibleRows);
+      scrollRow = Math.min(limit, scrollRow);
+      const start = Math.round(scrollRow);
+      s.rows.slice(start, start + visibleRows).forEach((row, i) => {
+        const b = top + i * 60;
         const child = !row.members && row.type === s.expanded?.type;
-        const over = area(l, b, 850, 63, () => s.choose(row));
-        box(
-          l,
-          b,
-          850,
-          63,
-          t === row ? '#254a3e' : over ? '#324638' : child ? '#112923' : dark,
-          over || row === t ? gold : edge,
-          8
-        );
-        const a = l + (child ? 23 : 0);
-        screen.sprite(towers[row.type].sprite, a + 30, b + 30, 50);
-        text(a + 58, b + 19, s.heading(row), 19, cream, 'left', true, 250);
-        text(a + 58, b + 44, s.context(row), 15, pale, 'left', false, 243);
-        text(l + 335, b + 31, number(row.spent), 18, pale, 'center');
+        const over = area(l, b, 834, 56, () => {
+          s.choose(row);
+          if (row.members) {
+            const index = s.rows.findIndex((item) => item.type === row.type);
+            revealRow(s.rows[index + (s.open === row.type ? 1 : 0)]);
+          }
+        });
+        box(l, b, 834, 56, t === row ? '#254a3e' : over ? '#324638' : child ? '#112923' : dark,
+          over || row === t ? gold : edge, 7);
+        const a = l + (child ? 12 : 0);
+        screen.sprite(towers[row.type].sprite, a + 25, b + 27, row.type ? 44 : 33);
+        const budGroup = !row.type && row.members;
+        text(a + 51, b + (budGroup ? 28 : 17), s.heading(row, true), 16, row.type ? cream : pale, 'left', true, child ? 247 : 259);
+        if (!budGroup) text(a + 51, b + 39, s.subtitle(row), 15,
+          s.idle(row) ? red : pale, 'left', false, 243);
+        if (!row.members) {
+          const { left, top } = position(row);
+          box(l + 314, b + 14, 45, 28, '#091917', edge, 3);
+          screen.oval(l + 314 + left * 45, b + 14 + top * 28, 3.5, 3.5, gold);
+        }
+        text(l + 400, b + 28, number(row.spent), 17, pale, 'center');
         metrics.forEach((key, j) => {
-          const active = s.metric === key;
-          text(l + cols[j], b + 29, format(row, key), 20, active ? gold : cream, 'center', active);
+          const active = s.metric === key && !budGroup;
+          const cx = l + cols[j];
+          text(cx, b + 26, format(row, key), 20, active ? gold : row.type ? cream : pale, 'center', active);
           if (active) {
-            screen.rect(l + cols[j] - 42, b + 49, 84, 4, '#304839');
-            screen.rect(l + cols[j] - 42, b + 49, (84 * row[key]) / s.max, 4, gold);
+            screen.rect(cx - 42, b + 44, 84, 4, '#304839');
+            screen.rect(cx - 42, b + 44, 84 * s.barWidth(row), 4, gold);
           }
         });
       });
-      if (!s.rows.length) text(l + 20, top + 60, 'No towers in this period.', 22, pale);
-      section = 'pages';
-      if (s.pages > 1) {
-        button(l + 544, y + 684, 110, 46, 'Previous', s.page ? () => s.page-- : null);
-        text(l + 703, y + 707, s.page + 1 + ' / ' + s.pages, 18, pale, 'center');
-        button(l + 750, y + 684, 100, 46, 'Next', s.page + 1 < s.pages ? () => s.page++ : null);
+      if (limit) {
+        const height = 60 * visibleRows - 4;
+        const thumb = Math.max(32, height * visibleRows / s.rows.length);
+        const offset = top + (height - thumb) * scrollRow / limit;
+        scrollBar = { x: l + 842, top, height, thumb, offset };
+        box(scrollBar.x, top, 10, height, dark, edge, 5);
+        box(scrollBar.x, offset, 10, thumb, pale, pale, 5);
       }
-      if (s.expanded && s.pages > 1)
-        button(l, y + 684, 190, 46, 'Collapse ' + towers[s.open].name, () => s.choose(s.expanded));
-      else text(l, y + 707, 'Select a type to expand it or a tower to inspect it.', 18, pale);
     }
-    const a = l + 881,
-      width = r - a;
-    box(a, y + 134, width, 596, '#102620', edge, 14);
+
+    const a = l + 876, width = r - a;
+    box(a, y + 119, width, 615, '#102620', edge, 14);
+    if (!s.map) {
+      screen.save();
+      screen.translate(a + (width - 425) / 2, y + 197);
+      screen.scale(0.5);
+      performanceMap(screen, run.map, s, 0, 0, null, forest.landscape);
+      screen.restore();
+    }
     if (t) {
       const total = s.total;
-      screen.sprite(towers[t.type].sprite, a + 51, top - 4, 78);
-      text(a + 99, top - 20, s.heading(t), 24, cream, 'left', true, width - 113);
-      const info =
-        (t.branch ? branchInfo(t)[0] + ' · ' : '') +
-        t.spent +
-        ' gold';
-      text(a + 99, top + 13, info, 18, gold);
-      wrap(a + 24, top + 55, width - 48, s.context(t), 18);
-      metrics.forEach((key, i) => {
-        text(a + 24, top + 135 + i * 39, labels[i], 20, pale);
-        text(r - 24, top + 135 + i * 39, format(t, key), 22, gold, 'right', true);
-      });
-      caption(a + 24, top + 267, 'Damage by wave');
+      screen.sprite(towers[t.type].sprite, a + 43, y + 157, 65);
+      text(a + 82, y + 144, s.heading(t), 22, cream, 'left', true, width - 94);
+      text(a + 82, y + 174, s.description(), 16, gold, 'left', false, width - 94);
+      if (s.map) {
+        metrics.forEach((key, i) => {
+          text(a + 24, y + 240 + i * 51, labels[i], 20, pale);
+          text(r - 24, y + 240 + i * 51, format(t, key), 22, gold, 'right', true);
+        });
+        caption(a + 24, y + 414, 'Contribution');
+      } else text(a + 24, y + 453, s.contribution, 17, gold, 'left', true, width - 48);
+      wrap(a + 24, y + 469, width - 48, s.context(t), 16, cream);
+      wrap(a + 24, y + 510, width - 48, s.advice, 16);
+      caption(a + 24, y + 577, 'Damage by wave');
       const peak = Math.max(1, ...total.history);
       const step = (width - 48) / s.book.wave;
       total.history.forEach((value, i) => {
         const wave = total.first + i;
-        const h = Math.max(2, (73 * value) / peak);
-        screen.rect(
-          a + 24 + step * (wave - 1),
-          top + 360 - h,
-          Math.max(1, step - 2),
-          h,
-          wave === s.inspect ? gold : '#62c7ae'
-        );
+        const h = Math.max(2, (40 * value) / peak);
+        screen.rect(a + 24 + step * (wave - 1), y + 633 - h, Math.max(1, step - 2), h,
+          wave === s.inspect ? gold : '#62c7ae');
       });
       section = 'history';
-      button(a + 23, top + 375, 46, 42, '←', s.inspect > total.first ? () => s.inspect-- : null);
-      text(a + width / 2, top + 396, s.historyLabel, 17, cream, 'center', false, width - 145);
-      button(r - 69, top + 375, 46, 42, '→', s.inspect < total.last ? () => s.inspect++ : null);
+      button(a + 23, y + 641, 46, 36, '←', s.inspect > total.first ? () => s.inspect-- : null);
+      text(a + width / 2, y + 659, s.historyLabel, 17, cream, 'center', false, width - 145);
+      button(r - 69, y + 641, 46, 36, '→', s.inspect < total.last ? () => s.inspect++ : null);
       section = 'locate';
-      button(
-        a + 24,
-        top + 454,
-        width - 48,
-        54,
-        s.map ? 'Compare type' : 'Locate on map',
-        go(s.all, !s.map),
-        'primary'
-      );
+      const pin = !previousPanel && s.canPin(run);
+      button(a + 23, y + 684, pin ? 210 : width - 46, 42, s.map ? 'Back to list' : 'Locate on map',
+        go(s.all, !s.map));
+      if (pin) button(r - 244, y + 684, 221, 42, 'Pin on board', () => {
+        controls.select(t.id);
+        back();
+      }, 'primary');
     } else {
-      title(a + 24, top + 22, 'Compare towers', 30);
-      wrap(
-        a + 24,
-        top + 68,
-        width - 48,
-        s.map
-          ? 'Select a tower to see its range, cost and damage history.'
-          : 'Select a column to sort. Below each total, you can see the lowest and highest values for that tower type.',
-        20
-      );
+      title(a + 24, y + 158, 'Compare towers', 28);
+      wrap(a + 24, y + (s.map ? 214 : 464), width - 48,
+        s.map ? 'Choose a tower to see its range and damage history.'
+          : 'Select a tower to see its range and damage history. Gold dots mark the tiles enemies reached.', 19);
     }
     text(l, y + 781, s.note, 19, pale);
     text(r, y + 781, 'T   Close', 18, gold, 'right');
   }
   function modal() {
     const w =
-      panel === 'garden' || panel === 'statistics'
+      panel === 'garden'
         ? 1380
-        : panel === 'custom'
+        : panel === 'custom' || panel === 'statistics'
           ? 1440
           : panel === 'maps'
             ? 1152
@@ -1512,6 +1557,7 @@
     },
     frame,
     key,
+    scroll,
     back,
     pointer,
     blur,

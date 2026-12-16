@@ -41,7 +41,7 @@ test('completed reports survive planning, active waves, sales, undo and replanti
   assert.equal(total.history.length, 2);
 });
 
-const { Report } = require('../src/statistics.js');
+const { Report, position } = require('../src/statistics.js');
 const { Setup } = require('../src/custom.js');
 
 function battle(...forms) {
@@ -145,6 +145,10 @@ test('expand, sort, compare and locate individual placements across a sale and r
   g.fire(a, 0);
   finish(g);
   const report = new Report(g);
+  assert.equal(report.rows.length, 2);
+  assert.ok(report.rows[0].damage >= report.rows[1].damage);
+  assert.notDeepEqual(position(report.rows[0]), position(report.rows[1]));
+  report.switchTo(false, false, true);
   const [group] = report.rows;
   assert.equal(group.members.length, 2);
   assert.equal(group.value, group.damage / 60);
@@ -167,9 +171,82 @@ test('expand, sort, compare and locate individual placements across a sale and r
   assert.equal(next.places.length, 2);
   const old = g.statistics.totals.get(b.serial);
   assert.ok(next.retired(old));
+  assert.ok(next.canPin(g));
   next.choose(old);
+  assert.equal(next.canPin(g), false);
   assert.match(next.context(old), /Sold after wave 1/);
   assert.equal(next.places.length, 2);
   next.switchTo(false, false);
   assert.equal(next.selected, undefined);
+});
+
+test('Buds stay in one trailing row, outside individual ranks, highlights and bar scale', () => {
+  const [g, a, b, bud, other] = battle(1, 1, 0, 0);
+  assert.ok(g.upgrade(a.id, 1, 2));
+  Object.assign(a.record, { damage: 100, targets: 3, kills: 1 });
+  Object.assign(b.record, { damage: 90, targets: 6, kills: 2 });
+  for (const t of [bud, other]) Object.assign(t.record, { damage: 200, targets: 20, kills: 10 });
+  g.statistics.finish(g);
+  const s = new Report(g);
+  assert.equal(s.max, 100);
+  assert.equal(s.barWidth(s.rows[1]), 0.9);
+  assert.equal(s.selected.serial, a.serial);
+  assert.match(s.heading(s.selected), /Heavy/);
+  assert.match(s.description(), /Column 8, row 5/);
+  assert.deepEqual(s.highlights.map((h) => h.row.serial), [a.serial, b.serial, b.serial]);
+  s.order('value');
+  assert.equal(s.rows[0].serial, b.serial);
+  assert.equal(s.rows.length, 3);
+  assert.equal(s.rows[2].damage, 400);
+  s.order('value');
+  assert.equal(s.rows[0].serial, a.serial);
+  assert.equal(s.rows[2].type, 0);
+  s.switchTo(false, false, true);
+  assert.equal(s.rows.length, 2);
+  assert.equal(s.rows[0].damage, 190);
+  assert.equal(s.highlights[0].row.serial, a.serial);
+  s.choose(s.highlights[1].row);
+  assert.equal(s.selected.serial, b.serial);
+  assert.ok(s.rows.includes(s.selected));
+  s.switchTo(false, false, false);
+  assert.equal(s.rows.length, 3);
+  const pinned = new Report(g, other.serial);
+  assert.ok(pinned.rows.includes(pinned.selected));
+  assert.equal(pinned.selected.serial, other.serial);
+});
+
+test('one Bud and a whole wall both start collapsed, without a damage leader', () => {
+  for (const forms of [[0], [0, 0, 0]]) {
+    const [g, first] = battle(...forms);
+    first.record.damage = 10;
+    g.statistics.finish(g);
+    const s = new Report(g);
+    assert.equal(s.rows.length, 1);
+    assert.equal(s.highlights.length, 0);
+    assert.equal(s.selected, undefined);
+    s.choose(s.rows[0]);
+    assert.equal(s.rows.length, forms.length + 1);
+    s.choose(s.rows[0]);
+    assert.equal(s.rows.length, 1);
+  }
+});
+
+test('placement advice distinguishes missed paths, unreached stretches and limited prey', () => {
+  const [g, guard, flytrap, frost] = battle(1, 11, 6);
+  Object.assign(frost.record, { targets: 2, chill: 1.5 });
+  g.paths = [[cell(0, 0), cell(1, 0)]];
+  g.statistics.finish(g);
+  const s = new Report(g, guard.serial);
+  assert.match(s.advice, /No path tiles/);
+  assert.match(s.highlights[0].label, /2 towers/);
+  g.statistics.paths = [[cell(7, 5)]];
+  assert.match(s.advice, /No gold dots/);
+  s.choose(s.highlights[0].row);
+  assert.equal(s.selected.serial, flytrap.serial);
+  assert.match(s.advice, /mites and runners/);
+  s.choose(s.highlights[0].row);
+  assert.equal(s.selected.serial, guard.serial);
+  s.choose(s.rows.find((r) => r.serial === frost.serial));
+  assert.match(s.subtitle(s.selected), /1.5s slowed/);
+  assert.match(s.advice, /Mortar/);
 });
