@@ -48,6 +48,65 @@ test('difficulty changes forecast and combat health together without changing No
   assert.equal(new Run().wave.roster[0].hp, 22);
 });
 
+test('the approach uses 4× until just before contact, preserving ticks, pauses and rewards', () => {
+  for (const speed of [1, 2, 4]) {
+    const g = new Run();
+    const id = cell(10, 4);
+    g.plant(id);
+    g.upgrade(id, 1);
+    g.start();
+    assert.ok(Math.abs(g.advanceFrame(1, speed) - 4) < 1e-8);
+    g.pause();
+    assert.equal(g.advanceFrame(5, speed), 0);
+    g.pause();
+    g.advanceFrame(1.3, speed);
+    assert.equal(g.approaching, false);
+    assert.equal(g.enemies[0].life, g.enemies[0].hp);
+    assert.ok(Math.abs(g.advanceFrame(0.25, speed) - speed / 4) < 1e-8);
+    g.advanceFrame(60, speed);
+    assert.equal(g.phase, 'plan');
+    assert.equal(g.hp, 100);
+    assert.equal(g.gold, 46);
+    assert.equal(g.statistics.last[0].kills, 9);
+    g.start();
+    assert.ok(Math.abs(g.advanceFrame(0.125, speed) - 0.5) < 1e-8);
+  }
+});
+
+test('a live build ends the approach and an empty lane slows before the nest', () => {
+  const g = new Run();
+  g.start();
+  g.advanceFrame(1, 1);
+  assert.ok(g.approaching);
+  assert.ok(g.plant(cell(3, 10)));
+  assert.ok(Math.abs(g.advanceFrame(0.25, 1) - 0.25) < 1e-8);
+  const empty = new Run();
+  empty.start();
+  empty.advanceFrame(5, 1);
+  assert.equal(empty.approaching, false);
+  assert.equal(empty.hp, 100);
+  assert.ok(empty.enemies[0].left <= 6);
+});
+
+test('a single Bud can split the First Hollow rush that beats a wave 12 defense', () => {
+  function defend(reroute) {
+    const g = new Run();
+    g.waveIndex = 18;
+    for (const w of g.map.waves.slice(0, 11)) g.gold += w.budget;
+    for (const [col, type, levels] of [[10, 1, 5], [12, 2, 5], [14, 3, 2]]) {
+      const id = cell(col, 4);
+      assert.ok(g.plant(id));
+      for (let i = 0; i < levels; i++) assert.ok(g.upgrade(id, type));
+    }
+    if (reroute) assert.ok(g.plant(cell(9, 4)));
+    g.start();
+    finish(g);
+    return g.hp;
+  }
+  assert.equal(defend(false), 70);
+  assert.equal(defend(true), 100);
+});
+
 test('each 18 × 11 clearing has its own exterior nest and burrows with one way onto the board', () => {
   assert.deepEqual([width, height], [18, 11]);
   const field = Array.from({ length: width * height }, (_, i) => cell(i % width, Math.floor(i / width)));
@@ -670,22 +729,22 @@ const solutions = [
   [[2, 6, 1], [3, 6, 2], [1, 6, 6], [2, 5, 3], [4, 6, 2]],
   [[14, 8, 1], [12, 8, 2], [15, 8, 6], [16, 8, 3], [13, 7, 2]],
   [[8, 9, 1], [9, 7, 2], [10, 9, 6], [9, 9, 3], [9, 8, 2]],
-  [[4, 5, 1], [5, 5, 6], [3, 5, 2], [6, 5, 2], [2, 6, 2]],
+  [[4, 5, 10], [5, 5, 6], [3, 5, 2], [6, 5, 2], [2, 6, 2]],
   [[11, 1, 1], [10, 3, 2], [12, 2, 6], [11, 2, 3], [11, 0, 2]],
   [[12, 2, 1], [13, 1, 2], [14, 2, 6], [13, 2, 3], [11, 4, 2]],
   [[5, 8, 1], [6, 9, 2], [6, 10, 6], [4, 8, 3], [3, 7, 2]],
   [[2, 2, 1], [5, 3, 2], [4, 4, 6], [2, 4, 3], [5, 4, 2]],
-  [[6, 2, 1], [5, 1, 6], [7, 3, 2], [5, 0, 2], [4, 2, 2]],
+  [[6, 2, 1], [5, 1, 6], [7, 3, 2], [5, 0, 3], [4, 2, 2]],
   [[14, 9, 1], [13, 9, 2], [16, 9, 6], [15, 9, 3], [14, 10, 2]],
   [[14, 9, 1], [13, 9, 2], [13, 8, 2], [13, 10, 6], [15, 8, 1]],
   [[3, 7, 1], [5, 7, 2], [4, 7, 6], [1, 7, 3], [2, 8, 2]],
   [[14, 7, 1], [12, 7, 2], [15, 7, 6], [13, 7, 3], [14, 6, 2]],
   [[1, 4, 1], [3, 4, 2], [2, 4, 6], [0, 3, 3], [5, 5, 2]],
-  [[9, 1, 1], [8, 1, 6], [7, 0, 2], [11, 2, 2], [10, 2, 2]],
+  [[9, 1, 1], [8, 1, 6], [7, 0, 3], [11, 2, 2], [10, 2, 2]],
   [[11, 0, 1], [12, 0, 2], [12, 1, 6], [11, 3, 3], [14, 3, 2]],
   [[4, 9, 1], [5, 7, 2], [3, 8, 6], [4, 10, 3], [3, 7, 2]],
   [[1, 0, 1], [4, 0, 2], [2, 2, 1], [1, 1, 6], [4, 4, 2]],
-  [[15, 2, 1], [14, 1, 6], [14, 3, 2], [13, 3, 2], [12, 3, 2]],
+  [[15, 2, 1], [14, 1, 6], [14, 3, 3], [13, 3, 2], [12, 3, 2]],
   [[0, 9, 1], [3, 8, 2], [1, 9, 6], [1, 8, 3], [3, 7, 2]],
   [[10, 3, 1], [12, 3, 2], [11, 3, 6], [14, 3, 3], [13, 3, 2]],
   [[8, 0, 1], [10, 0, 6], [10, 1, 3], [3, 1, 2], [6, 3, 2]],

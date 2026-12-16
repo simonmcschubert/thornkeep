@@ -15,7 +15,6 @@
     upgradeChange,
     branches,
     branchInfo,
-    step,
     cell,
     difficulties,
     normal,
@@ -41,7 +40,6 @@
   );
   let run,
     speed = 1,
-    elapsed = 0,
     time = 0,
     lastSound = 0;
   let controls,
@@ -144,7 +142,6 @@
     if (desktop.ready() && restart(id, difficulty, modeId)) return;
     run = new Run(id, event, difficulty, modeId);
     controls = new TowerControls(run, grow, () => tone(247), notify);
-    elapsed = 0;
     forest.clear();
     home = false;
     targets = [];
@@ -162,6 +159,7 @@
   }
   function show(name) {
     blur();
+    if (name === 'results') run.resultsShown = true;
     if (name === 'statistics') {
       previousPanel = panel;
       report = new Statistics.Report(run, controls.tower?.serial);
@@ -208,7 +206,6 @@
   }
   function advance() {
     if (run.garden?.choices.length) return show('garden');
-    if (!run.active) elapsed = 0;
     if (run.active) run.pause();
     else if (!run.start()) {
       show('results');
@@ -219,7 +216,6 @@
   }
   function changeWave() {
     dirty = true;
-    forest.clear();
     if (run.phase === 'plan') {
       notify(
         'Wave ' +
@@ -235,18 +231,18 @@
       if (run.phase === 'won') {
         progress.record(run);
         tone(784);
-      }
-      show('results');
+      } else show('results');
     }
   }
   function simulate(dt) {
-    if (run.phase !== 'fight') return;
-    elapsed += dt;
-    while (elapsed >= step && run.phase === 'fight') {
-      run.tick();
-      elapsed -= step;
-    }
-    if (run.phase !== 'fight') changeWave();
+    const fighting = run.phase === 'fight';
+    const motion = run.advanceFrame(dt, speed);
+    if (fighting && run.phase !== 'fight') changeWave();
+    return motion;
+  }
+  function setSpeed(n) {
+    speed = n;
+    if (run.active) run.approaching = false;
   }
   function grow(id) {
     forest.effect('grow', { x: x(id), y: y(id) });
@@ -343,7 +339,8 @@
       return;
     }
     if (k === ' ') advance();
-    speed = speedForKey(speed, k) ?? speed;
+    const nextSpeed = speedForKey(speed, k);
+    if (nextSpeed) setSpeed(nextSpeed);
     if (k === 'z') undo();
     if (k === 'w') show('forecast');
     if (k === 'a') run.toggleAutoStart();
@@ -547,9 +544,10 @@
     text(895, cy - 13, 'GOLD', 13, pale, 'left', true);
     text(895, cy + 10, run.gold, run.gold > 9999 ? 18 : 23, gold, 'left', true, 76, true);
     hudButton(1090, cy, 104, 'Stats  T', () => show('statistics'));
-    const overSpeed = area(1148, cy - 28, 95, 56, () => (speed = speed === 4 ? 1 : speed * 2));
+    const overSpeed = area(1148, cy - 28, 95, 56, () => setSpeed(speed === 4 ? 1 : speed * 2));
     text(1196, cy - 8, speed + '×', 22, overSpeed ? cream : gold, 'center', true);
-    text(1196, cy + 13, 'Shift+,  Shift+.', 12, pale, 'center');
+    const fast = fighting && run.elapsed && run.approaching && speed < 4;
+    text(1196, cy + 13, fast ? 'Approach 4×' : 'Shift+,  Shift+.', 12, pale, 'center');
     hudButton(
       1305,
       cy,
@@ -1455,9 +1453,9 @@
       else titleScreen();
       return false;
     }
-    const motion = run.phase === 'pause' ? 0 : dt * (run.phase === 'fight' ? speed : 1);
+    let motion = 0;
     if (focused && !panel && run.advanceCountdown(dt)) advance();
-    else simulate(motion);
+    else motion = simulate(dt);
     const error = !controls.tower ? run.placement(hover)?.error : undefined;
     if (dirty || error !== hoverError || forest.needsPaint(run)) {
       hoverError = error;
@@ -1465,7 +1463,8 @@
       dirty = false;
     }
     screen.overlay(board);
-    forest.frame(run, time, motion, elapsed / step);
+    forest.frame(run, time, motion, run.fraction, dt);
+    if (!panel && run.phase === 'won' && !run.resultsShown && !forest.celebrating) show('results');
     screen.translate(0, -(height - 941) / 2);
     hud();
     if (controls.tower) inspector(controls.tower);

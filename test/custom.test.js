@@ -64,6 +64,20 @@ test('each preset replaces the previous rules, and randomizing and editing prese
   assert.equal(restore(null), null);
 });
 
+test('Balanced revisits a seeded pair, changes it on the next cycle and splits multi-entrance attacks', () => {
+  const draft = new Setup();
+  draft.set('waves', 50);
+  draft.set('seed', 0);
+  draft.set('entrances', 2);
+  const { waves } = draft.build();
+  const pair = (w) => w.roster.map((p) => p.key);
+  assert.deepEqual(pair(waves[8]), pair(waves[18]));
+  assert.notDeepEqual(pair(waves[8]), pair(waves[28]));
+  assert.notEqual(waves[15].roster[0].entry, waves[15].roster[1].entry);
+  draft.set('seed', 1);
+  assert.notDeepEqual(pair(draft.build().waves[8]), pair(waves[8]));
+});
+
 test('Marathon keeps campaign pacing through 20, then increases health through 200 with bounded packs', () => {
   const draft = new Setup();
   draft.preset('Marathon');

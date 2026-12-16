@@ -518,14 +518,20 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
   }
 
   function effect(kind, origin, end, value) {
-    if (kind === 'kill') return;
-    // Keep distinct attacks readable during a chain of overlapping deaths.
-    if (kind === 'blast' || kind === 'bloom' || kind === 'frost' || kind === 'venom' || kind === 'thorns') {
+    // A swarm bursting at one spot makes one larger spray of sparks.
+    let delay = kind === 'thunder' ? (value || 0) * 0.045 : 0;
+    if (kind === 'kill' || kind === 'blast' || kind === 'bloom' || kind === 'frost' || kind === 'venom' || kind === 'thorns') {
+      const radius = kind === 'kill' || kind === 'bloom' ? 38 : (value || 1) * 55;
       const area = effects.find((f) => f.kind === kind && f.age < 0.16 &&
-        Math.hypot(f.a - X(origin.x), f.b - Y(origin.y)) < (value || 1) * 55);
+        Math.hypot(f.a - X(origin.x), f.b - Y(origin.y)) < radius);
       if (area) {
-        if (value) area.value = Math.max(area.value, value);
+        if (kind === 'kill') area.count = Math.min(6, area.count + 1);
+        else if (value) area.value = Math.max(area.value, value);
         return;
+      }
+      if (kind === 'bloom') {
+        const previous = effects.filter((f) => f.kind === kind && f.age <= 0).length;
+        delay = Math.min(previous, 5) * 0.045;
       }
     }
     if (effects.length >= 100) effects.shift();
@@ -540,6 +546,8 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
       venom: 0.3,
       frost: 0.42,
       bloom: 0.45,
+      kill: 0.39,
+      defeat: 0.95,
       leak: 0.8,
       grow: 0.4,
     };
@@ -553,10 +561,41 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
       u: end && X(end.x),
       v: end && Y(end.y),
       lock: kind === 'focus' ? end : null,
-      age: 0,
+      age: -delay,
+      count: 1,
       duration: times[kind],
       value,
     });
+  }
+  function burst(f, p) {
+    const boss = f.kind === 'defeat';
+    const size = boss ? 155 : 35 + 7 * f.count;
+    const radius = size * (1 - (1 - p) ** 3);
+    const cy = f.b - 9;
+    ctx.glow(f.a, cy, size * (1.3 - p), boss ? '#fff1aaee' : '#ffc356b0');
+    const core = size * (1.6 - 3 * p);
+    if (p < 0.45) ctx.stamp(flash, f.a, cy, core, core, false);
+    if (boss || f.count > 1)
+      ctx.ring(f.a, cy, radius, radius * 0.78, '#ffe1a3b8', 1 + 4 * (1 - p), false);
+    for (let i = 0; i < (boss ? 24 : 5 + f.count); i++) {
+      const angle = i * 2.4 + f.a;
+      const d = radius * (0.65 + (i % 4) * 0.14);
+      const x = f.a + d * Math.cos(angle);
+      const y = cy + d * Math.sin(angle) * 0.75 - size * 2 * p * (1 - p);
+      const w = (boss ? 42 : 23) * (1 - p * 0.65);
+      if (boss && i % 2 === 0)
+        ctx.line([[x - w * Math.cos(angle), y - w * Math.sin(angle)], [x, y]], '#ffda8877', 2);
+      ctx.stamp(i % 3 ? firefly : glint, x, y, w, w, false);
+    }
+    if (boss) {
+      for (let i = -2; i <= 2; i++) {
+        const x = f.a + p * (i * 82 + 17 * Math.sin(14 * p + i));
+        const y = cy - p * (210 - 47 * Math.abs(i)) + 8 * Math.cos(12 * p + i);
+        const w = (60 - 9 * Math.abs(i)) * Math.sin(Math.PI * p);
+        ctx.glow(x, y, 42, '#aaffefad');
+        ctx.stamp(butterfly + (Math.floor(31 * p) + 2 * i + 7) % 7, x, y, w, w * 0.85, false);
+      }
+    }
   }
   function animate(f) {
     const { a, b, u, v, kind, value } = f;
@@ -622,23 +661,22 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
     } else if (kind === 'leak') {
       ctx.glow(a, b, 215, '#ff382094');
       ctx.text(a - 38, b + 37 - 32 * p, '−' + value, 30, '#fff5d5', 'left', true);
-    } else if (kind === 'kill') {
-      const r = 36 * Math.sqrt(p);
-      ctx.glow(a, b, r + 3, '#ffd0686e');
-      for (let i = 0; i < 9; i++) {
-        const angle = i * 2.4 + a;
-        const distance = r * (0.6 + (i % 4) * 0.15);
-        const px = a + distance * Math.cos(angle);
-        const py = b + distance * Math.sin(angle) * 0.8 - 72 * p * (1 - p);
-        ctx.stamp(firefly, px, py, 24, 24, false);
-      }
+    } else if (kind === 'kill' || kind === 'defeat') {
+      burst(f, p);
     } else {
       const area = kind === 'blast' || kind === 'bloom' || kind === 'frost';
       const r = (area ? value * 70 : 43) * Math.sqrt(p);
       ctx.sprite(bursts[kind], a, b, r * 2.1);
       if (area) {
         const color = kind === 'blast' ? '#ff9148' : colors[kind === 'frost' ? 6 : 7];
+        ctx.glow(a, b, r + 20, color + '88');
         ctx.ring(a, b, r, r * 0.81, color + 'c0', 2 * (1 - p) + 1, false);
+        if (kind === 'bloom') {
+          for (let i = 0; i < 7; i++) {
+            const angle = i * 2 * Math.PI / 7 + p;
+            ctx.sprite(spark + 7, a + r * Math.cos(angle), b + r * 0.81 * Math.sin(angle), 34 * (1 - p));
+          }
+        }
       }
     }
     ctx.opacity(1);
@@ -856,7 +894,7 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
     }
     ctx.opacity(1);
   }
-  function frame(g, now, dt, fraction = 1) {
+  function frame(g, now, dt, fraction = 1, realTime = dt) {
     ambience(now, g);
     for (const t of g.plants.values()) {
       if (!t.digest || t.cd <= 0 || !g.active) continue;
@@ -876,9 +914,11 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
     }
     for (let i = effects.length - 1; i >= 0; i--) {
       const f = effects[i];
-      f.age += dt;
+      // Keep short chains and the final flight legible even at 4×.
+      const flourish = f.kind === 'defeat' || f.kind === 'kill' || f.kind === 'bloom' || f.kind === 'thunder';
+      f.age += flourish && dt > 0 ? realTime : dt;
       if (f.age >= f.duration) effects.splice(i, 1);
-      else animate(f);
+      else if (f.age >= 0) animate(f);
     }
     let previous, previousX, previousY;
     for (const e of g.enemies) {
@@ -993,7 +1033,10 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
       }
       if (fly || (!e.boss && e.life === e.hp)) continue;
       const top = v - lift - s * 0.38 - 11;
-      if (e.hit > 0.02) ctx.stamp(e.poisonTime ? sting : flash, u, v - lift - 8, 40, 40, false);
+      if (e.hit > 0.02) {
+        const size = (e.boss ? 50 : 28) + 270 * e.hit;
+        ctx.stamp(e.poisonTime ? sting : flash, u, v - lift - 8, size, size, false);
+      }
       const bar = e.boss ? 62 : 38;
       ctx.rect(u - bar / 2 - 1, top - 1.5, bar + 2, 6, '#101421f5');
       ctx.rect(
@@ -1012,6 +1055,9 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
     ambience,
     pick,
     effect,
+    get celebrating() {
+      return effects.some((f) => f.kind === 'defeat');
+    },
     center,
     get landscape() {
       return landscape;

@@ -41,6 +41,8 @@ Press **V** to inspect your mutations or read about the spirits. Replaying a map
 
 Use the numbered tabs to browse six maps at a time. Select any map, including a locked one, to preview its paths and see the boss’s ability. Each map has 20 waves. Wave 20 features a different boss on each map. Each of the ten families appears once at level 1 on maps 1–10, level 2 on maps 11–20 and level 3 on maps 21–30.
 
+Watch for a familiar pair returning in greater numbers. On First Hollow, runners catch up to Ironhorns. On Reed Steps, toads leap past the decoys that foxes leave at bends. On Hush Lake, spiders lay silk for a stream of mites. Press **W** to check which entrances they use. Waves 14 and 18 give you a breather before the next big attack.
+
 Pick an unlocked map and a difficulty, then choose **Start map**. Easy gives enemies 75% of their usual health, Normal keeps the original balance, Hard gives them 120% and Expert gives them 140%.
 
 Each mode starts at map 1. A win unlocks the next map on every difficulty within that mode. **Next map** keeps the mode and difficulty. After a loss or the final map, **Play again** restarts that map.
@@ -48,6 +50,8 @@ Each mode starts at map 1. A win unlocks the next map on every difficulty within
 Your score is the number of lives you have left when you win. Each mode, map and difficulty keeps your best score. A perfect run keeps all 100 lives. Your previous campaign scores and unlocks carry over to Basic. If you finished the original six maps, you can start at Reed Steps.
 
 The bottom dock shows the wave, lives, gold and speed. Click the speed to cycle through 1×, 2× and 4×. **Start wave** becomes **Pause** during combat and **Resume** when paused.
+
+In every mode, the opening march plays at 4× until an enemy approaches a tower or the base, or takes a hit. Then play returns to your chosen speed for the rest of the wave. Changing speed during the approach takes effect immediately.
 
 Click **Auto off** to turn on automatic waves for this run. Start the first wave yourself. After each wave and any required Garden choice, you have five seconds to build, sell or undo at any speed. Click **Auto on** to cancel the countdown or press Space to start early. The countdown pauses while a menu is open or the game is out of focus.
 
@@ -66,6 +70,8 @@ Choose **Custom Game** for a random map. The preview shows the paths enemies wil
 Each preset replaces the Basic and Advanced settings and keeps your Garden rules. In **Basic**, choose a difficulty, 5, 10, 15, 20, 30, 50, 100 or 200 waves, one to four entrances, obstacle density and terrain (rocks, water or both). For the first 20 waves, enemy health and gold increase as in Campaign. After that, enemy health keeps rising and the reward stays at 64 gold per wave before income adjustments.
 
 In **Advanced**, set starting gold, starting lives, gold income, enemy mix and resistances. Choose a boss every 5 or 10 waves, only in the final wave or never. The map seed picks the first boss. All ten families appear before any repeats. To face each once, choose 50 waves and a boss every 5.
+
+With **Balanced**, the seed also picks an enemy pairing for waves 9 and 19. Longer games introduce a different pair every 20 waves. On maps with multiple entrances, watch for Ironhorns on one path and runners on another.
 
 In Custom Game, each family starts at level 1, returns at level 2 and stays at level 3 from its third appearance onward. Each upgrade strengthens the boss's ability. Compared with level 1 on the same wave, level 2 has 15% more health and level 3 has 30% more. Press **W** to check the forecast or see [all 30 bosses and their abilities](assets/README.md#boss-upgrades).
 

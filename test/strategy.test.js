@@ -329,8 +329,8 @@ const mazes = [
       'A1 A10 H8 A0 O8',
       'I8 L10 H1 Q9 N7 I9',
       'G2 I5 G1 F2 K9',
-      'F9 E9 Q8 N10 D9 N1',
-      'D6 F6 I1 Q2 E6',
+      'F9 E9 D6 N10 D9 N1',
+      'Q8 F6 I1 Q2 E6',
     ],
   ],
   [

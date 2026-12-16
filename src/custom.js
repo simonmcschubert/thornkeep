@@ -130,8 +130,11 @@ const Custom = ((game) => {
     return map;
   }
 
+  // Keep the original draw pool and seed sequence for Random games.
+  const randomGroups = 'a a r a ar s a escort b ar f n t w rb c rr v flank br'.split(' ');
+  const themes = ['rush', 'hive', 'herd', 'silk', 'feint', 'bends', 'shell', 'grove'];
   const orders = {
-    Balanced: 'a a r a ar s a escort b ar f n t w rb c rr v flank br'.split(' '),
+    Balanced: 'a r ar escort s f n w theme t c b bends flank hive crossing silk r theme shell'.split(' '),
     Swarms: ['a', 'f', 'w', 'escort', 'f', 'ar'],
     Fast: ['r', 'ar', 'rr', 't', 'v', 'flank'],
     Heavy: ['s', 'n', 'c', 'ss', 'b', 'br'],
@@ -147,7 +150,10 @@ const Custom = ((game) => {
     let encounters = 0;
     map.waves = Array.from({ length: s.waves }, (_, i) => {
       const boss = interval && (i + 1) % interval === 0 ? enemy.customBoss(s.seed, encounters++) : null;
-      const group = order ? order[i % order.length] : pick(orders.Balanced.slice(0, i + 4));
+      let group = order ? order[i % order.length] : pick(randomGroups.slice(0, i + 4));
+      // Revisit the same pairing ten waves later, then rotate for longer games.
+      if (group === 'theme') group = themes[(s.seed + Math.floor(i / 20)) % themes.length];
+      if (group === 'crossing') group = s.entrances > 1 ? 'pincer' : 'grove';
       // Follow campaign growth through wave 20. After that keep pack sizes and
       // payouts bounded, raising health as the player adds fully upgraded towers.
       const level = Math.min(i, 19);
