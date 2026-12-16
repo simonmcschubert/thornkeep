@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { Run, cell, edgeTile, stats, towers, branches, maps, step } = require('../src/game.js');
+const { Run, Garden, cell, edgeTile, stats, towers, branches, maps, step, difficultyNamed } = require('../src/game.js');
 
 test('an unpaid wall stays separate, builds in order and survives undo and a wave', () => {
   const g = new Run();
@@ -409,6 +409,15 @@ const mazes = [
     ],
   ],
 ];
+function buildOrder(g, forms, order, upgrade = true) {
+  for (const token of order.split(' ')) {
+    const name = token.replace('+', '');
+    const id = cell(name.charCodeAt(0) - 65, Number(name.slice(1)));
+    if (!upgrade && token.startsWith('+') && g.plants.get(id).type) continue;
+    assert.ok(token.startsWith('+') ? g.upgrade(id, forms[name]) : g.plant(id), token);
+  }
+}
+
 for (const [m, [forms, orders]] of mazes.entries()) {
   test(maps[m].name + ' clears Normal with 64 Buds and four level 2 forms', () => {
     // These builds have no poison. Health gained during movement belongs to
@@ -427,11 +436,7 @@ for (const [m, [forms, orders]] of mazes.entries()) {
     for (const order of orders) {
       health = 0;
       const { wave } = g.wave;
-      for (const token of order.split(' ')) {
-        const name = token.replace('+', '');
-        const id = cell(name.charCodeAt(0) - 65, Number(name.slice(1)));
-        assert.ok(token.startsWith('+') ? g.upgrade(id, forms[name]) : g.plant(id), token);
-      }
+      buildOrder(g, forms, order);
       assert.ok(g.start());
       while (g.phase === 'fight') g.tick();
       assert.equal(g.hp, 100, 'wave ' + (g.waveIndex + 1));
@@ -451,3 +456,32 @@ for (const [m, [forms, orders]] of mazes.entries()) {
     assert.equal(plants.filter((t) => t.type && t.level === 1).length, 4);
   });
 }
+
+test('each mutation prevents a comparable share of lost lives across the six campaign mazes', (t) => {
+  // Use Expert with level 1 towers so these solved layouts still leak.
+  // Reset lives each wave so every card faces all 120 waves, including bosses.
+  function lostLives(card) {
+    let lost = 0;
+    for (const [m, [forms, orders]] of mazes.entries()) {
+      const g = new Run(m, undefined, difficultyNamed('Expert'), 'mutation');
+      if (card) g.garden.picks = [card];
+      for (const order of orders) {
+        g.garden.choices = [];
+        g.hp = 1000;
+        buildOrder(g, forms, order, false);
+        assert.ok(g.start());
+        while (g.active) g.tick();
+        lost += 1000 - g.hp;
+      }
+    }
+    return lost;
+  }
+  const baseline = lostLives();
+  const saved = Garden.cards.map((card) => {
+    const share = 1 - lostLives(card) / baseline;
+    t.diagnostic(card.title + ' saved ' + Math.round(100 * share) + '% of lost lives');
+    return share;
+  });
+  assert.ok(Math.min(...saved) >= 0.25);
+  assert.ok(Math.max(...saved) - Math.min(...saved) <= 0.15);
+});

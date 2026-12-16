@@ -530,9 +530,12 @@
       (choosing ? '<p>' + g.hint + '</p>' : '') +
       items.map((item, i) => choosing
         ? `<button class="mutation" data-pick="${item.id}">${token(item.icon)}
-            <span><strong>${i + 1} · ${item.title}</strong><br>${item.info}<small>${g.context(item)}</small></span></button>`
+            <span class="mutation-copy">
+              <span class="mutation-heading"><strong>${i + 1} · ${item.title}</strong><b>${item.best}</b></span>
+              ${item.info}<small>${g.context(item)}</small>
+            </span></button>`
         : `<p class="garden-note">${item.sprite ? token(item.sprite) : ''}
-            <span><strong>${item.title}</strong><br>${item.info}</span></p>`).join('') +
+            <span><strong>${item.title}</strong><br>${item.info}${item.tip ? '<small>' + item.tip + '</small>' : ''}</span></p>`).join('') +
       (!run.active && g.recap.length ? '<div class="recap">' + recapRows() + '</div>' : '')
     );
     for (const b of panel.querySelectorAll('[data-pick]'))
@@ -1346,8 +1349,7 @@
     }
     if (run.active && run.garden) {
       const icons = $('garden').querySelectorAll('span');
-      run.garden.picks.forEach((card, i) => icons[i]?.classList.toggle('lit',
-        run.elapsed - run.garden.scores[card.id].pulse < 0.6));
+      run.garden.picks.forEach((card, i) => icons[i]?.classList.toggle('lit', run.garden.lit(card)));
     }
     if (Forest.needsPaint(run)) paint();
     Forest.frame(run, now / 1000, animationTime, run.fraction, dt);

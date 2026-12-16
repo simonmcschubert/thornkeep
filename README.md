@@ -89,10 +89,15 @@ Open **Custom Game → Garden**. Each preset supports **Mutations** or **Living 
 
 **Mutations** lets you pick one of three cards before waves 1, 4 and 7. A five-wave game uses waves 1, 2 and 3. Each pick lasts for the rest of the run. **Random** makes all three picks for you. The same seed and choices repeat the draw.
 
-- **The Moon Blinks** sends enemies back up to two tiles when the first enemy gets halfway to the base. **Briar Teeth** makes enemies bleed for four seconds after the first hit. They take damage for each tile they move, even in retreat.
-- **The Afterlife** sends a ghost back along the path every tenth kill. **The Other Side** copies each tower to the opposite side of the map at 35% power. Copies only appear when they act.
-- With **Fairy Rings**, build towers on all four sides of an empty tile to remove nearby enemies’ resistances. **Scorched Earth** leaves burning trails at bends. **Thunderstorm** charges pairs of enemies.
-- **Last Wishes** makes every third enemy take 25% more damage for 12 seconds. If it dies during that time, its effects pass to the nearest enemy. **Blood Sacrifice** spreads the effects of every fifth enemy killed to all other enemies.
+- **The Moon Blinks** turns each enemy back up to four tiles once, halfway to the base. Build near the moon on the path to hit enemies on all three passes.
+- **The Afterlife** sends a ghost back along the path every second kill. It hits up to two enemies for 15% of their own maximum health each. A kill near the base gives the ghost a longer path.
+- **Fairy Rings** form between two towers with a one-tile gap, horizontally or vertically. Two Buds work. Enemies within 2 tiles lose their resistances and move 25% slower. The curse lasts two seconds after they leave. Only the strongest slow applies.
+- **Blood Sacrifice** makes towers attack 40% faster for three seconds after a kill. Each kill restarts the timer. This speeds up Flytrap digestion. Bramble has no cooldown.
+- **The Other Side** copies each tower at 20% power across the center of the map. Hover over a spot while planning to preview the copy and its range. Copies leave the path open.
+- **Scorched Earth** makes the first enemy at each bend leave a trail for three seconds. Each tile burns every enemy on it for two seconds, including the one that started the fire. Add bends to cover more ground.
+- **Briar Teeth** makes enemies bleed for four seconds after the first hit. Every tile traveled costs 3.5% of their maximum health, including leaps and retreats.
+- **Thunderstorm** strikes the enemy closest to the base every three seconds, starting 1.5 seconds into the wave. Lightning jumps to the nearest other enemy within two tiles.
+- **Last Wishes** marks every other arrival starting with the first. Marked enemies take 50% more damage for 30 seconds. If they die while marked, their mark and other effects pass to the nearest survivor for the remaining time. Each mark jumps once.
 
 **Living Ecosystem** uses the same spirits as Living Map. Look for a small creature beside the path, among the rocks and ponds or on the bank. Its magic spreads outward as the ground changes. Spells start after 1.5 game seconds and work only on the ground the spirit has reached. The paths, obstacles and building spots stay in place.
 
@@ -103,7 +108,7 @@ All four spirits lead a wave before the order shuffles again. Every fifth wave, 
 - **Hungry Mushroom** grows moss and fungi. Enemies on fungal ground take poison for up to three seconds. Every three kills there release fresh spores.
 - **Moon Weaver** grows silvery grass and spins silk across ruins. Each hit on woven ground echoes to the nearest other enemy there. Echoes alternate between 30% and 60% damage every three seconds.
 
-Watch the dock icons light up when a mutation triggers. Press **V** to pause and inspect the rules. Between waves the recap shows what each card and spirit did or why it stayed quiet.
+Watch the dock icons light up when a mutation triggers. Press **V** to pause and see what each mutation has done so far. The tips show this wave’s fire and lightning damage. Between waves the recap shows what each card and spirit did or why it stayed quiet.
 
 ## First wave
 

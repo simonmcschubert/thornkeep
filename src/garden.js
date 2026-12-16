@@ -1,6 +1,6 @@
 // Optional campaign and custom rules. The two independent draws repeat on a restart.
 const Garden = ((data, Effects, Spirits) => {
-  const { cell, x, y, width, height, neighbors, towers } = data;
+  const { cell, x, y, width, height, neighbors } = data;
   const rules = [
     ['mutations', 'Mutations', ['Off', 'On']],
     ['ecosystem', 'Living Ecosystem', ['Off', 'On']],
@@ -17,82 +17,98 @@ const Garden = ((data, Effects, Spirits) => {
     mutations: 'Choose three mutations in the first few waves. Each lasts for the rest of the run.',
     ecosystem: 'Magic spreads from a spirit’s home. Every fifth wave two spirits compete for ground.',
   };
+  const mirrorPower = 0.2;
   const cards = [
     [
       'moon',
       60,
       'The Moon Blinks',
-      'Once per wave, when the first enemy gets halfway to the base, all enemies move back up to 2 tiles.',
-      'turned back',
+      'Best when towers cover the halfway point',
+      'At the halfway point, each enemy walks back up to 4 tiles once.',
+      'Build near the moon so your strongest towers can hit the same enemy on all three passes.',
       'No enemy reached halfway',
     ],
     [
       'ghost',
       61,
       'The Afterlife',
-      'Every 10th kill sends a ghost back along the path. It hits each enemy once for 65% of a mite’s health.',
-      'summoned',
+      'Best against large groups',
+      'Every 2 kills, a ghost walks back along the path, hitting up to 2 enemies for 15% of their max health each.',
+      'Get kills near your base so each ghost has a longer path through the group.',
       'No ghost this wave',
     ],
     [
       'ring',
       62,
       'Fairy Rings',
-      'Build towers on all four sides of an empty tile. Enemies within 2.5 tiles lose their resistances for 2s.',
-      'cursed',
+      'Best for narrow paths',
+      'Within 2 tiles of a ring, enemies lose resistances and move 25% slower. This lasts 2s after they leave.',
+      'Put towers on opposite sides of one empty path tile to form a ring. Even two Buds work.',
       'No enemy reached a ring',
     ],
     [
       'blood',
       63,
       'Blood Sacrifice',
-      'Every fifth kill spreads the defeated enemy’s active effects to all other enemies.',
-      'affected',
-      'No effects to pass on',
+      'Best against a steady stream of enemies',
+      'Each kill makes towers attack 40% faster for 3s. Another kill restarts the timer.',
+      'Get a kill every 3s to keep the boost going. Bramble has no cooldown to speed up.',
+      'No kills',
     ],
     [
       'mirror',
       64,
       'The Other Side',
-      'Each tower gets a copy on the opposite side of the map with 35% of its power.',
-      'triggered',
+      'Best when paths cross both sides of the map',
+      'Each tower gets a copy on the opposite side of the map at ' + mirrorPower * 100 + '% power. Copies leave the path open.',
+      'Top left mirrors to bottom right. Hover before building to check that both towers can reach the path.',
       'No copy found a target',
     ],
     [
       'fire',
       65,
       'Scorched Earth',
-      'The first enemy at each bend burns for 3s. Its trail lasts 2s and deals 12% of a mite’s health per second.',
-      'ignited',
+      'Best for zigzag paths',
+      'The first enemy at each bend leaves a trail of fire for 3s. Each tile burns all enemies on it for 2s.',
+      'Add corners so the same group runs through fire again and again.',
       'No enemy reached a bend',
     ],
     [
       'thorn',
       66,
       'Briar Teeth',
-      'After the first hit, an enemy bleeds for 4s. Each tile it moves costs it 4.5% of a mite’s health.',
-      'bleeding',
-      'No hits',
+      'Best against fast or tough enemies',
+      'The first hit makes an enemy bleed for 4s. Each tile traveled costs 3.5% of its max health.',
+      'Hit enemies early so they bleed over more tiles. Leaps and walking backwards count too.',
+      'No enemy survived a hit',
     ],
     [
       'storm',
       67,
       'Thunderstorm',
-      'Every 3s, two enemies gain a 5s charge. When two charged enemies get within 2 tiles, each loses 45% of a mite’s health.',
-      'charged',
-      'No enemies charged',
+      'Best against groups near your base',
+      'Every 3s, lightning strikes the enemy closest to your base and jumps to one more within 2 tiles.',
+      'Merge paths so lightning can finish off two enemies at once.',
+      'No target during a storm',
     ],
     [
       'wake',
       68,
       'Last Wishes',
-      'Every third enemy takes 25% more damage for 12s. If it dies during that time, its effects pass to the nearest enemy.',
-      'marked',
-      'Fewer than three enemies',
+      'Best against bosses and tough enemies',
+      'Every other enemy, starting with the first, takes 50% more damage for 30s. The mark jumps once on death.',
+      'Pair with Venom or Frost. The nearest survivor inherits the mark and other effects like poison or slow.',
+      'No marked enemies',
     ],
-  ].map(([id, icon, title, info, unit, idle]) => ({ id, icon, title, info, unit, idle }));
+  ].map(([id, icon, title, best, info, tip, idle]) => ({ id, icon, title, best, info, tip, idle }));
 
-  const suppliesEffect = (id) => id === 4 || id === 5 || id === 6;
+  // Show the same wave-scaled amounts at the draft and during combat.
+  function power(wave) {
+    const first = wave.wave[0];
+    return (first.baseHp || first.hp) / data.species[first.key].hp;
+  }
+  const fireDamage = (wave) => power(wave) * 0.04;
+  const boltDamage = (wave) => Math.round(power(wave) * 0.11);
 
   function random(seed) {
     // Mix neighboring clearing seeds before the first small draw.
@@ -104,7 +120,7 @@ const Garden = ((data, Effects, Spirits) => {
     };
   }
   function record() {
-    return { count: 0, damage: 0, kills: 0, assisted: 0, chill: 0, targets: 0, pulse: -Infinity };
+    return { count: 0, uptime: 0, tiles: 0, damage: 0, kills: 0, assisted: 0, chill: 0, targets: 0, pulse: -Infinity };
   }
   const live = (e) => !e.decoy && e.life > 0;
   const near = (a, b, radius) => Math.hypot(a.x - b.x, a.y - b.y) <= radius;
@@ -116,7 +132,7 @@ const Garden = ((data, Effects, Spirits) => {
       this.choices = [];
       this.recap = [];
       this.rings = [];
-      this.tally = { ghost: 0, blood: 0 };
+      this.ghostKills = 0;
       this.spirits = this.s.ecosystem === 'On' ? new Spirits.Visits() : null;
       this.draft();
     }
@@ -127,22 +143,21 @@ const Garden = ((data, Effects, Spirits) => {
       return 'Pick ' + (this.picks.length + 1) + ' of 3   ·   Press 1, 2 or 3';
     }
     context(card) {
-      const plants = [...this.run.plants.values()];
-      if (card.id === 'mirror') {
-        const types = [...new Set(plants.map((t) => towers[t.type].name))];
-        return types.length ? 'Copies ' + types.join(', ') : 'Copies don’t block enemy paths';
+      const { wave, paths } = this.run;
+      if (card.id === 'ring') {
+        const rings = this.picks.includes(card) ? this.rings : this.ringsFor();
+        return data.countLabel(rings.length, 'ring') + ' built · ' + card.tip;
       }
-      if (card.id === 'ring') return 'Any four towers work, including Buds';
-      if (card.id === 'blood') {
-        const sources = this.run.forms.filter(suppliesEffect).map((id) =>
-          id === 4 ? 'Bramble (Snare)' : towers[id].name
-        );
-        return (
-          'Passes effects from ' + [...sources, 'mutations', ...(this.spirits ? ['spirits'] : [])].join(', ')
-        );
+      if (card.id === 'fire') {
+        const bends = new Set();
+        for (const path of paths)
+          for (let i = 1; i < path.length - 1; i++)
+            if (path[i] - path[i - 1] !== path[i + 1] - path[i]) bends.add(path[i]);
+        return Number(fireDamage(wave).toFixed(1)) + ' damage/s this wave · ' +
+          data.countLabel(bends.size, 'bend') + ' on your paths. ' + card.tip;
       }
-      if (card.id === 'fire') return 'Use towers to add bends to the path';
-      return 'Works with every tower';
+      if (card.id === 'storm') return boltDamage(wave) + ' damage per hit this wave · ' + card.tip;
+      return card.tip;
     }
     draft() {
       this.lastPick = null;
@@ -151,14 +166,7 @@ const Garden = ((data, Effects, Spirits) => {
       const pickWaves = this.run.map.waves.length === 5 ? [1, 2, 3] : [1, 4, 7];
       if (wave !== pickWaves[this.picks.length]) return;
       const draw = random(this.s.seed ^ Math.imul(wave, 0x85ebca6b));
-      const pool = cards.filter(
-        (c) =>
-          !this.picks.includes(c) &&
-          (c.id !== 'ring' || this.s.resistances === 'On') &&
-          (c.id !== 'blood' ||
-            this.picks.some((p) => ['ring', 'thorn', 'fire', 'wake', 'storm'].includes(p.id)) ||
-            this.run.forms.some(suppliesEffect))
-      );
+      const pool = cards.filter((c) => !this.picks.includes(c));
       // At least one choice needs neither a specific plant nor a particular layout.
       const ready = pool.filter((c) => !['blood', 'mirror', 'ring', 'fire'].includes(c.id));
       const first = ready[draw(ready.length)];
@@ -178,7 +186,12 @@ const Garden = ((data, Effects, Spirits) => {
       return true;
     }
     get notes() {
-      const rows = this.picks.map((card) => ({ sprite: card.icon, title: card.title, info: card.info }));
+      const rows = this.picks.map((card) => ({
+        sprite: card.icon,
+        title: card.title + (this.run.active ? ' · ' + this.summary(card) : ''),
+        info: card.info,
+        tip: this.context(card),
+      }));
       if (this.spirits) {
         for (const note of Spirits.list) {
           const active = this.spirits.visitors.find((s) => s.kind === note.kind);
@@ -187,12 +200,17 @@ const Garden = ((data, Effects, Spirits) => {
       }
       return rows;
     }
+    ringsFor(extra) {
+      const occupied = (id) => id === extra || this.run.plants.has(id);
+      return this.run.map.build
+        .filter((id) => {
+          const [right, up, left, down] = neighbors[id];
+          return !occupied(id) && ((occupied(left) && occupied(right)) || (occupied(up) && occupied(down)));
+        })
+        .map((id) => ({ id, x: x(id), y: y(id), radius: 2 }));
+    }
     layout() {
-      this.rings = this.picks.some((c) => c.id === 'ring')
-        ? this.run.map.build
-            .filter((id) => !this.run.plants.has(id) && neighbors[id].every((n) => this.run.plants.has(n)))
-            .map((id) => ({ x: x(id), y: y(id) }))
-        : [];
+      this.rings = this.picks.some((c) => c.id === 'ring') ? this.ringsFor() : [];
     }
     resetWave() {
       this.fx = new Effects.State(this.run);
@@ -201,12 +219,10 @@ const Garden = ((data, Effects, Spirits) => {
       this.ghosts = [];
       this.mirrors = new Map();
       this.burned = new Set();
-      this.blinked = false;
+      this.frenzyUntil = 0;
       this.nextStorm = 1.5;
-      const first = this.run.wave.wave[0];
-      this.power = (first.baseHp || first.hp) / data.species[first.key].hp;
+      this.power = power(this.run.wave);
       const seed = this.s.seed ^ Math.imul(this.run.waveIndex + 1, 0x9e3779b9);
-      this.draw = random(seed);
       this.spirits?.start(random(seed ^ 0x51e9c1), this.run);
       for (const t of this.run.plants.values()) this.reflect(t);
     }
@@ -216,9 +232,20 @@ const Garden = ((data, Effects, Spirits) => {
       score.count += n;
       score.pulse = this.run.elapsed;
     }
+    lit(card) {
+      if (card.id === 'blood') return this.run.elapsed < this.frenzyUntil;
+      return this.run.elapsed - this.scores[card.id].pulse < 0.6;
+    }
+    haste(t) {
+      const frenzy = this.run.elapsed < this.frenzyUntil ? 0.4 : 0;
+      return frenzy + (this.spirits?.haste(t) || 0);
+    }
+    opposite(id) {
+      return cell(width - 1 - x(id), height - 1 - y(id));
+    }
     reflect(t) {
       if (!this.scores.mirror) return;
-      const id = cell(width - 1 - t.x, height - 1 - t.y);
+      const id = this.opposite(t.id);
       const old = this.mirrors.get(id);
       const copy = Object.assign({}, t, {
         id,
@@ -231,7 +258,9 @@ const Garden = ((data, Effects, Spirits) => {
         lock: old?.lock,
         flash: -Infinity,
       });
-      for (const key of ['damage', 'burst', 'dot', 'slow', 'snare', 'pollen', 'linger']) if (copy[key]) copy[key] *= 0.35;
+      for (const key of ['damage', 'burst', 'dot', 'slow', 'snare', 'pollen', 'linger'])
+        if (copy[key]) copy[key] *= mirrorPower;
+      if (copy.digest) copy.bite = mirrorPower;
       this.mirrors.set(id, copy);
     }
     flash(t) {
@@ -240,16 +269,18 @@ const Garden = ((data, Effects, Spirits) => {
       this.trigger('mirror');
     }
     spawn(e) {
-      if (this.scores.wake && this.run.spawned % 3 === 0) {
-        this.fx.apply(e, 'haunted', { duration: 12 });
-        this.fx.apply(e, 'marked', { duration: 12, bonus: 0.25 });
+      if (this.scores.wake && this.run.spawned % 2 === 1) {
+        this.fx.apply(e, 'haunted', { duration: 30 });
+        this.fx.apply(e, 'marked', { duration: 30, bonus: 0.5, record: this.scores.wake });
         this.trigger('wake');
       }
     }
     hit(e) {
       if (!this.scores.thorn || e.pricked || e.life <= 0) return;
       e.pricked = true;
-      this.fx.apply(e, 'bleeding', { duration: 4, damage: this.power * 0.045, record: this.scores.thorn });
+      this.fx.apply(e, 'bleeding', {
+        duration: 4, damage: 0.035, ofMaxHealth: true, record: this.scores.thorn,
+      });
       this.trigger('thorn');
     }
     turn(e, id) {
@@ -258,7 +289,7 @@ const Garden = ((data, Effects, Spirits) => {
       this.fx.apply(e, 'burning', {
         duration: 3,
         trail: 2,
-        damage: this.power * 0.12,
+        damage: fireDamage(this.run.wave),
         record: this.scores.fire,
       });
       this.trigger('fire');
@@ -266,44 +297,42 @@ const Garden = ((data, Effects, Spirits) => {
     moved(e, advance) {
       this.fx.moved(e, advance);
       if (e.life <= 0) return;
-      if (this.scores.moon && !this.blinked && e.traveled >= e.left) {
-        this.blinked = true;
-        for (const other of this.run.enemies)
-          if (live(other) && this.fx.apply(other, 'frightened')) this.trigger('moon');
+      if (this.scores.moon && !e.blinked && e.traveled >= e.left) {
+        e.blinked = true;
+        if (this.fx.apply(e, 'frightened', { tiles: 4, record: this.scores.moon })) this.trigger('moon');
       }
-      if (this.rings.some((ring) => near(ring, e, 2.5))) {
+      if (this.rings.some((ring) => near(ring, e, ring.radius))) {
         if (!e.inRing) this.trigger('ring');
         e.inRing = true;
-        this.fx.apply(e, 'cursed', { duration: 2 });
+        this.fx.apply(e, 'cursed', { duration: 2, slow: 0.25, record: this.scores.ring });
       }
     }
     death(e) {
       this.spirits?.death(e, this.run.elapsed);
-      if (this.scores.ghost && ++this.tally.ghost % 10 === 0) {
+      if (this.scores.ghost && ++this.ghostKills % 2 === 0) {
         this.ghosts.push({ x: e.x, y: e.y, sprite: e.sprite, path: e.path, at: e.walked, hit: new Set() });
         this.trigger('ghost');
       }
-      if (this.scores.blood && ++this.tally.blood % 5 === 0) {
-        for (const other of this.run.enemies)
-          if (live(other) && this.fx.copy(e, other)) this.trigger('blood');
+      if (this.scores.blood) {
+        this.frenzyUntil = this.run.elapsed + 3;
+        this.trigger('blood');
       }
       this.fx.death(e);
     }
     tick(dt) {
       const r = this.run;
+      if (this.scores.blood && r.elapsed < this.frenzyUntil) this.scores.blood.uptime += dt;
       if (this.scores.storm && r.elapsed >= this.nextStorm) {
-        const targets = r.enemies.filter(live);
-        if (targets.length >= 2) {
-          for (let i = 0; i < 2; i++) {
-            const e = targets.splice(this.draw(targets.length), 1)[0];
-            this.fx.apply(e, 'charged', {
-              duration: 5,
-              damage: this.power * 0.45,
-              radius: 2,
-              record: this.scores.storm,
-            });
-          }
-          this.trigger('storm', 2);
+        let leader;
+        for (const e of r.enemies) if (live(e) && (!leader || e.left < leader.left)) leader = e;
+        if (leader) {
+          const other = this.fx.nearest(leader, null, 2);
+          const damage = boltDamage(r.wave);
+          r.emit('thunder', { x: leader.x, y: leader.y - 2 }, leader);
+          if (other) r.emit('thunder', leader, other);
+          r.strike(leader, damage, 0, this.scores.storm);
+          if (other) r.strike(other, damage, 0, this.scores.storm);
+          this.trigger('storm', other ? 2 : 1);
           this.nextStorm = r.elapsed + 3;
         }
       }
@@ -318,24 +347,34 @@ const Garden = ((data, Effects, Spirits) => {
         for (const e of r.enemies) {
           if (!live(e) || ghost.hit.has(e) || !near(ghost, e, 0.8)) continue;
           ghost.hit.add(e);
-          r.strike(e, this.power * 0.65, 0, this.scores.ghost);
+          r.strike(e, e.hp * 0.15, 0, this.scores.ghost);
+          if (ghost.hit.size === 2) break;
         }
       }
-      this.ghosts = this.ghosts.filter((ghost) => ghost.at >= 0);
+      this.ghosts = this.ghosts.filter((ghost) => ghost.at >= 0 && ghost.hit.size < 2);
       this.spirits?.tick(this);
       this.fx.tick(dt);
     }
+    summary(card) {
+      const s = this.scores[card.id];
+      if (!s.count) return card.id === 'ring' && !this.rings.length ? 'No ring built' : card.idle;
+      const n = s.count;
+      const damage = Math.round(s.damage) + ' damage';
+      switch (card.id) {
+        case 'moon': return n + ' turned back · ' + data.countLabel(Math.round(s.tiles), 'tile');
+        case 'ghost': return data.countLabel(n, 'ghost') + ' · ' + damage;
+        case 'ring': return n + ' cursed · ' + s.chill.toFixed(1) + 's delay';
+        case 'blood': return data.countLabel(n, 'kill') + ' · ' + s.uptime.toFixed(1) + 's boosted';
+        case 'mirror': return damage + ' · ' + data.countLabel(s.kills, 'kill');
+        case 'fire': return data.countLabel(n, 'bend') + ' lit · ' + damage;
+        case 'thorn': return n + ' wounded · ' + damage;
+        case 'storm': return data.countLabel(n, 'strike') + ' · ' + damage;
+        case 'wake': return n + ' marked · +' + damage;
+      }
+    }
     finish() {
-      this.recap = this.picks.map((card) => {
-        const s = this.scores[card.id];
-        const idle = card.id === 'ring' && !this.rings.length ? 'No ring built' : card.idle;
-        return {
-          title: card.title,
-          info:
-            (s.count ? s.count + ' ' + card.unit : idle) +
-            (s.damage ? ' · ' + Math.round(s.damage) + ' damage' : ''),
-        };
-      });
+      this.frenzyUntil = 0;
+      this.recap = this.picks.map((card) => ({ title: card.title, info: this.summary(card) }));
       if (this.spirits) {
         for (const enemy of this.run.enemies) this.fx.enter(enemy, undefined);
         this.recap.push(...this.spirits.finish());

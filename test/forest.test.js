@@ -300,6 +300,29 @@ test('changing landscape refreshes the same route and air frame while keeping th
   check('moonveil', 7, 87, 88, 323, 4);
 });
 
+test('planning shows the moon, prospective ring and reflected tower without building them', () => {
+  const sprites = [];
+  const brush = new Proxy(
+    { sprite: (id, x, y, size, flip) => sprites.push({ id, x, y, flip }) },
+    { get: (obj, prop) => obj[prop] || (() => {}) }
+  );
+  const forest = createForest(brush, brush, brush);
+  const run = new Thornkeep.Run(0, undefined, undefined, 'mutation');
+  for (const id of ['moon', 'ring', 'mirror']) {
+    run.garden.choices = Thornkeep.Garden.cards;
+    run.garden.choose(id);
+  }
+  assert.ok(run.plant(Thornkeep.cell(2, 1)));
+  forest.paint(run, Thornkeep.cell(4, 1), -1);
+  assert.ok(sprites.some((s) => s.id === 60));
+  const [u, v] = forest.center(Thornkeep.cell(3, 1));
+  assert.ok(sprites.some((s) => s.id === 62 && s.x === u && s.y === v));
+  const [a, b] = forest.center(Thornkeep.cell(13, 9));
+  assert.ok(sprites.some((s) => s.id === 0 && s.flip && s.x === a && s.y === b - 8));
+  assert.equal(run.plants.size, 1);
+  assert.equal(run.garden.rings.length, 0);
+});
+
 test('form previews change only the painted plant and keep ranks above the foliage', () => {
   const sprites = [];
   const brush = new Proxy(

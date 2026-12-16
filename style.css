@@ -1489,6 +1489,9 @@ footer kbd, #hint kbd, #inspector kbd {
   font-size: 13px;
   color: var(--muted);
 }
+dialog:has(.mutation) {
+  width: min(820px, 94vw);
+}
 .mutation {
   width: 100%;
   justify-content: flex-start;
@@ -1498,6 +1501,19 @@ footer kbd, #hint kbd, #inspector kbd {
   font-size: 14px;
   line-height: 1.45;
 }
+.mutation-copy {
+  flex: 1;
+}
+.mutation-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 1em;
+  margin-bottom: 0.25em;
+}
+.mutation-heading strong { font-size: 16px; }
+.mutation-heading b { color: var(--gold); }
 .recap, .garden-note {
   display: flex;
   gap: 1em;
@@ -1510,7 +1526,7 @@ footer kbd, #hint kbd, #inspector kbd {
   text-align: center;
 }
 dialog .recap { flex-wrap: wrap; margin-top: 1em; }
-.recap strong, .mutation small { display: block; }
+.recap strong { display: block; }
 .recap strong { color: var(--gold); }
 #pinned-recap {
   position: absolute;
@@ -1528,13 +1544,17 @@ dialog .recap { flex-wrap: wrap; margin-top: 1em; }
 #garden .token { width: 1.6em; }
 .visitors { display: flex; margin-top: 1.25em; justify-content: space-around; text-align: center; }
 .visitors .token { display: block; margin: auto auto .4em; }
-.mutation small { margin-top: 0.4em; color: var(--muted); }
+.mutation small, .garden-note small {
+  margin-top: 0.4em;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+}
 #garden span { display: flex; border-radius: 0.2em; }
 #garden span.lit { background: var(--gold); color: #0b211d; }
 .token.spirits { background-image: var(--spirits); background-size: 200% 200%; width: 3em; }
-.mutation strong {
-  color: var(--gold);
-}
 
 /* Tower statistics */
 dialog:has(#report) {

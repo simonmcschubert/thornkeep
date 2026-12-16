@@ -78,7 +78,6 @@ test('five-wave games and restricted Marathons keep the same three mutations thr
       assert.deepEqual(garden.picks, picks);
       if (!scheduled) continue;
       assert.equal(new Set([...garden.choices, ...garden.picks]).size, 3 + garden.picks.length);
-      assert.ok(garden.choices.every((card) => card.id !== 'ring'));
       const next = garden.choices[0];
       assert.ok(garden.choose(next.id));
       picks.push(next);
@@ -114,33 +113,39 @@ test('random picks come from the same offers and never alter the visit draw', ()
 test('retreat counts for bleeding and stops before the entrance without triggering another bend', () => {
   const g = battle('moon', 'thorn', 'fire');
   const e = mob(g);
-  e.path = [cell(1, 1), cell(1, 2), cell(1, 3), cell(2, 3), cell(3, 3), cell(4, 3), cell(5, 3)];
+  e.path = [cell(1, 1), cell(1, 2), cell(1, 3), cell(2, 3), cell(3, 3), cell(4, 3), cell(5, 3), cell(6, 3), cell(7, 3)];
   e.speed = 1;
-  e.traveled = 3;
+  e.walked = e.traveled = 4;
   g.strike(e, 1, 1);
   g.move(e, 0.1);
   assert.equal(g.garden.scores.moon.count, 1);
   const life = e.life;
-  g.move(e, 1);
-  g.move(e, 1);
-  assert.ok(Math.abs(e.walked - 1.1) < 1e-8);
-  assert.ok(e.life < life);
+  const late = mob(g);
+  assert.equal(g.garden.fx.get(late, 'frightened'), undefined);
+  for (let i = 0; i < 4; i++) g.move(e, 1);
+  assert.ok(Math.abs(e.walked - 0.1) < 1e-8);
+  assert.equal(life - e.life, 14);
   assert.equal(g.garden.scores.fire.count, 0);
+  assert.equal(g.garden.scores.moon.tiles, 4);
+  g.move(e, 1);
   g.move(e, 1);
   assert.equal(g.garden.scores.fire.count, 1);
   assert.equal(g.garden.fx.apply(e, 'frightened'), false);
+  late.traveled = late.left;
+  g.garden.moved(late, 0);
+  assert.equal(g.garden.scores.moon.count, 2);
 });
 
 test('fairy rings follow paid plants, including undo, and only suppress resistance locally', () => {
   const g = new Run(setup().build());
   g.garden.choices = Garden.cards;
   g.garden.choose('ring');
-  const tiles = [cell(6, 5), cell(8, 5), cell(7, 4), cell(7, 6)];
+  const tiles = [cell(6, 5), cell(8, 5)];
   for (const id of tiles) assert.ok(g.plant(id));
   assert.equal(g.garden.rings.length, 1);
   g.undo();
   assert.equal(g.garden.rings.length, 0);
-  g.plant(tiles[3]);
+  g.plant(tiles[1]);
   g.start();
   const e = mob(g);
   e.resist = { 1: 0.5 };
@@ -152,23 +157,127 @@ test('fairy rings follow paid plants, including undo, and only suppress resistan
   assert.equal(e.life, 85);
 });
 
-test('the fifth death shares status time and the tenth returns a ghost that hits once per target', () => {
-  const g = battle('blood', 'ghost');
-  const survivor = mob(g);
-  for (let i = 1; i <= 10; i++) {
-    const victim = mob(g);
-    victim.path = [cell(4, 5), cell(5, 5), cell(6, 5), cell(7, 5), cell(8, 5)];
-    if (i === 5) g.garden.fx.apply(victim, 'poisoned', { damage: 6, duration: 1.1 });
-    g.strike(victim, 200, 1);
-  }
-  assert.equal(survivor.poisonTime, 1.1);
-  assert.equal(g.garden.ghosts.length, 1);
+test('a ring slows even unarmored enemies without extending or stacking with Frost', () => {
+  const g = battle('ring');
+  assert.ok(g.plant(cell(7, 4)));
+  assert.ok(g.plant(cell(8, 5)));
+  assert.equal(g.garden.rings.length, 0);
+  assert.ok(g.plant(cell(7, 6)));
+  assert.equal(g.garden.rings.length, 1);
+  const e = mob(g);
+  e.speed = 1;
+  g.garden.moved(e, 0);
+  g.garden.fx.apply(e, 'chilled', { slow: 0.5, duration: 0.4 });
+  g.move(e, 1);
+  assert.equal(e.slowTime, 0);
+  assert.ok(Math.abs(e.walked - (3 + 0.4 * 0.5 + 0.6 * 0.75)) < 1e-8);
+  assert.ok(Math.abs(g.garden.scores.ring.chill - 0.15) < 1e-8);
+});
+
+test('a ghost travels backwards every two kills, hitting two distinct survivors at most', () => {
+  const g = battle('ghost');
+  const first = mob(g);
+  g.strike(mob(g), 200, 1);
+  assert.equal(g.garden.ghosts.length, 0);
+  const victim = mob(g);
+  victim.path = [cell(4, 5), cell(5, 5), cell(6, 5), cell(7, 5), cell(8, 5)];
+  g.strike(victim, 200, 1);
   g.garden.tick(step);
-  const life = survivor.life;
-  assert.ok(life < 100);
+  assert.ok(g.garden.ghosts[0].at < 3);
+  assert.equal(first.life, 85);
+  const second = mob(g, 7, 5, 200);
+  const third = mob(g);
   g.garden.tick(step);
-  assert.equal(survivor.life, life);
-  assert.equal(g.garden.ghosts[0].at < 3, true);
+  assert.deepEqual([first.life, second.life, third.life], [85, 170, 100]);
+  assert.equal(g.garden.ghosts.length, 0);
+  assert.equal(g.garden.scores.ghost.damage, 45);
+});
+
+test('one trail per bend burns the leader and followers at the advertised wave rate', () => {
+  const g = battle('fire');
+  const leader = mob(g);
+  const follower = mob(g);
+  const garden = g.garden;
+  const bend = cell(7, 5);
+  garden.turn(leader, bend);
+  garden.turn(follower, bend);
+  assert.equal(garden.fx.get(follower, 'burning'), undefined);
+  garden.moved(leader, 0.1);
+  const rate = garden.fx.get(leader, 'burning').damage;
+  assert.ok(garden.notes[0].tip.startsWith(Number(rate.toFixed(1)) + ' damage/s'));
+  garden.tick(1);
+  assert.equal(leader.life, 100 - rate);
+  assert.equal(follower.life, leader.life);
+  leader.x++;
+  garden.tick(1);
+  assert.equal(garden.fx.trails.size, 0);
+  assert.equal(garden.scores.fire.count, 1);
+  assert.equal(garden.scores.fire.damage, rate * 3);
+});
+
+test('Blood Sacrifice speeds up cooldowns, refreshes without stacking and ends with the wave', () => {
+  const g = battle('blood');
+  const t = { cd: 5, x: 1, y: 1, range: 1 };
+  assert.equal(g.haste(t), 0);
+  g.strike(mob(g), 100, 0);
+  assert.equal(g.haste({ thorns: true }), 0);
+  g.fire(t, 1);
+  assert.equal(t.cd, 3.6);
+  g.elapsed = 2;
+  g.strike(mob(g), 100, 0);
+  g.elapsed = 4;
+  assert.equal(g.haste(t), 0.4);
+  assert.ok(g.garden.lit(g.garden.picks[0]));
+  g.elapsed = 5;
+  assert.equal(g.haste(t), 0);
+  g.strike(mob(g), 100, 0);
+  g.garden.finish();
+  assert.equal(g.haste(t), 0);
+});
+
+test('lightning targets the leader even alone, then chains once within two tiles and skips decoys', () => {
+  const g = battle('storm');
+  const leader = mob(g);
+  leader.left = 1;
+  const decoy = Object.assign(mob(g), { decoy: true, left: 0 });
+  g.elapsed = 1.5;
+  g.garden.tick(step);
+  const damage = 100 - leader.life;
+  assert.ok(damage > 0);
+  assert.match(g.garden.notes[0].tip, new RegExp('^' + damage + ' damage per hit'));
+  const far = mob(g, 12);
+  const near = mob(g, 8);
+  g.elapsed += 2;
+  g.garden.tick(step);
+  assert.equal(leader.life, 100 - damage);
+  g.elapsed += 1;
+  g.garden.tick(step);
+  assert.equal(leader.life, 100 - 2 * damage);
+  assert.deepEqual([decoy.life, far.life, near.life], [100, 100, 100 - damage]);
+  assert.equal(g.garden.scores.storm.count, 3);
+});
+
+test('Last Wishes marks alternating arrivals, passes once and credits only bonus health removed', () => {
+  const g = battle('wake');
+  while (g.spawned < 3) g.tick();
+  const [a, b, c] = g.enemies;
+  const fx = g.garden.fx;
+  assert.ok(fx.get(a, 'haunted'));
+  assert.ok(fx.get(c, 'haunted'));
+  assert.equal(fx.get(b, 'marked'), undefined);
+  const source = { damage: 0, kills: 0 };
+  a.life = 12;
+  g.strike(a, 10, 1, source);
+  assert.equal(source.damage, 10);
+  assert.equal(source.kills, 1);
+  assert.equal(g.garden.scores.wake.damage, 2);
+  assert.ok(fx.get(b, 'marked'));
+  assert.equal(fx.get(b, 'haunted'), undefined);
+  g.strike(b, 4, 1, source);
+  assert.equal(g.garden.scores.wake.damage, 4);
+  assert.match(g.garden.notes[0].title, /[+]4 damage/);
+  fx.tick(30);
+  assert.equal(fx.get(b, 'marked'), undefined);
 });
 
 test('mirror every form across the board without another occupancy or full strength kill', () => {
@@ -185,6 +294,7 @@ test('mirror every form across the board without another occupancy or full stren
     else g.fire(t, 0);
     if (type === 3) g.blast(e, g.shells[0]);
     assert.ok(e.life > 0 && e.life < e.hp, 'form ' + type);
+    if (type === 11) assert.equal(e.life, 80);
     assert.equal(g.garden.scores.mirror.count, 1);
   }
 });
@@ -197,11 +307,11 @@ test('reflected pollen is weaker and extends timed Garden effects without stacki
   const e = mob(g, 6, 6);
   const real = g.plants.get(id);
   g.strike(e, 10, 1);
-  assert.equal(e.life, 100 - 10 * (1 + real.pollen * 0.35));
+  assert.equal(e.life, 100 - 10 * (1 + real.pollen * 0.2));
   assert.equal(real.record.damage, 0);
   const fx = g.garden.fx;
   fx.apply(e, 'marked', { duration: 2, bonus: 0.25 });
-  fx.tick(1 + real.linger * 0.35);
+  fx.tick(1 + real.linger * 0.2);
   assert.equal(fx.get(e, 'marked').duration, 1);
   e.x = 8;
   assert.equal(g.flowerAt(e), real);
@@ -353,10 +463,10 @@ test('Moon Weaver links nearby survivors, doubles the echo and relaxes it again'
   assert.equal(far.life, 64);
 });
 
-test('Blood Sacrifice passes Frost across a border and keeps the Mushroom’s poison local', () => {
+test('Last Wishes passes Frost across a border and keeps the Mushroom’s poison local', () => {
   const g = new Run(setup().build());
   g.garden.choices = Garden.cards;
-  g.garden.choose('blood');
+  g.garden.choose('wake');
   const id = cell(7, 4);
   g.plant(id);
   g.upgrade(id, 6);
@@ -366,19 +476,20 @@ test('Blood Sacrifice passes Frost across a border and keeps the Mushroom’s po
   g.elapsed = v.visitors[0].starts;
   v.tick(g.garden);
   g.elapsed += 9;
+  g.spawned = 1;
   const target = mob(g);
   v.tick(g.garden);
   g.elapsed += 1;
+  g.spawned = 2;
   const far = mob(g, 15);
   v.tick(g.garden);
-  for (let i = 0; i < 4; i++) g.strike(mob(g), 120, 1);
   g.fire(g.plants.get(id), 0);
   assert.ok(target.slowTime && target.poisonTime);
   assert.equal(far.slowTime + far.poisonTime, 0);
   g.strike(target, 100, 1);
   assert.equal(far.slowTime, target.slowTime);
   assert.equal(far.poisonTime, 0);
-  assert.equal(g.garden.scores.blood.count, 1);
+  assert.equal(g.garden.scores.wake.count, 1);
 });
 
 test('mushrooms poison only on reached ground and dormant traces have no magic', () => {
