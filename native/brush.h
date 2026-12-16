@@ -130,6 +130,7 @@ public:
     Q_INVOKABLE void save() { p->save(); }
     Q_INVOKABLE void restore() { p->restore(); }
     Q_INVOKABLE void translate(double x, double y) { p->translate(x, y); }
+    Q_INVOKABLE void scale(double factor) { p->scale(factor, factor); }
     Q_INVOKABLE void rotate(double radians) { p->rotate(qRadiansToDegrees(radians)); }
     Q_INVOKABLE void opacity(double value) { p->setOpacity(value); }
     Q_INVOKABLE void rect(double x, double y, double w, double h, QString fill) {

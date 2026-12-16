@@ -993,7 +993,7 @@
     if (run.waveIndex > 1) panel.scrollTop = current.offsetTop - 45;
   };
   function statistics() {
-    const s = new Statistics.Report(run, controls.tower?.serial);
+    const s = new Statistics.Report(run, controls.locked ? controls.tower?.serial : undefined);
     const { metrics, labels, number, format } = Statistics;
     const previous = !panel.open
       ? null
@@ -1011,111 +1011,138 @@
       return;
     }
     const pressed = (on) => 'aria-pressed="' + on + '"';
-    function draw(focus) {
-      const t = s.selected,
-        total = s.total;
-      const headers = metrics
-        .map((key, i) => {
-          const active = s.metric === key;
-          const arrow = !s.map && active ? (s.desc ? ' ↓' : ' ↑') : '';
-          return `<button data-sort="${key}" ${pressed(active)}>${labels[i]}${arrow}</button>`;
-        })
-        .join('');
+    function draw(focus, reveal = false) {
+      const offset = body.querySelector('.stat-scroll')?.scrollTop || 0;
+      const t = s.selected, total = s.total;
+      const headers = metrics.map((key, i) => {
+        const active = s.metric === key;
+        const arrow = !s.map && active ? (s.desc ? ' ↓' : ' ↑') : '';
+        return `<button data-sort="${key}" ${pressed(active)}>${labels[i]}${arrow}</button>`;
+      }).join('');
+      const canvas = '<canvas width="850" height="476" aria-label="Tower positions and selected range"></canvas>';
       let content;
       if (s.map) {
         content = `<div class="row"><strong>Wave ${s.book.wave} layout</strong>${headers}</div>
-          <div class="performance"><canvas width="850" height="476"></canvas></div>
+          <div class="performance">${canvas}</div>
           <p><span>Zero</span> · <span>Low</span> · <span>Mid</span> · <span>High</span>
             &nbsp; Gold dots show tiles reached. Shading shows range.</p>`;
       } else {
-        content = `<div class="stat-line row"><strong>Tower</strong><span>Gold</span>${headers}</div>`;
-        for (const [i, row] of s.visible.entries()) {
+        const highlights = s.highlights.map(({ label, value, row, idle }, i) => `
+          <button id="highlight-${i}" class="${idle ? 'idle' : ''}">
+            ${token(towers[row.type].sprite)}<span><small>${label}</small>
+            <b>${idle ? 'Check ' : ''}${towers[row.type].name}</b><strong>${value}</strong><em>${s.highlightLocation(row)}</em></span>
+          </button>`).join('');
+        content = `<div class="row highlights">${highlights}</div>
+          <div class="stat-line row"><strong>${s.grouped ? 'Tower type' : 'Tower'}</strong><span>Gold</span>${headers}</div>
+          <div class="stat-scroll" role="group" aria-label="Tower rankings">`;
+        for (const [i, row] of s.rows.entries()) {
           const child = !row.members && row.type === s.expanded?.type;
           const state = row.members ? 'aria-expanded="' + (s.open === row.type) + '"' : pressed(t === row);
-          const cells = metrics
-            .map((key) => {
-              const bar = key === s.metric ? `<i style="width:${(100 * row[key]) / s.max}%"></i>` : '';
-              return `<span>${format(row, key)}${bar}</span>`;
-            })
-            .join('');
-          content += `<button class="stat-line ${child ? 'child' : ''}" data-row="${i}" ${state}>
-            <span>${token(towers[row.type].sprite)}<span><b>${s.heading(row)}</b><em>${s.context(row)}</em></span></span>
+          const budGroup = !row.type && row.members;
+          const cells = metrics.map((key) => {
+            const bar = key === s.metric && !budGroup
+              ? `<i style="width:${100 * s.barWidth(row)}%"></i>` : '';
+            return `<span>${format(row, key)}${bar}</span>`;
+          }).join('');
+          let marker = '';
+          if (!row.members) {
+            const { left, top } = Statistics.position(row);
+            marker = `<span class="position" aria-label="Column ${x(row.id) + 1}, row ${y(row.id) + 1}">
+              <i style="left:${left * 100}%;top:${top * 100}%"></i></span>`;
+          }
+          const idle = s.idle(row);
+          const subtitle = budGroup ? '' : `<em class="${idle ? 'idle' : ''}">${s.subtitle(row)}</em>`;
+          content += `<button class="stat-line ${child ? 'child' : ''} ${budGroup ? 'buds' : ''}" data-row="${i}" ${state}>
+            <span>${token(towers[row.type].sprite)}<span><b>${s.heading(row, true)}</b>${subtitle}</span>${marker}</span>
             <span>${number(row.spent)}</span>${cells}</button>`;
         }
         if (!s.rows.length) content += '<p>No towers in this period.</p>';
-        if (s.pages > 1)
-          content += `<div class="row">${s.expanded ? '<button id="collapse">Collapse ' + towers[s.open].name + '</button>' : ''}
-            <button id="prev-page" ${s.page ? '' : 'disabled'}>Previous</button>
-            ${s.page + 1} / ${s.pages}
-            <button id="next-page" ${s.page + 1 < s.pages ? '' : 'disabled'}>Next</button></div>`;
+        content += '</div>';
       }
-      let detail = '<p>Select a tower to see its range and damage history.</p>';
+      const inset = s.map ? '' : canvas;
+      let detail = inset + '<p>Select a tower to see its range and damage history. Gold dots mark tiles enemies reached.</p>';
       if (t) {
         const peak = Math.max(1, ...total.history);
-        const bars = total.history
-          .map(
-            (v, i) =>
-              `<i style="height:${(100 * v) / peak}%;grid-column:${total.first + i}" class="${total.first + i === s.inspect ? 'current' : ''}"></i>`
-          )
-          .join('');
-        detail = `<strong>${s.description()}</strong><p>${s.context(t)}</p>
-          ${metrics.map((key, i) => `<div class="row">${labels[i]}<b class="end">${format(t, key)}</b></div>`).join('')}
-          <p>Damage by wave</p><div class="history-bars" style="grid-template-columns:repeat(${s.book.wave},1fr)">
+        const bars = total.history.map((v, i) =>
+          `<i style="height:${(100 * v) / peak}%;grid-column:${total.first + i}" class="${total.first + i === s.inspect ? 'current' : ''}"></i>`
+        ).join('');
+        const stats = metrics.map((key, i) => `<div class="row">${labels[i]}<b class="end">${format(t, key)}</b></div>`).join('');
+        detail = `<strong>${s.heading(t)}</strong><div class="location">${s.description()}</div>
+          ${s.map ? stats : inset + '<p><strong>' + s.contribution + '</strong></p>'}
+          <p>${s.context(t)}</p><p>${s.advice}</p>
+          <small>Damage by wave</small><div class="history-bars" style="grid-template-columns:repeat(${s.book.wave},1fr)">
             ${bars}</div>
-          <div class="row"><button id="earlier" ${s.inspect === total.first ? 'disabled' : ''}>←</button>
-            ${s.historyLabel}<button id="later" ${s.inspect === total.last ? 'disabled' : ''}>→</button></div>
-          <button id="locate" class="primary">${s.map ? 'Compare type' : 'Locate on map'}</button>`;
+          <div class="row"><button id="earlier" aria-label="Earlier wave" ${s.inspect === total.first ? 'disabled' : ''}>←</button>
+            ${s.historyLabel}<button id="later" aria-label="Later wave" ${s.inspect === total.last ? 'disabled' : ''}>→</button></div>
+          <div class="row locate"><button id="locate">${s.map ? 'Back to list' : 'Locate on map'}</button>
+          ${!previous && s.canPin(run) ? '<button id="pin-tower" class="primary">Pin on board</button>' : ''}</div>`;
       }
       body.innerHTML = `<div class="row">
-        <button id="by-type" ${pressed(!s.map)}>By type</button>
+        <button id="by-tower" ${pressed(!s.map && !s.grouped)}>By tower</button>
+        <button id="by-type" ${pressed(!s.map && s.grouped)}>By type</button>
         <button id="on-map" ${pressed(s.map)}>On the map</button>
         <button id="last-wave" ${pressed(!s.all)}>${s.period}</button>
         <button id="all-waves" ${pressed(s.all)}>All waves · ${s.book.wave}</button>
         </div><div class="report-layout"><div>${content}</div><aside>${detail}</aside></div><p>${s.note}</p>`;
-      const bind = (b, action) => {
+      const bind = (b, action, reveal = false) => {
         if (!b) return;
         b.onclick = () => {
           action();
-          draw(b.id);
+          draw(b.id, reveal);
         };
       };
-      bind($('by-type'), () => s.switchTo(s.all, false));
+      bind($('by-tower'), () => s.switchTo(s.all, false, false), true);
+      bind($('by-type'), () => s.switchTo(s.all, false, true), true);
       bind($('on-map'), () => s.switchTo(s.all, true));
-      bind($('last-wave'), () => s.switchTo(false, s.map));
-      bind($('all-waves'), () => s.switchTo(true, s.map));
-      bind($('locate'), () => s.switchTo(s.all, !s.map));
-      bind($('collapse'), () => s.choose(s.expanded));
-      bind($('prev-page'), () => s.page--);
-      bind($('next-page'), () => s.page++);
+      bind($('last-wave'), () => s.switchTo(false, s.map), true);
+      bind($('all-waves'), () => s.switchTo(true, s.map), true);
+      bind($('locate'), () => s.switchTo(s.all, !s.map), true);
+      if ($('pin-tower')) $('pin-tower').onclick = () => {
+        controls.select(t.id);
+        panel.close();
+        inspect();
+      };
       bind($('earlier'), () => s.inspect--);
       bind($('later'), () => s.inspect++);
+      s.highlights.forEach(({ row }, i) => bind($('highlight-' + i), () => s.choose(row), true));
       for (const b of body.querySelectorAll('[data-sort]')) {
         b.id = 'sort-' + b.dataset.sort;
         bind(b, () => s.order(b.dataset.sort));
       }
       for (const b of body.querySelectorAll('[data-row]')) {
-        const row = s.visible[Number(b.dataset.row)];
+        const row = s.rows[Number(b.dataset.row)];
         b.id = row.members ? 'group-' + row.type : 'tower-' + row.serial;
         bind(b, () => s.choose(row));
       }
+      const map = body.querySelector('canvas');
       if (s.map) {
-        const canvas = body.querySelector('canvas');
-        Forest.performance(canvas, run.map, s, (a, b, row) => {
+        Forest.performance(map, run.map, s, (a, b, row) => {
           const pin = document.createElement('button');
           pin.id = 'tower-' + row.serial;
-          pin.title =
-            s.heading(row) + ' · ' + format(row, s.metric) + ' ' + labels[metrics.indexOf(s.metric)];
+          pin.title = s.heading(row) + ' · ' + Statistics.region(row) + ' · ' + format(row, s.metric) + ' ' + labels[metrics.indexOf(s.metric)];
           pin.setAttribute('aria-label', pin.title);
-          pin.style.left = (100 * a) / canvas.width + '%';
-          pin.style.top = (100 * b) / canvas.height + '%';
-          canvas.parentNode.appendChild(pin);
+          pin.style.left = (100 * a) / map.width + '%';
+          pin.style.top = (100 * b) / map.height + '%';
+          map.parentNode.appendChild(pin);
           bind(pin, () => s.choose(row));
         });
+      } else {
+        Forest.performance(map, run.map, s);
+        const list = body.querySelector('.stat-scroll');
+        if (!reveal && !focus.startsWith('sort-')) list.scrollTop = offset;
+        const group = $(focus);
+        const row = reveal ? $('tower-' + s.serial) : group?.getAttribute('aria-expanded') === 'true' && group.nextElementSibling;
+        if (row) {
+          const top = reveal ? row.offsetTop : group.offsetTop;
+          if (top < list.scrollTop) list.scrollTop = top;
+          else if (row.offsetTop + row.offsetHeight > list.scrollTop + list.clientHeight)
+            list.scrollTop = row.offsetTop + row.offsetHeight - list.clientHeight;
+        }
       }
       const next = $(focus);
-      (next && !next.disabled ? next : $('by-type')).focus({ preventScroll: true });
+      (next && !next.disabled ? next : $('by-tower')).focus({ preventScroll: true });
     }
-    draw('by-type');
+    draw('by-tower', true);
   }
   $('statistics').onclick = statistics;
   function results() {
@@ -1186,7 +1213,7 @@
     );
     const group = (b) =>
       b.closest(
-        '.presets, .row, .maps, .modes, .actions, .channels, #landscapes, .tower-options, .performance, label'
+        '.presets, .row, .maps, .modes, .actions, .channels, #landscapes, .tower-options, .stat-scroll, .performance, label'
       ) || (b.matches('summary, [data-pick]') ? panel : b);
     const sections = [...new Set(items.map(group))];
     const current = group(e.target);
