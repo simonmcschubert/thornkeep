@@ -34,7 +34,7 @@ The candidate runs an offline self-test before replacing the launcher copy. If y
 Choose **Campaign** and pick one of three modes. All three share the same 30 maps and bosses.
 
 - **Basic** uses the original campaign rules.
-- **Mutation** lets you choose a card before waves 1, 4 and 7. Before waves 12 and 17, keep all three or swap one.
+- **Mutation** lets you choose one card before each of waves 1, 4 and 7. Each pick lasts for the rest of the run.
 - **Living Map** grows enchanted terrain around a forest spirit. Every fifth wave, two spirits compete for ground.
 
 Press **V** to inspect your mutations or read about the spirits. Replaying a map with the same choices and defenses repeats the draws and visits. See [Garden modes](#garden-modes) for the effects.
@@ -81,7 +81,7 @@ In both modes, **Back home** returns to the main menu and **Quit game** closes T
 
 Open **Custom Game → Garden**. Each preset supports **Mutations** or **Living Ecosystem** on its own. **Wild Garden** combines both. **Classic** turns both off.
 
-**Mutations** offers three cards before you build and again on waves 4 and 7. A five-wave game uses waves 1, 2 and 3. **Random** makes these opening picks for you. Every five waves after the third pick, keep all three or choose a new card and the one it replaces. The same seed and choices repeat the draw.
+**Mutations** lets you pick one of three cards before waves 1, 4 and 7. A five-wave game uses waves 1, 2 and 3. Each pick lasts for the rest of the run. **Random** makes all three picks for you. The same seed and choices repeat the draw.
 
 - **The Moon Blinks** sends enemies back up to two tiles when the first enemy gets halfway to the base. **Briar Teeth** makes enemies bleed for four seconds after the first hit. They take damage for each tile they move, even in retreat.
 - **The Afterlife** sends a ghost back along the path every tenth kill. **The Other Side** copies each tower to the opposite side of the map at 35% power. Copies only appear when they act.
@@ -205,7 +205,7 @@ When you upgrade a Bud, you choose a tower type and gain its level 1 ability. At
 | Z | Undo a planning change |
 | W | Inspect waves |
 | T | Open or close tower statistics |
-| V | Inspect your Garden. In a draft, use 1, 2 or 3 to pick or K to keep all three. |
+| V | Inspect your Garden. In a draft, use 1, 2 or 3 to pick a mutation. |
 | M, F | Toggle sound or fullscreen |
 | ? | Open help |
 | Esc | Back out of a picker or dialog, release a tower or toggle the menu |

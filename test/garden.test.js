@@ -53,7 +53,6 @@ test('the first draft blocks the wave and the garden cannot clear seed 7 on its 
   const g = new Run(d.build());
   assert.equal(g.start(), false);
   assert.equal(g.garden.choose('unknown'), false);
-  assert.equal(g.garden.choose('keep'), false);
   g.garden.choose(g.garden.choices[0].id);
   assert.ok(g.start());
   finish(g);
@@ -62,7 +61,7 @@ test('the first draft blocks the wave and the garden cannot clear seed 7 on its 
   assert.equal(g.garden.recap.length, 2);
 });
 
-test('short games fill on 1, 2, 3 and a restricted Marathon never forces a replacement', () => {
+test('five-wave games and restricted Marathons keep the same three mutations through the last wave', () => {
   const d = setup('Mutations');
   d.set('towers', [1]);
   d.set('resistances', 'Off');
@@ -70,36 +69,26 @@ test('short games fill on 1, 2, 3 and a restricted Marathon never forces a repla
     d.set('waves', waves);
     const g = new Run(d.build());
     const garden = g.garden;
+    const picks = [];
     for (let wave = 1; wave <= waves; wave++) {
       g.waveIndex = wave - 1;
       if (wave > 1) garden.draft();
-      const scheduled =
-        waves === 5 ? wave <= 3 : [1, 4, 7].includes(wave) || (wave > 7 && (wave - 7) % 5 === 0);
+      const scheduled = waves === 5 ? wave <= 3 : [1, 4, 7].includes(wave);
       assert.equal(garden.choices.length, scheduled ? 3 : 0);
+      assert.deepEqual(garden.picks, picks);
       if (!scheduled) continue;
       assert.equal(new Set([...garden.choices, ...garden.picks]).size, 3 + garden.picks.length);
       assert.ok(garden.choices.every((card) => card.id !== 'ring'));
-      const before = garden.picks.slice();
       const next = garden.choices[0];
-      if (garden.swapping && wave % 2 === 0) {
-        assert.ok(garden.choose('keep'));
-        assert.deepEqual(garden.picks, before);
-      } else {
-        assert.ok(garden.choose(next.id));
-        if (before.length === 3) {
-          assert.equal(g.start(), false);
-          assert.deepEqual(garden.picks, before);
-          assert.ok(garden.choose(before[1].id));
-          assert.deepEqual(garden.picks, [before[0], next, before[2]]);
-        }
-      }
+      assert.ok(garden.choose(next.id));
+      picks.push(next);
       assert.equal(garden.choices.length, 0);
     }
     assert.equal(garden.picks.length, 3);
   }
 });
 
-test('random opening picks come from the same three and never alter the visit draw', () => {
+test('random picks come from the same offers and never alter the visit draw', () => {
   const d = setup();
   const g = new Run(d.build());
   d.set('selection', 'Random');
@@ -113,6 +102,13 @@ test('random opening picks come from the same three and never alter the visit dr
   }
   assert.deepEqual(auto.garden.recap, g.garden.recap);
   assert.equal(auto.hp, g.hp);
+  for (let wave = 3; wave <= auto.map.waves.length; wave++) {
+    auto.waveIndex = wave - 1;
+    auto.garden.draft();
+    assert.equal(auto.garden.choices.length, 0);
+    assert.equal(!!auto.garden.lastPick, wave === 4 || wave === 7);
+  }
+  assert.equal(auto.garden.picks.length, 3);
 });
 
 test('retreat counts for bleeding and stops before the entrance without triggering another bend', () => {

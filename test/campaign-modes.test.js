@@ -74,7 +74,7 @@ test('each mode unlocks on any difficulty, keeps separate best scores and resume
   }
 });
 
-test('Mutation offers picks on 1, 4 and 7, swaps on 12 and 17, and repeats the draw on retry', () => {
+test('Mutation offers picks only on 1, 4 and 7 and repeats the draw on retry', () => {
   function draft(id) {
     const run = new Run(id, undefined, normal, 'mutation');
     const garden = run.garden;
@@ -82,23 +82,13 @@ test('Mutation offers picks on 1, 4 and 7, swaps on 12 and 17, and repeats the d
     for (let wave = 1; wave <= 20; wave++) {
       run.waveIndex = wave - 1;
       if (wave > 1) garden.draft();
-      if (![1, 4, 7, 12, 17].includes(wave)) {
+      if (![1, 4, 7].includes(wave)) {
         assert.equal(garden.choices.length, 0);
         continue;
       }
       assert.equal(garden.choices.length, 3);
       draws.push(garden.choices.map((card) => card.id));
-      assert.equal(garden.swapping, wave > 7);
-      if (wave === 17) assert.ok(garden.choose('keep'));
-      else {
-        const card = garden.choices[0];
-        assert.ok(garden.choose(card.id));
-        if (wave === 12) {
-          assert.equal(run.start(), false);
-          assert.ok(garden.choose(garden.picks[1].id));
-          assert.equal(garden.picks[1], card);
-        }
-      }
+      assert.ok(garden.choose(garden.choices[0].id));
     }
     assert.equal(garden.picks.length, 3);
     return draws;

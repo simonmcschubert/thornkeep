@@ -14,7 +14,7 @@ const Garden = ((data, Effects, Spirits) => {
     return list.length === 2 ? 'Wild Garden' : list[0] || 'Classic';
   }
   const descriptions = {
-    mutations: 'Choose three mutations in the first few waves. Later you can keep all three or swap one.',
+    mutations: 'Choose three mutations in the first few waves. Each lasts for the rest of the run.',
     ecosystem: 'Magic spreads from a spirit’s home. Every fifth wave two spirits compete for ground.',
   };
   const cards = [
@@ -120,21 +120,11 @@ const Garden = ((data, Effects, Spirits) => {
       this.spirits = this.s.ecosystem === 'On' ? new Spirits.Visits() : null;
       this.draft();
     }
-    get swapping() {
-      return this.picks.length === 3 && !!this.choices.length;
-    }
-    get offers() {
-      return this.pending ? this.picks : this.choices;
-    }
     get heading() {
-      return this.pending ? 'Replace a mutation' : this.swapping ? 'Keep or swap' : 'Choose a mutation';
+      return this.choices.length ? 'Choose a mutation' : 'Your garden';
     }
     get hint() {
-      return this.pending
-        ? 'Which mutation should ' + this.pending.title + ' replace?'
-        : this.swapping
-          ? 'Choose a new mutation or keep all three.'
-          : 'Pick ' + (this.picks.length + 1) + ' of 3   ·   Press 1, 2 or 3';
+      return 'Pick ' + (this.picks.length + 1) + ' of 3   ·   Press 1, 2 or 3';
     }
     context(card) {
       const plants = [...this.run.plants.values()];
@@ -158,9 +148,8 @@ const Garden = ((data, Effects, Spirits) => {
       this.lastPick = null;
       if (this.s.mutations !== 'On') return;
       const wave = this.run.waveIndex + 1;
-      const interval = this.run.map.waves.length === 5 ? 1 : 3;
-      const full = 1 + 2 * interval;
-      if (wave <= full ? (wave - 1) % interval : (wave - full) % 5) return;
+      const pickWaves = this.run.map.waves.length === 5 ? [1, 2, 3] : [1, 4, 7];
+      if (wave !== pickWaves[this.picks.length]) return;
       const draw = random(this.s.seed ^ Math.imul(wave, 0x85ebca6b));
       const pool = cards.filter(
         (c) =>
@@ -177,24 +166,14 @@ const Garden = ((data, Effects, Spirits) => {
       const second = pool.splice(draw(pool.length), 1)[0];
       this.choices = [second, pool[draw(pool.length)]];
       this.choices.splice(draw(3), 0, first);
-      if (this.s.selection === 'Random' && !this.swapping) this.choose(this.choices[draw(3)].id);
+      if (this.s.selection === 'Random') this.choose(this.choices[draw(3)].id);
     }
     choose(id) {
-      if (!this.choices.length) return false;
-      if (this.swapping && id === 'keep') this.lastPick = null;
-      else {
-        const card = this.offers.find((c) => c.id === id);
-        if (!card) return false;
-        if (this.swapping && !this.pending) {
-          this.pending = card;
-          return true;
-        }
-        this.lastPick = this.pending || card;
-        if (this.pending) this.picks[this.picks.indexOf(card)] = this.pending;
-        else this.picks.push(card);
-      }
+      const card = this.choices.find((c) => c.id === id);
+      if (!card) return false;
+      this.lastPick = card;
+      this.picks.push(card);
       this.choices = [];
-      this.pending = null;
       this.layout();
       return true;
     }

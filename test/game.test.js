@@ -696,8 +696,7 @@ function clearMap(m, plan, difficulty, modeId = 'basic') {
   const g = new Run(m, undefined, difficulty, modeId);
   let next = 0;
   for (let i = 0; i < 20; i++) {
-    if (g.garden?.choices.length)
-      assert.ok(g.garden.choose(g.garden.swapping ? 'keep' : g.garden.choices[0].id));
+    if (g.garden?.choices.length) assert.ok(g.garden.choose(g.garden.choices[0].id));
     while (next < plan.length) {
       const [c, r, type = 1, level = 4] = plan[next],
         id = cell(c, r);
