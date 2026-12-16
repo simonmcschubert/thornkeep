@@ -7,6 +7,13 @@ const Thornkeep = ((data, Garden, Planning, Reports, Effects, modes) => {
   const position = (id) => ({ x: x(id), y: y(id) });
   const leader = (a, b) => (a.left <= b.left ? a : b);
 
+  function inRange(t, e, margin = 0) {
+    const r = t.range + margin;
+    // Most pairs are far apart. Check the box before measuring the exact range.
+    return Math.abs(t.x - e.x) <= r && Math.abs(t.y - e.y) <= r &&
+      e.life > 0 && (!t.digest || e.key === 'a' || e.key === 'r') && distance(t, e) <= r;
+  }
+
   // Only the center of the burst has to be in reach. Frost favors fresh targets.
   function groupTarget(t, near, enemies) {
     let best = near[0],
@@ -115,6 +122,8 @@ const Thornkeep = ((data, Garden, Planning, Reports, Effects, modes) => {
       this.selling = rules.selling;
       this.emit = emit;
       this.phase = 'plan';
+      this.fraction = 0;
+      this.resultsShown = false;
       this.waveIndex = 0;
       this.autoStart = false;
       this.waited = 0;
@@ -298,8 +307,11 @@ const Thornkeep = ((data, Garden, Planning, Reports, Effects, modes) => {
       this.waited = 0;
       this.history.length = 0;
       this.elapsed = 0;
+      this.fraction = 0;
+      this.approaching = true;
       this.paidLater = 0;
       this.spawned = 0;
+      this.bossKills = 0;
       this.statistics.start(this.plants);
       for (const t of this.plants.values()) {
         t.lock = null;
@@ -314,6 +326,36 @@ const Thornkeep = ((data, Garden, Planning, Reports, Effects, modes) => {
     }
     pause() {
       if (this.active) this.phase = this.phase === 'pause' ? 'fight' : 'pause';
+    }
+    // Speed up the clock, never individual enemies. Leave room to react
+    // before contact, including on an undefended path or a live reroute.
+    nearDefense() {
+      for (const e of this.enemies) {
+        if (e.left <= 6) return true;
+        for (const t of this.plants.values()) if (inRange(t, e, 1.5)) return true;
+        if (this.garden)
+          for (const t of this.garden.mirrors.values()) if (inRange(t, e, 1.5)) return true;
+      }
+      return false;
+    }
+    // Both clients consume real seconds one tick at a time so even a slow
+    // frame returns to the selected rate precisely at the end of the approach.
+    advanceFrame(seconds, speed) {
+      if (this.phase !== 'fight') return this.phase === 'pause' ? 0 : seconds;
+      const before = this.elapsed + this.fraction * step;
+      while (seconds > 0 && this.phase === 'fight') {
+        if (this.approaching && this.nearDefense()) this.approaching = false;
+        const rate = this.approaching ? 4 : speed;
+        const cost = ((1 - this.fraction) * step) / rate;
+        if (seconds < cost) {
+          this.fraction += (seconds * rate) / step;
+          break;
+        }
+        seconds -= cost;
+        this.fraction = 0;
+        this.tick();
+      }
+      return this.elapsed + this.fraction * step - before;
     }
     spawn(spec, parent) {
       const path = parent ? parent.path : this.paths[spec.door];
@@ -388,6 +430,7 @@ const Thornkeep = ((data, Garden, Planning, Reports, Effects, modes) => {
     }
     strike(e, amount, type, record, bloom = null, poison = null) {
       if (e.life <= 0) return;
+      this.approaching = false;
       const before = e.life;
       if (e.decoy) {
         e.life -= amount;
@@ -446,6 +489,8 @@ const Thornkeep = ((data, Garden, Planning, Reports, Effects, modes) => {
       if (e.key === 'W') this.silk.clear();
       this.gold += e.bounty;
       this.emit('kill', e, null, e.bounty);
+      // A chain is one boss. Celebrate only if every segment was destroyed.
+      if (e.boss && ++this.bossKills === e.size) this.emit('defeat', e);
       this.garden?.death(e);
       // A chain carries its original Bloom unless a stronger one covers the kill.
       for (const t of this.plants.values())
@@ -499,7 +544,7 @@ const Thornkeep = ((data, Garden, Planning, Reports, Effects, modes) => {
       const hit = new Set();
       let from = t;
       while (target) {
-        if (!t.mirror) this.emit('thunder', from, target);
+        if (!t.mirror) this.emit('thunder', from, target, hit.size);
         this.directHit(t, target);
         hit.add(target);
         if (hit.size > t.jumps) break;
@@ -532,10 +577,7 @@ const Thornkeep = ((data, Garden, Planning, Reports, Effects, modes) => {
       const near = t.cd <= 0 ? [] : null;
       if (!near && !t.record) return;
       for (const e of this.enemies) {
-        // Most pairs are far apart. Check the box before measuring the exact range.
-        if (Math.abs(t.x - e.x) > t.range || Math.abs(t.y - e.y) > t.range) continue;
-        if (e.life <= 0 || (t.digest && e.key !== 'a' && e.key !== 'r')) continue;
-        if (distance(t, e) > t.range) continue;
+        if (!inRange(t, e)) continue;
         trackTarget(t, e);
         if (near) near.push(e);
       }

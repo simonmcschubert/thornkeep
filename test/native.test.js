@@ -196,6 +196,20 @@ test('speed shortcuts step between 1× and 4× only on the board', () => {
   label('Resume');
 });
 
+test('the dock keeps the chosen speed and a manual change ends the approach', () => {
+  const { press, key, label, paint, visible } = game();
+  press('Campaign');
+  press('Start map');
+  press('Start wave');
+  paint(1);
+  label('Approach 4×');
+  label('1×');
+  key('2');
+  paint(0.1);
+  assert.equal(visible('Approach'), false);
+  label('2×');
+});
+
 test('auto-start leaves five real seconds to plan and waits for the board to be active', () => {
   const { press, key, tile, label, paint } = game();
   press('Campaign');
@@ -746,10 +760,19 @@ test('a custom win offers a new map with the same rules and never writes a campa
     }
     key('escape');
   }
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 4; i++) {
     key(' ');
     paint(60);
   }
+  key('4');
+  key(' ');
+  for (let i = 0; i < 300 && !visible('Results'); i++) paint(0.05);
+  label('Results');
+  assert.equal(visible('A perfect defense'), false);
+  key('t');
+  paint(2);
+  label('Tower statistics');
+  key('escape');
   label('A perfect defense');
   label('200 lives left');
   assert.equal(prefs.size, 0);

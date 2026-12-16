@@ -392,6 +392,45 @@ const Campaign = ((enemy, clearings) => {
       [1, 'b', 0, 0, 0],
       [7, 'r', 0.55, 7.7, 1],
     ],
+    // Keep an escort on one route. Stagger the faster pack so it catches
+    // the front line around the middle of an unmodified path.
+    rush: (i) => [
+      [1 + Math.floor(i / 7), 'b', 1.1, 0, 0],
+      [6 + Math.floor(i / 2), 'r', 0.45, 9, 0],
+    ],
+    hive: (i) => [
+      [1 + Math.floor(i / 5), 'b', 1.25, 0, 0],
+      [swarmSize, 'f', 0, 8, 0],
+    ],
+    herd: (i) => [
+      [2 + Math.floor(i / 4), 's', 1.1, 0, 0],
+      [6 + Math.floor(i / 2), 'a', 0.42, 2, 0],
+    ],
+    silk: (i) => [
+      [2 + Math.floor(i / 6), 'w', 1.7, 0, 0],
+      [6 + Math.floor(i * 0.8), 'a', 0.38, 0.7, 0],
+    ],
+    feint: (i) => [
+      [3 + Math.floor(i / 3), 'v', 0.8, 0, 0],
+      [5 + Math.floor(i / 2), 'r', 0.45, 4, 0],
+    ],
+    bends: (i) => [
+      [3 + Math.floor(i / 3), 't', 0.85, 0, 0],
+      [3 + Math.floor(i / 3), 'v', 0.85, 1, 0],
+    ],
+    shell: (i) => [
+      [1 + Math.floor(i / 7), 'b', 1.6, 0, 0],
+      [3 + Math.floor(i / 2), 'c', 0.65, 4, 0],
+    ],
+    grove: (i) => [
+      [2 + Math.floor(i / 3), 'n', 1.25, 0, 0],
+      [3 + Math.floor(i / 3), 'c', 1.1, 0.6, 0],
+    ],
+    // Two entrances reward defenses that cover the paths before they merge.
+    pincer: (i) => [
+      [1 + Math.floor(i / 6), 'b', 1.65, 0, 0],
+      [5 + Math.floor(i / 2), 'r', 0.45, 8, 1],
+    ],
     a: (i) => [[9 + Math.floor(i * 0.55), 'a', 0.91]],
     r: (i) => [[8 + Math.floor(i * 0.52), 'r', 1.18]],
     s: (i) => [[3 + Math.floor(i / 4), 's', 2.4]],

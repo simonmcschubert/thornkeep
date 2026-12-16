@@ -347,7 +347,7 @@ test('casting follows the flower while lightning jumps stay on target', () => {
     forest.clear();
     lines.length = 0;
     forest.effect(kind, origin, { x: 6, y: 7 }, 1);
-    forest.frame(run, 0, 0.02);
+    forest.frame(run, 0, kind === 'thunder' ? 0.06 : 0.02);
     return Array.from(lines[0][0]);
   };
   const spot = { x: 3, y: 5 };
@@ -359,6 +359,34 @@ test('casting follows the flower while lightning jumps stay on target', () => {
   const [mx, my] = cast('shot', { ...spot, type: 8, level: 2 });
   assert.equal(mx, x);
   assert.ok(my < y);
+});
+
+test('chains unfold in real time, pause with combat and let boss sparks outlive the wave', () => {
+  const lines = [], flowers = [];
+  const brush = new Proxy({
+    line: (points, color) => { if (color === '#ffffff') lines.push(points); },
+    sprite: (id) => { if (id === 120) flowers.push(id); },
+  }, { get: (obj, prop) => obj[prop] || (() => {}) });
+  const forest = createForest(brush, brush, brush);
+  const g = new Thornkeep.Run();
+  const a = { x: 4, y: 3 }, b = { x: 5, y: 3 };
+  forest.effect('thunder', a, b, 0);
+  forest.effect('thunder', b, a, 1);
+  forest.effect('bloom', a, null, 1.5);
+  forest.effect('bloom', b, null, 1.5);
+  const draw = (motion, dt) => {
+    lines.length = flowers.length = 0;
+    forest.frame(g, 0, motion, 1, dt);
+    return [lines.length, flowers.length];
+  };
+  assert.deepEqual(draw(0.08, 0.02), [1, 1]);
+  assert.deepEqual(draw(0, 1), [1, 1]);
+  assert.deepEqual(draw(0.16, 0.04), [2, 2]);
+  forest.effect('defeat', b);
+  assert.deepEqual(draw(2, 0.5), [0, 0]);
+  assert.ok(forest.celebrating);
+  draw(0.5, 0.5);
+  assert.ok(!forest.celebrating);
 });
 
 test('plant, resource and creature portraits have distinct slots on the shipped sheets', () => {

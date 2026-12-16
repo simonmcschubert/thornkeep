@@ -12,7 +12,6 @@
     upgradeChange,
     branches,
     branchInfo,
-    step,
     x,
     y,
     difficulties,
@@ -75,7 +74,6 @@
     hoverError,
     pointer,
     noticeTimer,
-    accumulator = 0,
     sound = true,
     audio;
   let last = performance.now(),
@@ -159,6 +157,7 @@
     $('wave-track').style.setProperty('--sent', (100 * run.spawned) / run.wave.wave.length + '%');
   }
   function hud() {
+    showSpeed();
     const planning = run.phase === 'plan',
       paused = run.phase === 'pause';
     $('planning').hidden = !planning;
@@ -514,7 +513,6 @@
     run = new Run(id, event, difficulty, modeId);
     controls = new TowerControls(run, grow, () => chime(247), notify);
     showMenu(false);
-    accumulator = 0;
     last = performance.now();
     Forest.clear();
     inspect();
@@ -555,7 +553,6 @@
       return;
     }
     if (run.start()) {
-      accumulator = 0;
       notify('');
       chime(330, 0.55);
       chime(494, 0.7, 0.021);
@@ -571,8 +568,14 @@
   };
   function setSpeed(n) {
     speed = n;
-    $('rate').textContent = n + '×';
-    $('speed').setAttribute('aria-label', 'Cycle game speed, currently ' + n + '×');
+    if (run?.active) run.approaching = false;
+    showSpeed();
+  }
+  function showSpeed() {
+    const fast = run?.phase === 'fight' && run.approaching && speed < 4;
+    $('rate').textContent = fast ? '4×' : speed + '×';
+    $('speed').title = fast ? 'Approach at 4×, then ' + speed + '×' : 'Cycle speed (Shift+, slower · Shift+. faster)';
+    $('speed').setAttribute('aria-label', fast ? $('speed').title : 'Cycle game speed, currently ' + speed + '×');
   }
   $('speed').onclick = () => setSpeed(speed === 4 ? 1 : speed * 2);
   setSpeed(speed);
@@ -1116,6 +1119,7 @@
   }
   $('statistics').onclick = statistics;
   function results() {
+    run.resultsShown = true;
     const won = run.phase === 'won';
     const next = won && !run.custom && run.mapId + 1 < maps.length;
     const action = run.custom ? 'New map' : next ? 'Next map' : 'Play again';
@@ -1285,28 +1289,24 @@
       chime(523, 0.9);
       chime(784, 1, 0.025);
     }
-    results();
+    if (run.phase === 'lost') results();
   }
   function frame(now) {
     const dt = Math.max(0, Math.min((now - last) / 1000, 0.2));
     last = now;
     requestAnimationFrame(frame);
     if (atMenu()) return Forest.ambience(now / 1000);
-    let animationTime = dt;
-    if (run.phase === 'pause') animationTime = 0;
+    let animationTime = run.phase === 'pause' ? 0 : dt;
     if (run.phase === 'fight') {
       const gold = run.gold,
         sent = run.spawned,
+        approaching = run.approaching,
         haste = controls.tower && run.haste(controls.tower),
         hp = run.hp;
-      animationTime = dt * speed;
-      accumulator += animationTime;
-      while (accumulator >= step && run.phase === 'fight') {
-        run.tick();
-        accumulator -= step;
-      }
+      animationTime = run.advanceFrame(dt, speed);
       if (run.phase !== 'fight') endWave();
       else {
+        if (approaching !== run.approaching) showSpeed();
         if (gold !== run.gold || hp !== run.hp || (controls.tower && haste !== run.haste(controls.tower))) wallet();
         if (sent !== run.spawned) waveTrack();
         if (hover >= 0 && pointer && !controls.tower && run.placement(hover)?.error !== hoverError)
@@ -1323,7 +1323,8 @@
         run.elapsed - run.garden.scores[card.id].pulse < 0.6));
     }
     if (Forest.needsPaint(run)) paint();
-    Forest.frame(run, now / 1000, animationTime, accumulator / step);
+    Forest.frame(run, now / 1000, animationTime, run.fraction, dt);
+    if (!panel.open && run.phase === 'won' && !run.resultsShown && !Forest.celebrating) results();
   }
   for (const image of [...Object.values(sheets), $('nest'), ...landscapes.map(({ id }) => $(id))])
     image.addEventListener('load', () => {

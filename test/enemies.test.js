@@ -51,6 +51,36 @@ function near(actual, expected) {
   assert.ok(Math.abs(actual - expected) < 1e-7, actual + ' vs ' + expected);
 }
 
+test('campaign pressure waves leave lighter waves between attacks and use distinct pairings', () => {
+  const pairings = new Set();
+  for (const map of maps) {
+    const hp = map.waves.map(({ wave }) => wave.reduce((sum, e) => sum + e.hp, 0));
+    assert.ok(hp[12] > hp[13] && hp[13] < hp[15] && hp[17] < hp[18], map.name);
+    const { roster } = map.waves[18];
+    assert.equal(roster.length, 2);
+    pairings.add(roster.map((p) => p.key).join(''));
+  }
+  assert.ok(pairings.size >= 7);
+  const [armor, runners] = maps[0].waves[18].roster;
+  assert.equal(armor.entry, runners.entry);
+  assert.ok(armor.time < runners.time && armor.speed < runners.speed);
+  const [left, right] = maps.at(-1).waves[18].roster;
+  assert.notEqual(left.entry, right.entry);
+});
+
+test('only destroying the whole Ember chain celebrates a boss defeat, once per wave', () => {
+  const events = [];
+  const g = new Run(0, (kind) => events.push(kind));
+  g.waveIndex = 19;
+  g.start();
+  const segments = g.wave.wave.map((s) => g.spawn(s));
+  for (const e of segments.slice(1)) g.strike(e, e.hp, 1);
+  assert.ok(!events.includes('defeat'));
+  g.strike(segments[0], segments[0].hp, 1);
+  assert.equal(events.filter((k) => k === 'kill').length, 6);
+  assert.equal(events.filter((k) => k === 'defeat').length, 1);
+});
+
 test('Balanced keeps all ten regulars even with bosses every fifth wave, and retries repeat the rotation', () => {
   const draft = new Setup();
   draft.set('seed', 9);
