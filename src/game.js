@@ -426,7 +426,7 @@ const Thornkeep = ((data, Garden, Planning, Reports, Effects, modes) => {
       for (const t of this.flowers) if (distance(t, e) <= t.range) return t;
     }
     haste(t) {
-      return t.thorns ? 0 : this.garden?.spirits?.haste(t) || 0;
+      return t.thorns ? 0 : this.garden?.haste(t) || 0;
     }
     strike(e, amount, type, record, bloom = null, poison = null) {
       if (e.life <= 0) return;
@@ -457,6 +457,15 @@ const Thornkeep = ((data, Garden, Planning, Reports, Effects, modes) => {
       }
       if (e.life < before) e.hit = 0.12;
       let removed = Math.min(before, hit);
+      // Credit only the part of the mark that fit before overkill. Split
+      // the unamplified hit between the attacker and any cashed-in poison.
+      const mark = fx?.get(e, 'marked');
+      if (mark?.record) {
+        multiplier /= 1 + mark.bonus;
+        const base = Math.min(before, amount * multiplier);
+        mark.record.damage += removed - base;
+        removed = base;
+      }
       // Cashing in another tower's poison remains a single hit for enemy phases.
       if (poison) {
         const paid = Math.min(removed, poison.amount * multiplier);
@@ -638,7 +647,7 @@ const Thornkeep = ((data, Garden, Planning, Reports, Effects, modes) => {
       } else if (t.type === 11) {
         const target = near.reduce(leader);
         if (!t.mirror) this.emit('bite', t, target);
-        this.strike(target, t.mirror ? target.hp * 0.35 : target.life, t.type, t.record);
+        this.strike(target, t.mirror ? target.hp * t.bite : target.life, t.type, t.record);
       } else if (t.type === 12) {
         const target = near.reduce((a, b) => (distance(t, a) >= distance(t, b) ? a : b));
         this.shot(t, target, t.damage * (1 + distance(t, target) * t.perTile));
@@ -676,8 +685,13 @@ const Thornkeep = ((data, Garden, Planning, Reports, Effects, modes) => {
         return;
       }
       const pace = enemy.pace(this, e, dt);
-      if (slowed && pace && e.slowRecord) e.slowRecord.chill += slowed;
-      const stepLength = pace * e.speed * (dt - slowed * e.slow);
+      // A ring never refreshes a stronger Frost or Snare timer.
+      const curse = this.garden?.fx.get(e, 'cursed');
+      const chill = curse?.slow || 0;
+      if (slowed && pace && e.slowRecord && e.slow >= chill) e.slowRecord.chill += slowed;
+      const delay = slowed * Math.max(e.slow, chill) + (dt - slowed) * chill;
+      if (curse?.record && pace) curse.record.chill += delay - slowed * e.slow;
+      const stepLength = pace * e.speed * (dt - delay);
       const advance = this.garden ? this.garden.fx.travel(e, stepLength) : stepLength;
       const from = Math.round(e.walked);
       e.walked += advance;

@@ -539,7 +539,7 @@
         const start = 638 - 44 * g.picks.length;
         const h = compact ? 29 : 48;
         g.picks.forEach((card, i) => {
-          const lit = run.active && run.elapsed - g.scores[card.id].pulse < 0.6;
+          const lit = run.active && g.lit(card);
           button(start + 44 * i, y - h / 2, 41, h, '', inspect, lit ? 'primary' : 'active');
           screen.sprite(card.icon, start + 44 * i + 21, y, Math.min(37, h));
         });
@@ -938,19 +938,21 @@
         box(l, top, r - l, 108, over ? moss : dark, over ? gold : edge);
         screen.sprite(card.icon, l + 49, top + 52, 74);
         text(l + 100, top + 24, i + 1 + '   ' + card.title, 23, cream, 'left', true);
+        text(r - 25, top + 24, card.best, 18, gold, 'right', true);
         text(l + 100, top + 56, card.info, 19, cream, 'left', false, r - l - 125);
         text(l + 100, top + 85, g.context(card), 17, pale, 'left', false, r - l - 125);
       });
     } else {
-      g.notes.forEach(({ title, info, sprite }, i) => {
-        const a = l + (i % 2) * 650, b = y + 136 + Math.floor(i / 2) * 98;
+      g.notes.forEach(({ title, info, sprite, tip }, i) => {
+        const a = l + (i % 2) * 650, b = y + 136 + Math.floor(i / 2) * 136;
         if (sprite) screen.sprite(sprite, a + 37, b + 23, 78);
         const offset = sprite ? 88 : 0;
         text(a + offset, b, title, 20, gold, 'left', true);
-        wrap(a + offset, b + 14, 622 - offset, info, 17);
+        wrap(a + offset, b + 14, 622 - offset, info, 17, cream);
+        if (tip) wrap(a + offset, b + 78, 622 - offset, tip, 16);
       });
     }
-    if (!run.active) gardenRecap(l, y + (g.choices.length ? 542 : 148 + 98 * Math.ceil(g.notes.length / 2)), r - l);
+    if (!run.active) gardenRecap(l, y + (g.choices.length ? 542 : 148 + 136 * Math.ceil(g.notes.length / 2)), r - l);
   }
   function scroll(delta) {
     if (panel !== 'statistics' || report.map || report.rows.length <= visibleRows) return false;
@@ -1144,7 +1146,7 @@
               : 790;
     const h = {
       garden: run?.garden?.choices.length ? (run.garden.recap.length ? 638 : 557)
-        : 158 + 98 * Math.ceil((run?.garden?.notes.length || 0) / 2) + (run?.garden?.recap.length && !run.active ? 80 : 0),
+        : 158 + 136 * Math.ceil((run?.garden?.notes.length || 0) / 2) + (run?.garden?.recap.length && !run.active ? 80 : 0),
       custom: 844,
       maps: 830,
       forecast: 720,

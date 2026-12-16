@@ -358,6 +358,39 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
 
   let lastPaths, lastDoor, lastGuide, lastPlots, lastTint;
   let cascadeTop = 241;
+  // Preview the same path and placements as the Bud under the pointer.
+  function mutationGuide(garden, paths, extra, target, previewForm) {
+    for (const card of garden.picks) {
+      if (card.id === 'moon') {
+        for (const path of paths) {
+          const i = (path.length - 1) / 2;
+          const [a, b] = center(path[Math.floor(i)]);
+          const [c, d] = center(path[Math.ceil(i)]);
+          tiles.sprite(card.icon, (a + c) / 2, (b + d) / 2 - 15, 32);
+        }
+      }
+      if (card.id === 'ring') {
+        const rings = extra === undefined ? garden.rings : garden.ringsFor(extra);
+        for (const ring of rings) {
+          const [a, b] = center(ring.id);
+          tiles.ring(a, b, 25, 20, '#eabfff', 3, true);
+          tiles.sprite(card.icon, a, b, 37);
+          // Avoid covering a dense maze in overlapping circles.
+          if (rings.length === 1 || surrounding[ring.id].includes(extra ?? target?.id))
+            tiles.ring(a, b, ring.radius * 70, ring.radius * 57, '#d296ffce', 2, true);
+        }
+      }
+      if (card.id === 'mirror' && (extra !== undefined || target)) {
+        const id = garden.opposite(extra ?? target.id);
+        const type = extra !== undefined ? 0 : target.type || previewForm;
+        const [a, b] = center(id);
+        tiles.opacity(0.55);
+        range({ id, type, range: target?.type === type ? target.range : stats(type).range });
+        tiles.sprite(Thornkeep.towers[type].sprite, a, b - 8, 58, true);
+        tiles.opacity(1);
+      }
+    }
+  }
   function paint(g, hover, selected, previewForm = 0) {
     tiles.clear();
     if (habitat.changed(g)) lastPaths = null;
@@ -457,6 +490,8 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
       }
     });
     const target = g.plants.get(selected) || g.plants.get(hover);
+    if (planning && !draft.mode && g.garden)
+      mutationGuide(g.garden, paths, preview ? hover : undefined, target, previewForm);
     if (spot) {
       opportunity(hover, heat.t, spot);
       edge(tiles, hover, '#fff3ba', 4);
@@ -868,13 +903,12 @@ function createForest(tiles, ctx, pathInk, air = ctx) {
   };
   function gardenFrame(g) {
     const garden = g.garden;
+    if (!g.active) return;
     for (const ring of garden.rings) {
       const u = X(ring.x), v = Y(ring.y);
-      ctx.ring(u, v, 25, 20, '#eabfff', 3, true);
-      ctx.sprite(62, u, v, 48);
-      if (g.phase === 'plan') ctx.ring(u, v, 175, 142.5, '#d296ff88', 2, true);
+      ctx.ring(u, v, 25, 20, '#eabfff', 2, true);
+      ctx.sprite(62, u, v, 32);
     }
-    if (!g.active) return;
     for (const [tile, fire] of garden.fx.trails) {
       const [x, y] = tile.split(',').map(Number);
       ctx.opacity(Math.min(1, fire.duration));

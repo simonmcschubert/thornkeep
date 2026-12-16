@@ -7,10 +7,10 @@ const Effects = (() => {
   const list = [
     ['chilled', 'Chilled', 'Moves more slowly.', 'slow'],
     ['poisoned', 'Poisoned', 'Takes damage over time.', 'damage'],
-    ['cursed', 'Cursed', 'Loses its resistances temporarily.'],
+    ['cursed', 'Cursed', 'Loses its resistances and moves more slowly.'],
     ['burning', 'Burning', 'Leaves a damaging trail behind.', 'damage', 'trail'],
     ['marked', 'Marked', 'Takes more damage.', 'bonus'],
-    ['frightened', 'Frightened', 'Runs back up to two tiles, once per enemy.'],
+    ['frightened', 'Frightened', 'Runs back along the path once per enemy.'],
     ['charged', 'Charged', 'When two charged enemies get close, both take damage.', 'damage', 'radius'],
     [
       'soulbound',
@@ -82,7 +82,7 @@ const Effects = (() => {
       const effect = Object.assign({}, options);
       if (id === 'frightened') {
         if (this.fled.has(e) || !(e.walked > 0)) return false;
-        effect.tiles = Math.min(e.walked, options.tiles ?? 2, 2);
+        effect.tiles = Math.min(e.walked, options.tiles ?? 2);
         if (!(effect.tiles > 0)) return false;
         this.fled.add(e);
       } else if (!Number.isFinite(effect.duration) || effect.duration <= 0) return false;
@@ -145,6 +145,7 @@ const Effects = (() => {
       const limit = blocked ? e.walked % 1 : e.walked;
       const back = Math.min(fear.tiles, limit, step);
       fear.tiles -= back;
+      if (fear.record) fear.record.tiles = (fear.record.tiles || 0) + back;
       if (fear.tiles <= 0 || back >= limit) this.active.get(e).delete('frightened');
       return -back;
     }
@@ -158,10 +159,13 @@ const Effects = (() => {
         const key = tile(e);
         const old = this.trails.get(key);
         if (!old || fire.damage >= old.damage)
-          this.trails.set(key, { owner: e, duration: fire.trail, damage: fire.damage, record: fire.record });
+          this.trails.set(key, { duration: fire.trail, damage: fire.damage, record: fire.record });
       }
       const bleed = this.get(e, 'bleeding');
-      if (bleed) this.run.strike(e, Math.abs(tiles) * bleed.damage, 0, bleed.record);
+      if (bleed) {
+        const damage = bleed.damage * (bleed.ofMaxHealth ? e.hp : 1);
+        this.run.strike(e, Math.abs(tiles) * damage, 0, bleed.record);
+      }
     }
 
     // Once per simulation step, after movement.
@@ -170,7 +174,7 @@ const Effects = (() => {
       for (const e of this.run.enemies) {
         if (e.life <= 0 || e.decoy) continue;
         const fire = this.trails.size && this.trails.get(tile(e));
-        if (fire && fire.owner !== e)
+        if (fire)
           this.run.strike(e, Math.min(dt, fire.duration) * fire.damage, 0, fire.record);
         const charge = this.get(e, 'charged');
         if (!charge || e.life <= 0) continue;

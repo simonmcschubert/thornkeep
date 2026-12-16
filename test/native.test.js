@@ -854,6 +854,34 @@ test('a custom run survives a declined replacement and carries its settings acro
   next.label('+7 gold');
 });
 
+test('every mutation choice shows its best use, effect and tip together before picking', () => {
+  const { Setup } = require('../src/custom.js');
+  const { Garden } = require('../src/game.js');
+  const { app, paint, label, visible } = game(941);
+  const setup = new Setup();
+  setup.mode('Mutations');
+  setup.set('resistances', 'Off');
+  setup.set('towers', [1]);
+  const seen = new Set();
+  for (let seed = 0; seed < 30 && seen.size < Garden.cards.length; seed++) {
+    setup.set('seed', seed);
+    app.loadCustom(JSON.stringify(setup.settings));
+    paint();
+    label('Choose a mutation');
+    const offers = Garden.cards.filter((card) => visible(card.title));
+    assert.equal(offers.length, 3);
+    for (const card of offers) {
+      const title = label(card.title);
+      assert.match(card.best, /^Best /);
+      assert.equal(label(card.best).y, title.y);
+      assert.ok(label(card.info).y > title.y);
+      assert.ok(label(card.tip).y > label(card.info).y);
+      seen.add(card.id);
+    }
+  }
+  assert.equal(seen.size, Garden.cards.length);
+});
+
 test('Wild Garden starts with cards, preserves planning controls and reports the last wave', () => {
   const { press, key, label, tile, paint, visible } = game(941);
   press('Custom Game');
@@ -1225,7 +1253,9 @@ test('Mutation keeps its rules and save slot through Next map, Restart and updat
   press('Start map');
   label('Choose a mutation');
   label('The Moon Blinks');
-  label('first enemy gets halfway to the base');
+  label('each enemy walks back up to 4 tiles');
+  label('Build near the moon');
+  label('damage per hit this wave');
   key('1');
   defend(ui, firstHollow);
   press('Next map');
