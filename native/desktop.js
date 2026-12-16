@@ -274,9 +274,8 @@
   }
   function panelKey(k) {
     const current = targets[focus];
-    if (panel === 'garden' && k === 'k' && run.garden.swapping) return pickMutation('keep');
     if (panel === 'garden' && ['1', '2', '3'].includes(k)) {
-      const choice = run.garden.offers[Number(k) - 1];
+      const choice = run.garden.choices[Number(k) - 1];
       if (choice) pickMutation(choice.id);
       return;
     }
@@ -893,9 +892,8 @@
   function pickMutation(id) {
     const g = run.garden;
     if (!g.choose(id)) return;
-    if (g.pending) return show('garden');
     show('');
-    if (g.lastPick) notify('New mutation   ·   ' + g.lastPick.title);
+    notify('New mutation   ·   ' + g.lastPick.title);
     tone(659);
   }
 
@@ -915,7 +913,7 @@
     const g = run.garden;
     if (g.choices.length) {
       text(l, y + 140, g.hint, 21, pale);
-      g.offers.forEach((card, i) => {
+      g.choices.forEach((card, i) => {
         const top = y + 175 + i * 120;
         const over = area(l, top, r - l, 108, () => pickMutation(card.id));
         box(l, top, r - l, 108, over ? moss : dark, over ? gold : edge);
@@ -924,7 +922,6 @@
         text(l + 100, top + 56, card.info, 19, cream, 'left', false, r - l - 125);
         text(l + 100, top + 85, g.context(card), 17, pale, 'left', false, r - l - 125);
       });
-      if (g.swapping) button(r - 210, y + 110, 210, 47, 'Keep all three   K', () => pickMutation('keep'));
     } else {
       g.notes.forEach(({ title, info, sprite }, i) => {
         const a = l + (i % 2) * 650, b = y + 136 + Math.floor(i / 2) * 98;
@@ -1127,7 +1124,7 @@
     const heading = {
       maps: 'Campaign',
       custom: 'Custom Game',
-      garden: run?.garden?.choices.length ? run.garden.heading : 'Your garden',
+      garden: run?.garden?.heading,
       forecast: 'Wave forecast',
       statistics: 'Tower statistics',
       settings: 'Settings',

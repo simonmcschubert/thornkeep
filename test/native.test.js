@@ -907,7 +907,6 @@ function defend({ tile, key, paint, visible }, plan) {
       key(' ');
       paint(60);
       if (visible('Choose a mutation')) key('1');
-      if (visible('Keep or swap')) key('k');
     }
   }
 }

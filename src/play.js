@@ -527,25 +527,23 @@
   function garden() {
     const g = run.garden;
     const choosing = g.choices.length;
-    const items = choosing ? g.offers : g.notes;
-    modal(run.map.name, choosing ? g.heading : 'Your garden',
+    const items = choosing ? g.choices : g.notes;
+    modal(run.map.name, g.heading,
       (choosing ? '<p>' + g.hint + '</p>' : '') +
       items.map((item, i) => choosing
         ? `<button class="mutation" data-pick="${item.id}">${token(item.icon)}
             <span><strong>${i + 1} · ${item.title}</strong><br>${item.info}<small>${g.context(item)}</small></span></button>`
         : `<p class="garden-note">${item.sprite ? token(item.sprite) : ''}
             <span><strong>${item.title}</strong><br>${item.info}</span></p>`).join('') +
-      (g.swapping ? '<button data-pick="keep">Keep all three <kbd>K</kbd></button>' : '') +
       (!run.active && g.recap.length ? '<div class="recap">' + recapRows() + '</div>' : '')
     );
     for (const b of panel.querySelectorAll('[data-pick]'))
       b.onclick = () => {
         if (!g.choose(b.dataset.pick)) return;
-        if (g.pending) return garden();
         panel.close();
         hud();
         paint();
-        if (g.lastPick) notify('New mutation · ' + g.lastPick.title);
+        notify('New mutation · ' + g.lastPick.title);
         chime(659);
       };
   }
@@ -1172,7 +1170,6 @@
     if (e.target.closest('[data-dismiss]')) panel.close();
   };
   function navigatePanel(e, key) {
-    if (key === 'k') panel.querySelector('[data-pick="keep"]')?.click();
     if (['1', '2', '3'].includes(key)) panel.querySelectorAll('[data-pick]')[Number(key) - 1]?.click();
     if (key === ' ' && panel.querySelector('.custom')) {
       e.preventDefault();
